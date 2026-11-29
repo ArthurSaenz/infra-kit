@@ -355,7 +355,7 @@ export default defineConfig({
     expect(e2eNames(result.checks)).toHaveLength(Object.keys(E2E_SCRIPTS).length + 7)
   })
 
-  it('warns, without failing, on a private app package not named after its path', async () => {
+  it('fails a private app package not named after its path, whatever its config says', async () => {
     const root = makeTmpDir()
     const dir = path.join(root, 'apps/client/ui')
 
@@ -371,9 +371,9 @@ export default defineConfig({
       return check.name === 'package-name'
     })
 
-    expect(nameCheck).toMatchObject({ status: 'warn' })
+    expect(nameCheck).toMatchObject({ status: 'fail' })
     expect(nameCheck?.message).toContain('"client-ui"')
-    expect(result.passed).toBe(true)
+    expect(result.passed).toBe(false)
   })
 
   it('fails the package when a shared script drifts or the config lacks slow motion', async () => {

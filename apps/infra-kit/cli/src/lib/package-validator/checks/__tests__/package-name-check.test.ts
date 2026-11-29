@@ -42,19 +42,19 @@ describe('checkPackageName', () => {
     expect(checks).toEqual([{ name: 'package-name', status: 'pass', message: 'matches the apps/ path' }])
   })
 
-  it('warns on a private app package with another name, naming the expected one', () => {
+  it('fails a private app package with another name, naming the expected one', () => {
     const checks = checkPackageName(ROOT, dirOf('apps/client/ui'), { name: 'website-ui', private: true })
 
     expect(checks).toHaveLength(1)
-    expect(checks[0]).toMatchObject({ name: 'package-name', status: 'warn' })
+    expect(checks[0]).toMatchObject({ name: 'package-name', status: 'fail' })
     expect(checks[0]?.message).toContain('"website-ui" should be "client-ui"')
     expect(checks[0]?.message).toContain('apps/client/ui')
   })
 
-  it('warns on a private app package with no name', () => {
+  it('fails a private app package with no name', () => {
     const checks = checkPackageName(ROOT, dirOf('apps/client/ui'), { private: true })
 
-    expect(checks[0]).toMatchObject({ name: 'package-name', status: 'warn' })
+    expect(checks[0]).toMatchObject({ name: 'package-name', status: 'fail' })
   })
 
   it('skips a published package, which keeps its registry name', () => {

@@ -52,8 +52,7 @@ export const checkPackageName = (
   return [
     {
       name: 'package-name',
-      // `warn` until every consumer repo has renamed; a `fail` would break their audit on upgrade.
-      status: 'warn',
+      status: 'fail',
       message: `"${pkgJson.name ?? ''}" should be "${expected}" — a package at ${relDir} is named <app>-<role>`,
     },
   ]
