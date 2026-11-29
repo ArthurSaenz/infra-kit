@@ -23,6 +23,7 @@ export const PACKAGE_CONFIG_FILE = 'infra-kit.config.ts'
  */
 interface PackageJsonShape {
   name?: string
+  private?: boolean
   scripts?: Record<string, string>
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>

@@ -10,6 +10,7 @@ import {
   checkConfig,
   checkE2e,
   checkFiles,
+  checkPackageName,
   checkRootConfig,
   checkScripts,
   checkTurbo,
@@ -124,6 +125,11 @@ export const validatePackage = async (
     checks.push(
       ...(await checkE2e(packageDir, pkgJson.scripts ?? {}, { staticServer: await declaresStaticServer(packageDir) })),
     )
+  }
+
+  // Type-level like the e2e convention: the name is derived from the path, so no package config can waive it.
+  if (!options.isRoot && options.repoRoot) {
+    checks.push(...checkPackageName(options.repoRoot, packageDir, pkgJson))
   }
 
   const passed = checks.every((check) => {

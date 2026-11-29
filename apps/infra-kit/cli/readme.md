@@ -52,6 +52,8 @@ Strict schema file that declares the package's audit rules (`requiredScripts`, `
 
 An `e2e` package (declared, or inferred from `apps/<app>/tests` / a `@playwright/test` dependency) is additionally held to the shared Playwright convention, which no config key can switch off: the `e2e-test*` / `playwright-install` scripts must carry their canonical values (`e2e-script:*` checks), and `playwright.config.ts` must read `E2E_SLOW_MO`, pass it to `launchOptions.slowMo`, add it to `timeout`, and keep traces on local failures (`e2e-config:*` checks). Each failure prints the expected line.
 
+A private package at `apps/<app>/<leaf>` is also expected to be named after its path: `<app>-<leaf>`, with `tests` read as `e2e` and `mobile-app` as `mobile`, and a leaf that already starts with the app name left as it is (`apps/client/tests` → `client-e2e`, `apps/seo/seo-destinations` → `seo-destinations`). The `package-name` check warns and prints the expected name; no config key switches it off. Published packages and packages outside that depth are not checked.
+
 ## Commands
 
 | Group             | Command                                                                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkAgentGuidance } from '../checks'
 import { validatePackage } from '../package-validator'
 
-// No check emits `warn` on its own yet, so one is forced here to pin the aggregate rule.
+// A `warn` is forced here to pin the aggregate rule independently of which checks emit one.
 vi.mock('../checks', async (importOriginal) => {
   return { ...(await importOriginal<typeof import('../checks')>()), checkAgentGuidance: vi.fn() }
 })

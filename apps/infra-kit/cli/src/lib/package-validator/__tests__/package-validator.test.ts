@@ -355,6 +355,27 @@ export default defineConfig({
     expect(e2eNames(result.checks)).toHaveLength(Object.keys(E2E_SCRIPTS).length + 7)
   })
 
+  it('warns, without failing, on a private app package not named after its path', async () => {
+    const root = makeTmpDir()
+    const dir = path.join(root, 'apps/client/ui')
+
+    fs.mkdirSync(dir, { recursive: true })
+    writePackage(dir, {
+      packageJson: { name: 'website-ui', private: true, type: 'module' },
+      config: 'export default { requiredScripts: [], requiredFiles: [] }',
+    })
+
+    const result = await validatePackage(dir, undefined, { repoRoot: root })
+
+    const nameCheck = result.checks.find((check) => {
+      return check.name === 'package-name'
+    })
+
+    expect(nameCheck).toMatchObject({ status: 'warn' })
+    expect(nameCheck?.message).toContain('"client-ui"')
+    expect(result.passed).toBe(true)
+  })
+
   it('fails the package when a shared script drifts or the config lacks slow motion', async () => {
     const root = makeTmpDir()
     const dir = path.join(root, 'apps/client/tests')
