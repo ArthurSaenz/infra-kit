@@ -11,9 +11,9 @@ const hasAnyMarker = (dir: string, markers: readonly string[]): boolean => {
   })
 }
 
-// The steady-state cost of the rule is one `statSync` per linted file (see package-type-reader), so
-// the directory walk must not add a stat per ancestor per file: every dirname seen resolves to its
-// package root once per lint process.
+// The steady-state cost of the rule is one `statSync` on the config (see package-type-reader) plus
+// one per required layer per linted file, so the directory walk must not add a stat per ancestor per
+// file: every dirname seen resolves to its package root once per lint process.
 const rootCache = new Map<string, string | null>()
 
 /** Nearest ancestor of `startDir` (inclusive) that holds one of `markers`, or null at the fs root. */

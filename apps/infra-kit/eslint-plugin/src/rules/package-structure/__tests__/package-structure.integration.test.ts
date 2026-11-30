@@ -21,17 +21,20 @@ const SOURCE = 'export const a = 1\n'
 // The fixture mirrors the consumers' layout so directory inference has something to infer from.
 // Packages that a case mutates (a config written, rewritten or stat-counted) are dedicated to that
 // case, so the mtime-keyed type cache of one case can never leak into another.
-const PACKAGES: Record<string, { pkgJson?: object; config?: string }> = {
+// Every package that is (or becomes) a backend gets the required controller layers.
+const CONTROLLER_DIRS = ['lambda_controllers', 'server_controllers']
+
+const PACKAGES: Record<string, { pkgJson?: object; config?: string; srcDirs?: string[] }> = {
   'apps/client/ui': {},
-  'apps/client/api': {},
+  'apps/client/api': { srcDirs: CONTROLLER_DIRS },
   'apps/client/tests': {},
   'packages/lib-x': { pkgJson: { devDependencies: { '@playwright/test': '^1' } } },
   'packages/lib-y': {},
   'apps/other/mobile-app': {},
-  'apps/declared/ui': { config: "export default { type: 'backend' }\n" },
+  'apps/declared/ui': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS },
   'apps/computed/ui': { config: 'export default { type: pickType() }\n' },
-  'apps/rewrite/ui': { config: "export default { type: 'frontend' }\n" },
-  'apps/stat/api': { config: "export default { type: 'backend' }\n" },
+  'apps/rewrite/ui': { config: "export default { type: 'frontend' }\n", srcDirs: CONTROLLER_DIRS },
+  'apps/stat/api': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS },
 }
 
 let root: string
@@ -68,7 +71,7 @@ beforeAll(() => {
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*/*'\n  - 'packages/*'\n")
   fs.writeFileSync(path.join(root, 'package.json'), '{ "name": "fixture", "private": true }\n')
 
-  for (const [packageRel, { pkgJson, config }] of Object.entries(PACKAGES)) {
+  for (const [packageRel, { pkgJson, config, srcDirs }] of Object.entries(PACKAGES)) {
     const packageDir = path.join(root, packageRel)
 
     fs.mkdirSync(packageDir, { recursive: true })
@@ -76,6 +79,10 @@ beforeAll(() => {
 
     if (config !== undefined) {
       fs.writeFileSync(configPathOf(packageRel), config)
+    }
+
+    for (const dir of srcDirs ?? []) {
+      fs.mkdirSync(path.join(packageDir, 'src', dir), { recursive: true })
     }
   }
 })
@@ -94,7 +101,7 @@ describe('package-structure (real fs)', () => {
   it('declared-beats-directory', () => {
     // `apps/<app>/ui` infers frontend, but the config declares backend: the backend list applies.
     expect(messagesOf('apps/declared/ui/src/features/a.ts')[0]).toContain('package type `backend`')
-    expect(messagesOf('apps/declared/ui/src/controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/declared/ui/src/server_controllers/a.ts')).toEqual([])
   })
 
   it('inferred-from-directory', () => {
@@ -157,7 +164,15 @@ describe('package-structure (real fs)', () => {
 
   it('layers-without-segments-are-not-inspected', () => {
     expect(messagesOf('apps/client/ui/src/lib/anything/at/all.ts')).toEqual([])
-    expect(messagesOf('apps/client/api/src/controllers/anything/at/all.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/server_controllers/anything/at/all.ts')).toEqual([])
+  })
+
+  it('backend-controller-layers', () => {
+    expect(messagesOf('apps/client/api/src/server_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/lambda_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/controllers/a.ts')).toEqual([
+      '`controllers` is not an allowed `src/` layer for package type `backend` (allowed: lambda_controllers, server_controllers, services, lib, config, __tests__). See /infra-kit:be-architect for the backend layout.',
+    ])
   })
 
   it('root-file-silent', () => {
@@ -188,7 +203,7 @@ describe('package-structure (real fs)', () => {
       }),
     ).toEqual([])
     expect(messages[0]?.message).toContain('/infra-kit:be-architect')
-    expect(messagesOf('apps/client/api/src/controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/server_controllers/a.ts')).toEqual([])
   })
 
   it('config-rewrite-seen-on-next-lint', () => {
@@ -204,7 +219,7 @@ describe('package-structure (real fs)', () => {
 
     fs.utimesSync(configPath, bumped, bumped)
 
-    expect(messagesOf('apps/rewrite/ui/src/controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/rewrite/ui/src/server_controllers/a.ts')).toEqual([])
     expect(messagesOf('apps/rewrite/ui/src/features/a.ts')[0]).toContain('package type `backend`')
   })
 

@@ -52,14 +52,15 @@ the census to the human. Commit 2 starts only after approval.
 ## Handler and dist checks
 
 Serverless handlers point into `dist/lambda_controllers/*`, so moving services does not change them — but a layer
-rename does. After any commit that touches `lambda_controllers/`, do a clean build (delete `dist/` **and**
+rename does. After any commit that touches `lambda_controllers/` or `server_controllers/`, do a clean build (delete `dist/` **and**
 `tsconfig.tsbuildinfo`, which otherwise keeps stale outputs alive) and confirm every `handler:` in
 `serverless.yml` resolves to a built `.js` file. Check Dockerfile `CMD` paths the same way.
 
 ## Layer renames
 
-A package whose layers do not match the [tree](../SKILL.md#src-tree) (`fastify_controllers/`,
+A package whose layers do not match the [tree](../SKILL.md#src-tree) (`fastify_controllers/`, `controllers/`,
 `libs/`) gets a commit 0 before commit 1: rename the layer directories only, update
 every reference (`serverless.yml` handlers, imports, docs, specs), re-key suppressions with a directory map
 entry (the `wl-config/folder-case` entries drop), and remove any `'@wl/package-structure': 'off'` line once
-lint is green.
+lint is green. Both `lambda_controllers/` and `server_controllers/` must exist afterwards — create the one the
+package lacks with a `.gitkeep` inside, or every file reports `missingRequired`.

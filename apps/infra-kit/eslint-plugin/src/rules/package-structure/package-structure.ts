@@ -1,4 +1,5 @@
 import type { Rule } from 'eslint'
+import fs from 'node:fs'
 
 import { dirsUnderSrc, findPackageRoot } from '../../utils/package-root'
 import { resolvePackageType } from '../../utils/package-type-reader'
@@ -20,6 +21,8 @@ export interface LayerEntry {
    * inside `services/`". A layer without a key is not inspected below its first level.
    */
   segments?: Record<string, string[]>
+  /** Layers that must exist as directories under `src/`; each must also be in `layers`. */
+  required?: string[]
   /** Skill or doc that owns this layout, appended to the message. `''` or absent → no "See …" sentence. */
   skill?: string
 }
@@ -44,10 +47,11 @@ export const DEFAULT_ENTRIES: Partial<Record<PackageType, LayerEntry>> = {
     skill: '/infra-kit:fe-architect',
   },
   backend: {
-    layers: ['lambda_controllers', 'controllers', 'services', 'lib', 'config', '__tests__'],
+    layers: ['lambda_controllers', 'server_controllers', 'services', 'lib', 'config', '__tests__'],
     segments: {
       'services/*': ['__tests__', 'lib'],
     },
+    required: ['lambda_controllers', 'server_controllers'],
     skill: '/infra-kit:be-architect',
   },
   e2e: {
@@ -83,6 +87,16 @@ const assertSegmentKeysNameLayers = (type: PackageType, entry: LayerEntry): void
   }
 }
 
+const assertRequiredNameLayers = (type: PackageType, entry: LayerEntry): void => {
+  for (const name of entry.required ?? []) {
+    if (!entry.layers.includes(name)) {
+      throw new Error(
+        `@wl/package-structure: \`${type}.required\` names "${name}", which is not in \`${type}.layers\` (${entry.layers.join(', ')}).`,
+      )
+    }
+  }
+}
+
 const LAYER_ENTRY_SCHEMA = {
   type: 'object',
   properties: {
@@ -103,6 +117,12 @@ const LAYER_ENTRY_SCHEMA = {
       description:
         'Allowed directories one level down, keyed by `<layer>` (directly inside it) or `<layer>/*` (inside each of its folders).',
     },
+    required: {
+      type: 'array',
+      items: { type: 'string', minLength: 1, pattern: '^[^/]+$' },
+      uniqueItems: true,
+      description: 'Layers that must exist as directories under `src/`.',
+    },
     skill: {
       type: 'string',
       description: 'Skill or doc that owns this layout, appended to the message; `""` drops the sentence.',
@@ -112,7 +132,7 @@ const LAYER_ENTRY_SCHEMA = {
   additionalProperties: false,
 } as const
 
-interface Violation {
+interface LayoutViolation {
   messageId: 'unknownLayer' | 'unknownSegment'
   /** The offending directory name. */
   name: string
@@ -121,11 +141,19 @@ interface Violation {
   allowed: string[]
 }
 
+interface MissingRequiredViolation {
+  messageId: 'missingRequired'
+  name: string
+  required: string[]
+}
+
+type Violation = LayoutViolation | MissingRequiredViolation
+
 /**
  * The directory `dirs[1]` or `dirs[2]` that `entry.segments` forbids, or null. Files directly inside
  * a layer or a unit (`features/<unit>/index.ts`) are not a segment and are never reported.
  */
-const findSegmentViolation = (dirs: string[], entry: LayerEntry): Violation | null => {
+const findSegmentViolation = (dirs: string[], entry: LayerEntry): LayoutViolation | null => {
   const [layer, second, third] = dirs
   const segments = entry.segments ?? {}
   const perUnit = segments[`${layer}${UNIT_KEY_SUFFIX}`]
@@ -145,7 +173,7 @@ const findSegmentViolation = (dirs: string[], entry: LayerEntry): Violation | nu
   return null
 }
 
-const findViolation = (dirs: string[], entry: LayerEntry): Violation | null => {
+const findLayoutViolation = (dirs: string[], entry: LayerEntry): LayoutViolation | null => {
   const layer = dirs[0]!
 
   if (!entry.layers.includes(layer)) {
@@ -155,11 +183,16 @@ const findViolation = (dirs: string[], entry: LayerEntry): Violation | null => {
   return findSegmentViolation(dirs, entry)
 }
 
-/** The violation `filename` commits under its package's entry, or null when exempt or allowed. */
+// Uncached on purpose: an IDE session must see a required folder appear without a restart.
+const isDirectory = (dirPath: string): boolean => {
+  return fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirectory() === true
+}
+
+/** The violations `filename` commits under its package's entry (layout first), or null when exempt. */
 const inspect = (
   filename: string,
   options: Options,
-): { violation: Violation; type: PackageType; entry: LayerEntry } | null => {
+): { violations: Violation[]; type: PackageType; entry: LayerEntry } | null => {
   const packageRoot = findPackageRoot(filename)
 
   if (packageRoot === null) {
@@ -168,7 +201,7 @@ const inspect = (
 
   const dirs = dirsUnderSrc(packageRoot, filename)
 
-  if (dirs === null || dirs.length === 0) {
+  if (dirs === null) {
     return null
   }
 
@@ -180,17 +213,47 @@ const inspect = (
   }
 
   assertSegmentKeysNameLayers(type, entry)
+  assertRequiredNameLayers(type, entry)
 
-  const violation = findViolation(dirs, entry)
+  const violations: Violation[] = []
+  const layoutViolation = dirs.length > 0 ? findLayoutViolation(dirs, entry) : null
 
-  return violation === null ? null : { violation, type, entry }
+  if (layoutViolation !== null) {
+    violations.push(layoutViolation)
+  }
+
+  const required = entry.required ?? []
+
+  for (const name of required) {
+    if (!isDirectory(`${packageRoot}/src/${name}`)) {
+      violations.push({ messageId: 'missingRequired', name, required })
+    }
+  }
+
+  return { violations, type, entry }
+}
+
+const dataOf = (violation: Violation): Record<string, string> => {
+  if (violation.messageId === 'missingRequired') {
+    return {
+      name: violation.name,
+      required: violation.required
+        .map((name) => {
+          return `\`src/${name}/\``
+        })
+        .join(' and '),
+    }
+  }
+
+  return { name: violation.name, scope: violation.scope, allowed: violation.allowed.join(', ') }
 }
 
 export const packageStructure: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: 'Allow only the `src/` layers, and the segments inside them, that belong to the package type.',
+      description:
+        'Allow only the `src/` layers, and the segments inside them, that belong to the package type, and require the layers it marks as required.',
       recommended: true,
       url: 'https://github.com/ArthurSaenz/infra-kit/tree/main/apps/infra-kit/eslint-plugin#package-structure',
     },
@@ -217,6 +280,8 @@ export const packageStructure: Rule.RuleModule = {
         '`{{name}}` is not an allowed `src/` layer for package type `{{type}}` (allowed: {{allowed}}).{{seeSkill}}',
       unknownSegment:
         '`{{name}}` is not an allowed segment of `{{scope}}` for package type `{{type}}` (allowed: {{allowed}}).{{seeSkill}}',
+      missingRequired:
+        '`src/{{name}}/` is missing: every `{{type}}` package must have {{required}}. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`.{{seeSkill}}',
     },
   },
 
@@ -230,28 +295,25 @@ export const packageStructure: Rule.RuleModule = {
 
     const found = inspect(context.filename, options)
 
-    if (found === null) {
+    if (found === null || found.violations.length === 0) {
       return {}
     }
 
-    const { violation, type, entry } = found
+    const { violations, type, entry } = found
+    // Message templates have no conditionals, so the optional sentence is assembled here.
+    const seeSkill = entry.skill ? ` See ${entry.skill} for the ${type} layout.` : ''
 
     return {
       // Reported on Program so the IDE marks the file from line 1: every file under the offending
       // directory carries the same message, which is how a "red folder" surfaces in the explorer.
       Program(program) {
-        context.report({
-          node: program,
-          messageId: violation.messageId,
-          data: {
-            name: violation.name,
-            scope: violation.scope,
-            type,
-            allowed: violation.allowed.join(', '),
-            // Message templates have no conditionals, so the optional sentence is assembled here.
-            seeSkill: entry.skill ? ` See ${entry.skill} for the ${type} layout.` : '',
-          },
-        })
+        for (const violation of violations) {
+          context.report({
+            node: program,
+            messageId: violation.messageId,
+            data: { ...dataOf(violation), type, seeSkill },
+          })
+        }
       },
     }
   },

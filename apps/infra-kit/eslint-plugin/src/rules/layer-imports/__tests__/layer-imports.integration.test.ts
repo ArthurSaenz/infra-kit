@@ -51,10 +51,10 @@ describe('layer-imports by package type', () => {
   })
 
   it.each([
-    ['services/orders/order.service.ts', "import { handler } from '#root/controllers/orders.js'"],
-    ['services/orders/order.service.ts', "import { handler } from '../../controllers/orders.js'"],
-    ['lib/a.ts', "import { handler } from '../controllers/orders.js'"],
-    ['config/a.ts', "const orders = await import('../controllers/orders.js')"],
+    ['services/orders/order.service.ts', "import { handler } from '#root/server_controllers/orders.js'"],
+    ['services/orders/order.service.ts', "import { handler } from '../../server_controllers/orders.js'"],
+    ['lib/a.ts', "import { handler } from '../server_controllers/orders.js'"],
+    ['config/a.ts', "const orders = await import('../server_controllers/orders.js')"],
     ['services/orders/order.service.ts', "import { handler } from '#root/lambda_controllers/orders.js'"],
     ['lib/a.ts', "import { handler } from '../lambda_controllers/orders.js'"],
   ])('reports a backend %s importing a controller', (relPath, code) => {
@@ -66,23 +66,31 @@ describe('layer-imports by package type', () => {
   })
 
   it('spells out the backend order', () => {
-    expect(lint('lib/a.ts', "import { handler } from '../controllers/orders.js'")[0]?.message).toBe(
-      '`lib` cannot import `../controllers/orders.js` from the higher layer `controllers`. Layers import only their own level or below: lib, config, services → lambda_controllers, controllers. Move the shared code down into a lower layer, or pass it in from above.',
+    expect(lint('lib/a.ts', "import { handler } from '../server_controllers/orders.js'")[0]?.message).toBe(
+      '`lib` cannot import `../server_controllers/orders.js` from the higher layer `server_controllers`. Layers import only their own level or below: lib, config, services → lambda_controllers, server_controllers. Move the shared code down into a lower layer, or pass it in from above.',
     )
   })
 
   it.each([
-    ['controllers/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
+    ['server_controllers/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
     ['lambda_controllers/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
-    ['lambda_controllers/orders.ts', "import { shared } from '../controllers/shared.js'"],
-    ['controllers/orders.ts', "import { compose } from './composition/orders.js'"],
+    // The two controller layers share the top level, so value imports cross it both ways.
+    ['lambda_controllers/orders.ts', "import { shared } from '../server_controllers/shared.js'"],
+    ['server_controllers/orders.ts', "import { shared } from '../lambda_controllers/shared.js'"],
+    ['server_controllers/orders.ts', "import { compose } from './composition/orders.js'"],
     ['services/orders/order.service.ts', "import { BaseService } from '../../lib/base-service.js'"],
-    ['services/orders/order.service.ts', "import type { Handler } from '../../controllers/orders.js'"],
+    ['services/orders/order.service.ts', "import type { Handler } from '../../server_controllers/orders.js'"],
     // `service-public-api` owns this edge, with its `libRuntimeAllow` escape.
     ['lib/container/bootstrap.ts', "import { OrderService } from '../../services/orders/index.js'"],
-    ['__tests__/integration/orders.test.ts', "import { handler } from '../../controllers/orders.js'"],
+    ['__tests__/integration/orders.test.ts', "import { handler } from '../../server_controllers/orders.js'"],
   ])('accepts a backend %s: %s', (relPath, code) => {
     expect(lint(relPath, code)).toEqual([])
+  })
+
+  it('does not treat `controllers` as a backend level', () => {
+    // An unlisted folder is not judged; `package-structure` reports it as an unknown layer instead.
+    expect(lint('lib/a.ts', "import { handler } from '../controllers/x.js'")).toEqual([])
+    expect(lint('controllers/a.ts', "import { handler } from '../server_controllers/x.js'")).toEqual([])
   })
 
   it('lets `layers` replace the backend levels', () => {

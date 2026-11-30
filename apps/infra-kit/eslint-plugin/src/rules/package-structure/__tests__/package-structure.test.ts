@@ -35,6 +35,16 @@ describe('resolveEntry', () => {
     expect(entry?.skill).toBeUndefined()
   })
 
+  it('requires both controller layers only for backend by default', () => {
+    expect(resolveEntry('backend', {})?.required).toEqual(['lambda_controllers', 'server_controllers'])
+    expect(resolveEntry('frontend', {})?.required).toBeUndefined()
+    expect(resolveEntry('e2e', {})?.required).toBeUndefined()
+  })
+
+  it('drops the default required list when a backend override omits it', () => {
+    expect(resolveEntry('backend', { backend: { layers: ['services'] } })?.required).toBeUndefined()
+  })
+
   it('has no entry for lib and mobile by default', () => {
     expect(resolveEntry('lib', {})).toBeUndefined()
     expect(resolveEntry('mobile', {})).toBeUndefined()
@@ -83,6 +93,10 @@ describe('message data', () => {
       mkdirSync(packageDirOf(type), { recursive: true })
       writeFileSync(path.join(packageDirOf(type), 'package.json'), `{ "name": "${type}" }\n`)
       writeFileSync(path.join(packageDirOf(type), 'infra-kit.config.ts'), `export default { type: '${type}' }\n`)
+    }
+
+    for (const name of DEFAULT_ENTRIES.backend?.required ?? []) {
+      mkdirSync(path.join(packageDirOf('backend'), 'src', name), { recursive: true })
     }
   })
 
@@ -136,7 +150,7 @@ describe('message data', () => {
 
   it('is clean for an allowed layer', () => {
     expect(lint('frontend', 'features')).toEqual([])
-    expect(lint('backend', 'controllers')).toEqual([])
+    expect(lint('backend', 'server_controllers')).toEqual([])
     expect(lint('backend', 'lambda_controllers')).toEqual([])
     expect(lint('backend', 'services/orders/lib')).toEqual([])
     expect(lint('e2e', 'fixtures')).toEqual([])
@@ -169,5 +183,152 @@ describe('message data', () => {
     expect(() => {
       return lint('frontend', 'app/x', options)
     }).toThrow('`frontend.segments` key "features/*" names a layer that is not in `frontend.layers` (app)')
+  })
+})
+
+// Every case owns its package, so a folder created or left out in one can never satisfy another.
+describe('required layers', () => {
+  let root: string
+  let linter: Linter
+
+  const BACKEND_SKILL = ' See /infra-kit:be-architect for the backend layout.'
+
+  const missingMessage = (name: string): string => {
+    return `\`src/${name}/\` is missing: every \`backend\` package must have \`src/lambda_controllers/\` and \`src/server_controllers/\`. Create the folder (a \`.gitkeep\` keeps it in git while empty); if this persists after creating it, re-run ESLint without \`--cache\`.${BACKEND_SKILL}`
+  }
+
+  /** Creates `packages/<name>` declared as `type`, with `srcEntries` as directories under `src/`. */
+  const makePackage = (name: string, type: PackageType, srcEntries: string[]): void => {
+    const packageDir = path.join(root, 'packages', name)
+
+    mkdirSync(path.join(packageDir, 'src'), { recursive: true })
+    writeFileSync(path.join(packageDir, 'package.json'), `{ "name": "${name}" }\n`)
+    writeFileSync(path.join(packageDir, 'infra-kit.config.ts'), `export default { type: '${type}' }\n`)
+
+    for (const entry of srcEntries) {
+      mkdirSync(path.join(packageDir, 'src', entry), { recursive: true })
+    }
+  }
+
+  const lint = (name: string, relFile: string, options?: Options): string[] => {
+    const ruleConfig: Linter.RuleEntry = options ? ['error', options] : 'error'
+
+    const config: Linter.Config = {
+      files: ['**/*.{ts,tsx,js,jsx}'],
+      plugins: { '@wl': { rules: { 'package-structure': packageStructure } } },
+      languageOptions: { parser: tsParser },
+      rules: { [RULE_ID]: ruleConfig },
+    }
+
+    return linter
+      .verify(SOURCE, config, { filename: path.join(root, 'packages', name, 'src', relFile) })
+      .map((message) => {
+        return message.message
+      })
+  }
+
+  beforeAll(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'package-structure-required-'))
+    linter = new Linter({ cwd: root })
+
+    writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n")
+    writeFileSync(path.join(root, 'package.json'), '{ "name": "fixture", "private": true }\n')
+  })
+
+  afterAll(() => {
+    resetPackageRootCache()
+    resetPackageTypeCache()
+    rmSync(root, { recursive: true, force: true })
+  })
+
+  it('reports a missing server_controllers on every src file, root and tests included', () => {
+    makePackage('no-server', 'backend', ['lambda_controllers', 'services/x', '__tests__'])
+
+    for (const file of ['a.ts', 'services/x/index.ts', '__tests__/a.test.ts']) {
+      expect(lint('no-server', file)).toEqual([missingMessage('server_controllers')])
+    }
+  })
+
+  it('reports a missing lambda_controllers on every src file, root and tests included', () => {
+    makePackage('no-lambda', 'backend', ['server_controllers', 'services/x', '__tests__'])
+
+    for (const file of ['a.ts', 'services/x/index.ts', '__tests__/a.test.ts']) {
+      expect(lint('no-lambda', file)).toEqual([missingMessage('lambda_controllers')])
+    }
+  })
+
+  it('reports each missing folder once when both are missing', () => {
+    makePackage('no-controllers', 'backend', ['services'])
+
+    expect(lint('no-controllers', 'services/a.ts')).toEqual([
+      missingMessage('lambda_controllers'),
+      missingMessage('server_controllers'),
+    ])
+  })
+
+  it('accepts a required folder that holds only a .gitkeep', () => {
+    makePackage('gitkeep', 'backend', ['lambda_controllers', 'server_controllers'])
+    writeFileSync(path.join(root, 'packages', 'gitkeep', 'src', 'server_controllers', '.gitkeep'), '')
+
+    expect(lint('gitkeep', 'a.ts')).toEqual([])
+    expect(lint('gitkeep', 'server_controllers/a.ts')).toEqual([])
+  })
+
+  it('requires nothing of frontend, e2e and lib packages', () => {
+    makePackage('fe', 'frontend', ['features'])
+    makePackage('tests', 'e2e', ['tests'])
+    makePackage('shared', 'lib', ['anything'])
+
+    expect(lint('fe', 'main.ts')).toEqual([])
+    expect(lint('fe', 'features/a.ts')).toEqual([])
+    expect(lint('tests', 'tests/a.ts')).toEqual([])
+    expect(lint('shared', 'anything/a.ts')).toEqual([])
+  })
+
+  it('does not accept a file in place of a required folder', () => {
+    makePackage('file-not-dir', 'backend', ['lambda_controllers'])
+    writeFileSync(path.join(root, 'packages', 'file-not-dir', 'src', 'server_controllers'), '')
+
+    expect(lint('file-not-dir', 'a.ts')).toEqual([missingMessage('server_controllers')])
+  })
+
+  it('reports the unknown layer before the missing folder', () => {
+    makePackage('core-and-missing', 'backend', ['lambda_controllers', 'core'])
+
+    const messages = lint('core-and-missing', 'core/a.ts')
+
+    expect(messages).toHaveLength(2)
+    expect(messages[0]).toContain('`core` is not an allowed `src/` layer for package type `backend`')
+    expect(messages[1]).toBe(missingMessage('server_controllers'))
+  })
+
+  it('checks nothing when a backend override omits required', () => {
+    makePackage('override', 'backend', ['services'])
+
+    expect(lint('override', 'services/a.ts', { backend: { layers: ['services'] } })).toEqual([])
+  })
+
+  it('honours a consumer required list', () => {
+    makePackage('custom-required', 'mobile', ['app'])
+
+    expect(lint('custom-required', 'app/a.ts', { mobile: { layers: ['app', 'lib'], required: ['lib'] } })).toEqual([
+      '`src/lib/` is missing: every `mobile` package must have `src/lib/`. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`.',
+    ])
+  })
+
+  it('rejects a required name outside layers', () => {
+    makePackage('required-outside', 'backend', ['services'])
+
+    expect(() => {
+      return lint('required-outside', 'services/a.ts', { backend: { layers: ['services'], required: ['handlers'] } })
+    }).toThrow('`backend.required` names "handlers", which is not in `backend.layers` (services)')
+  })
+
+  it('rejects a nested required path in the schema', () => {
+    makePackage('required-nested', 'backend', ['a'])
+
+    expect(() => {
+      return lint('required-nested', 'a/x.ts', { backend: { layers: ['a/b'], required: ['a/b'] } })
+    }).toThrow(`Value "a/b" should match pattern "^[^/]+$"`)
   })
 })

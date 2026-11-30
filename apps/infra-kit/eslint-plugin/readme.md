@@ -588,10 +588,21 @@ Two levels are checked:
   feature or a service); `services` (no `/*`) would mean "directly inside `services/`". A layer
   without a key is not inspected below its first level.
 
-Never reported: files — in `src/` itself, in a layer, in a unit (`features/user/index.ts`) — and
-anything deeper than a segment (`features/user/components/default/…`). A file not under
-`<package>/src/` at all is silent, so a shipped `dist/src/**` is too. A `__tests__` or
-`__stories__` folder is an ordinary name: allowed exactly where a list says so.
+On top of the allowlist, an entry's **`required`** layers must exist as directories under `src/`. A
+`backend` package requires `lambda_controllers/` and `server_controllers/` by default; while one is
+missing, every file under `src/` (files directly in `src/` and `__tests__/` included) reports it, one
+message per missing folder, after any layer or segment message:
+
+```
+`src/server_controllers/` is missing: every `backend` package must have `src/lambda_controllers/` and `src/server_controllers/`. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`. See /infra-kit:be-architect for the backend layout.
+```
+
+A folder holding only a `.gitkeep` satisfies the check; a _file_ with the folder's name does not.
+
+Never reported by the allowlist: files — in `src/` itself, in a layer, in a unit
+(`features/user/index.ts`) — and anything deeper than a segment (`features/user/components/default/…`).
+A file not under `<package>/src/` at all is silent, so a shipped `dist/src/**` is too. A `__tests__`
+or `__stories__` folder is an ordinary name: allowed exactly where a list says so.
 
 ```js
 {
@@ -618,22 +629,26 @@ inference.
 #### Options
 
 One entry per package type. An **absent** key uses the built-in default below; a **present** key
-replaces the whole entry (`layers`, `segments` and `skill`) — there is no merging. A type with no
-entry is silent, which is why `mobile` and `lib` report nothing by default: their layouts are not
-settled.
+replaces the whole entry (`layers`, `segments`, `required` and `skill`) — there is no merging, so a
+`backend` override that omits `required` checks no folder's existence. A type with no entry is
+silent, which is why `mobile` and `lib` report nothing by default: their layouts are not settled.
 
 | Type       | Default `layers`                                                                        | Default `segments`                                                                | Default `skill`            |
 | ---------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------- |
 | `frontend` | `app`, `features`, `lib`, `components`, `pages`, `routes`, `__tests__`                  | `features/*` → `containers`, `components`, `services`, `__stories__`, `__tests__` | `/infra-kit:fe-architect`  |
-| `backend`  | `lambda_controllers`, `controllers`, `services`, `lib`, `config`, `__tests__`           | `services/*` → `__tests__`, `lib`                                                 | `/infra-kit:be-architect`  |
+| `backend`  | `lambda_controllers`, `server_controllers`, `services`, `lib`, `config`, `__tests__`    | `services/*` → `__tests__`, `lib`                                                 | `/infra-kit:be-architect`  |
 | `e2e`      | `tests`, `visual`, `setup`, `pages`, `config`, `lib`, `components`, `mocks`, `fixtures` | `tests/*`, `visual/*` → `pages`, `fixtures`, `mocks`, `data`, `lib`               | `/infra-kit:e2e-architect` |
 | `mobile`   | — (silent)                                                                              | —                                                                                 | —                          |
 | `lib`      | — (silent)                                                                              | —                                                                                 | —                          |
+
+Default `required`: `backend` → `lambda_controllers`, `server_controllers`; no other type requires a
+layer.
 
 | Option            | Type                       | Description                                                                                                                                     |
 | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<type>.layers`   | `string[]`                 | Allowed first-level `src/` directories for that type.                                                                                           |
 | `<type>.segments` | `Record<string, string[]>` | Allowed directories one level down, keyed by `<layer>/*` (inside each folder of the layer) or `<layer>`. A key must name a layer from `layers`. |
+| `<type>.required` | `string[]`                 | Layers that must exist as directories under `src/`. Each must be in `layers` and be a single folder name (no `/`).                              |
 | `<type>.skill`    | `string`                   | Appended as "See `<skill>` for the `<type>` layout."; `''` or absent drops the sentence.                                                        |
 | `ignore`          | `string[]`                 | Skip files matching these globs.                                                                                                                |
 
@@ -647,6 +662,8 @@ export default config({
         backend: {
           layers: ['handlers', 'services', 'libs', 'local'],
           segments: { 'services/*': ['__tests__', 'fixtures'] },
+          // Restated: the override replaces the default `required` too.
+          required: ['handlers'],
           skill: '/infra-kit:be-architect',
         },
       },
@@ -661,12 +678,18 @@ override restates every type it wants to change — and only those.
 #### Caveats
 
 - **Filesystem-coupled.** The rule stats the package's `infra-kit.config.ts` once per linted file
-  (microseconds) and reads it only when the mtime changed. `package.json` dependency signals are
+  (microseconds) and reads it only when the mtime changed, plus one uncached stat per `required`
+  layer, so an IDE sees a created folder without a restart. `package.json` dependency signals are
   read once per lint process; adding `@playwright/test` mid-session is a `pnpm install` event, not an
   edit-lint loop, and is seen by the next process.
 - **`--cache`.** Renaming a directory changes every file path under it, so ESLint's cache already
-  misses; editing `infra-kit.config.ts` does not touch the linted files, so a cached result can go
-  stale until those files change. Run without `--cache` in CI if you rely on this rule as a gate.
+  misses; editing `infra-kit.config.ts` or creating / deleting a `required` folder does not touch the
+  linted files, so a cached result can go stale in either direction until those files change — a
+  `missingRequired` that persists after the folder exists is a cache replay. Run without `--cache` in
+  CI if you rely on this rule as a gate.
+- **Case-insensitive disks.** On macOS's default filesystem `src/Server_Controllers/` satisfies the
+  `server_controllers` check locally, while Linux CI reports it missing; `wl-config/folder-case` flags the
+  mis-cased name either way.
 
 ### `test-location`
 
@@ -729,11 +752,12 @@ environment (global styles, providers) like an entry point and is not part of th
 A **backend** package (type resolved as `package-structure` resolves it) gets its own default levels:
 
 ```
-lib, config, services → lambda_controllers, controllers
+lib, config, services → lambda_controllers, server_controllers
 ```
 
-Nothing imports a controller at runtime: controllers compose services, never the reverse. The layer is
-`lambda_controllers/`; `controllers/` is accepted as the same level. `lib` and
+Nothing imports a controller at runtime: controllers compose services, never the reverse. The two
+controller layers share the top level, so they may import each other. `controllers/` is not a level:
+an import into it is not judged, and `package-structure` reports the folder itself. `lib` and
 `services` share a level because [`service-public-api`](#service-public-api) owns that edge
 (`libRuntimeImport`, with its `libRuntimeAllow` escape). An explicit `layers` replaces these levels too.
 

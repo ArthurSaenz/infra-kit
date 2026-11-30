@@ -1,6 +1,6 @@
 ---
 name: be-architect
-description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, controllers compose
+description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, mandatory lambda_controllers/ and server_controllers/ that compose
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}"/skills/be-architect/scripts/rekey-suppressions.mjs *)
 ---
 
@@ -46,8 +46,9 @@ Follow [Migration recipe](#migration-recipe) — four commits per app. Details, 
 
 ```
 src/
-├── lambda_controllers/   # One file per Lambda/route handler; composes services (`controllers/` is accepted too)
+├── lambda_controllers/   # One file per Lambda/route handler; composes services
 │   └── composition/      # Shared factories that wire several domains together
+├── server_controllers/   # Server (non-Lambda) handlers; .gitkeep while empty
 ├── services/
 │   └── <domain>/         # kebab-case, one business area
 ├── lib/                  # Domain-free helpers and base classes (see the lib test)
@@ -55,6 +56,10 @@ src/
 └── __tests__/
     └── integration/      # Tests that wire several domains together
 ```
+
+Both `lambda_controllers/` and `server_controllers/` are mandatory in every backend package, even when one has
+no handler yet: keep a `.gitkeep` in the empty one. While either is missing, every file under `src/` reports
+`@wl/package-structure` → `missingRequired`. There is no `controllers/` layer.
 
 The `src/` root holds only entry/glue files. No flat files in `services/`, and no `services/__tests__/`:
 a test belongs to a domain or to `src/__tests__/`.
@@ -94,8 +99,9 @@ Anything else (`client.ts`, `x.repository.ts`, `helpers.ts`) is either a `*.serv
    `__tests__/` may use the index.
 5. **`src/lib/` does not import `services/**` at runtime** (allowlisted composition roots aside, see
    `libRuntimeAllow` below).
-6. **Nothing imports `lambda_controllers/` at runtime.** `lib/`, `config/` and `services/` never reach up into a
-   controller; `import type` is fine.
+6. **Nothing imports `lambda_controllers/` or `server_controllers/` at runtime.** `lib/`, `config/` and
+   `services/` never reach up into a controller; `import type` is fine. The two controller layers may import
+   each other.
 
 ## Controllers
 
@@ -132,7 +138,7 @@ need it.
 | `src/lib/**` value-imports a domain                                                           | `@wl/service-public-api` → `libRuntimeImport`   | —                                                            |
 | `export * from` in a domain's `index.ts`                                                      | `@wl/no-public-api-export-all`                  | —                                                            |
 | Domain file value-imports its own `index.ts`                                                  | `@wl/service-public-api` → `selfImport`         | —                                                            |
-| `lib/`, `config/` or `services/` value-imports `lambda_controllers/`                          | `@wl/layer-imports` → `upward`                  | —                                                            |
+| `lib/`, `config/` or `services/` value-imports `lambda_controllers/` or `server_controllers/` | `@wl/layer-imports` → `upward`                  | —                                                            |
 
 One fix clears every report on a line. Suppressing any of them — bulk suppression, `eslint-disable`, or an
 `'off'` line — is banned for all of these rule ids.
