@@ -1,0 +1,14 @@
+/**
+ * Every released hooks revision and what it covered. APPEND a row on a bump; never edit an old one —
+ * repos hold launchers stamped with those values, audit compares a source repo against them, and
+ * `__fixtures__/launchers/r<N>.mjs` must stay the byte copy `launcherSha256` names.
+ *
+ * The committed launcher already carries its final header, so the shipped file, `dist/claude-hooks/`
+ * and every generated copy are the same bytes; `launcherSha256` hashes the whole file, header included.
+ */
+export const RELEASED_REVISIONS: Readonly<Record<number, { launcherSha256: string; blockDigest: string }>> = {
+  1: {
+    launcherSha256: 'f568c8604113bd0b515a53bf646a2f69677913fee14cf80bec318b51beb8f2d5',
+    blockDigest: '5cb99d86b32cd57b8d3348d8409f8fb975cbf9d424ba233c22cec699259f1f00',
+  },
+}

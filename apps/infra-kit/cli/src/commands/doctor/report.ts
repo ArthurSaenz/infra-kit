@@ -121,6 +121,7 @@ const SECTION_MEMBERS: ReadonlyArray<readonly [string, readonly string[]]> = [
       // repo's allowlist would let an agent bypass the `--yes` re-run on a mutating command.
       'Agent mode',
       'Agent allowlist',
+      'claude hooks',
     ],
   ],
 ]

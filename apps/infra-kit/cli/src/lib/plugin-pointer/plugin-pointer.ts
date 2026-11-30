@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { atomicWriteFileSync } from 'src/lib/constants'
 import { logger } from 'src/lib/logger'
 
 import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
@@ -138,7 +139,7 @@ const readSettingsFile = (settingsPath: string): string | null => {
 /** Create the file (and its `.claude/` directory) with only the two keys. */
 const createSettingsFile = (settingsPath: string): PluginPointerResult => {
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
-  fs.writeFileSync(settingsPath, `${JSON.stringify(buildInitialSettings(), null, DEFAULT_INDENT)}\n`, 'utf-8')
+  atomicWriteFileSync(settingsPath, `${JSON.stringify(buildInitialSettings(), null, DEFAULT_INDENT)}\n`)
 
   return {
     status: 'created',
@@ -193,7 +194,8 @@ export const ensurePluginPointer = (
   const indent = detectIndent(raw)
   const trailingNewline = raw.endsWith('\n') ? '\n' : ''
 
-  fs.writeFileSync(settingsPath, `${JSON.stringify(parsed, null, indent)}${trailingNewline}`, 'utf-8')
+  // Atomic: Claude Code reads this file at session start, and the hooks generator writes it too.
+  atomicWriteFileSync(settingsPath, `${JSON.stringify(parsed, null, indent)}${trailingNewline}`)
 
   return { status: 'added', path: settingsPath, added }
 }

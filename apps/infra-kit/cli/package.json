@@ -14,7 +14,8 @@
   "bin": {
     "infra-kit": "dist/cli.js",
     "ik": "dist/cli.js",
-    "ik-mcp": "dist/mcp-proxy.js"
+    "ik-mcp": "dist/mcp-proxy.js",
+    "ik-hook": "dist/ik-hook.js"
   },
   "engines": {
     "node": ">=24.x"
@@ -37,7 +38,8 @@
     "generate-config-schema": "pnpm exec vitest run src/lib/infra-kit-config/__tests__/json-schema.test.ts --update=all",
     "qa:pty": "INFRA_KIT_REQUIRE_PTY=1 pnpm exec vitest run --reporter=minimal src/tui/__tests__/stdin-pause-pty.test.ts src/entry/__tests__/quit-keys-pty.test.ts src/entry/__tests__/post-run-pause-pty.test.ts",
     "qa": "pnpm run prettier-check && pnpm run eslint-check && pnpm run ts-check && pnpm run test && echo ✅ Success",
-    "fix": "pnpm run prettier-fix && pnpm run eslint-fix && pnpm run qa"
+    "fix": "pnpm run prettier-fix && pnpm run eslint-fix && pnpm run qa",
+    "mutate:deploy": "node ../../../scripts/claude-hooks/mutate-deploy.mjs"
   },
   "dependencies": {
     "@inquirer/checkbox": "^5.2.8",

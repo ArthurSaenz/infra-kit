@@ -264,6 +264,36 @@ describe('ensurePluginPointer — idempotence', () => {
     expect(fs.statSync(settingsPath).mtimeMs).toBe(mtime)
   })
 
+  it('writes nothing when both keys are already present: same inode, same mtime, no temp file', async () => {
+    write(EXPECTED)
+
+    const before = fs.statSync(settingsPath)
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10)
+    })
+
+    expect(ensurePluginPointer(settingsPath).status).toBe('unchanged')
+
+    const after = fs.statSync(settingsPath)
+
+    expect(read()).toBe(EXPECTED)
+    expect(after.ino).toBe(before.ino)
+    expect(after.mtimeMs).toBe(before.mtimeMs)
+    expect(fs.readdirSync(path.dirname(settingsPath))).toEqual([path.basename(settingsPath)])
+  })
+
+  it('adds the keys by rename, so a reader never sees a half-written file', () => {
+    write(FIXTURE)
+
+    const before = fs.statSync(settingsPath)
+
+    expect(ensurePluginPointer(settingsPath).status).toBe('added')
+    // A rename replaces the inode; an in-place `writeFileSync` would keep it.
+    expect(fs.statSync(settingsPath).ino).not.toBe(before.ino)
+    expect(fs.readdirSync(path.dirname(settingsPath))).toEqual([path.basename(settingsPath)])
+  })
+
   it('leaves a deliberate `false` opt-out alone', () => {
     write(`{\n  "enabledPlugins": {\n    "${PLUGIN_KEY}": false\n  }\n}\n`)
 

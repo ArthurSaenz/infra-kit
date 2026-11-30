@@ -70,6 +70,9 @@ export const buildOptions = {
   // declared only in `devDependencies` is NOT externalized — esbuild silently INLINES it and the
   // build still succeeds. Guards U6/U7 in src/__tests__/dependency-guards.test.ts catch exactly that.
   external: [...Object.keys(packageJson.dependencies), 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+  // The version as a literal (declared in src/build-defines.d.ts): the `ik-hook` wait log needs it,
+  // and importing package.json there would pull the manifest into the lane chunk.
+  define: { __INFRA_KIT_VERSION__: JSON.stringify(packageJson.version) },
 }
 
 const ATLAS_PAGE_DIR = resolve(PKG_DIR, 'atlas-page')
@@ -130,6 +133,14 @@ if (isMain) {
   // The tarball carries `dist/` only, and every stamped `infra-kit.json` points its `$schema` at this
   // copy on unpkg (`configSchemaUrl`).
   fs.copyFileSync(resolve(PKG_DIR, 'schema/infra-kit.schema.json'), resolve(OUT_DIR, 'infra-kit.schema.json'))
+
+  // Copied byte-for-byte, never bundled: the launcher is written into consumer repos as-is and its
+  // header pins its own sha256 (`hooks-revision.test.ts`), so esbuild must not touch it.
+  fs.mkdirSync(resolve(OUT_DIR, 'claude-hooks'), { recursive: true })
+  fs.copyFileSync(
+    resolve(PKG_DIR, 'resources/claude-hooks/ik-hook-launcher.mjs'),
+    resolve(OUT_DIR, 'claude-hooks/ik-hook-launcher.mjs'),
+  )
 
   // No declaration emit. `infra-kit` publishes a `bin` and nothing importable — its package.json
   // carries no `main`/`types`/`exports` at all. The library surface consumers used to import from here

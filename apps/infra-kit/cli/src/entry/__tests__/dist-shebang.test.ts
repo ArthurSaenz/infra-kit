@@ -62,6 +62,14 @@ describe('dist hashbang', () => {
     ).toBe(SHEBANG)
   })
 
+  /** `ik-hook` is exec'd by the pnpm shim on every Bash and Edit call. */
+  it('puts the hashbang on line 1 of ik-hook.js', () => {
+    expect(
+      read('ik-hook.js').split('\n')[0],
+      'dist/ik-hook.js is published as the `ik-hook` bin: without a hashbang the shim cannot exec it, and every closed lane denies',
+    ).toBe(SHEBANG)
+  })
+
   it('keeps the hashbang off the background worker update-check.js', () => {
     expect(
       read('update-check.js').startsWith('#!'),
@@ -103,6 +111,13 @@ describe('infra-kit is bin-only', () => {
       'routing ik-mcp at dist/cli.js would drag commander, inquirer and cli.ts’s top-level side effects into a long-lived MCP server',
     ).toMatchObject({ 'ik-mcp': 'dist/mcp-proxy.js' })
     expect(bin?.['ik-grafana'], 'the Grafana-specific bin was never published and must not linger').toBeUndefined()
+  })
+
+  it('declares the hook bin against its own lean entry', () => {
+    expect(
+      (packageJson as { bin?: Record<string, string> }).bin,
+      'routing ik-hook at dist/cli.js would load commander, the update check and config on every Bash call',
+    ).toMatchObject({ 'ik-hook': 'dist/ik-hook.js' })
   })
 })
 

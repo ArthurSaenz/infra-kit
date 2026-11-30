@@ -1,0 +1,4 @@
+{
+  "about": "Deploy-lane literals that `pnpm run mutate:deploy` may delete with bash-deploy.test.ts and the deploy corpus rows still green. Each entry needs a `reason`; an entry for a literal that is killed now fails the run. Shape: { \"set\": \"PREFIX_COMMANDS\", \"literal\": \"stdbuf\", \"reason\": \"…\" }.",
+  "survivors": []
+}

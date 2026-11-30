@@ -670,3 +670,66 @@ describe('audit --all — infra-kit.json audit.exclude', () => {
     expect('excluded' in (await audit({ root: true })).structuredContent).toBe(false)
   })
 })
+
+describe('audit --root — claude hooks stay dormant in a legacy-only repo (AC7)', () => {
+  beforeEach(() => {
+    resetAdoptionCache()
+    resetInfraKitConfigCache()
+  })
+
+  const LEGACY_SETTINGS = `${JSON.stringify(
+    {
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: 'Bash',
+            hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/bash-guard.mjs' }],
+          },
+        ],
+        SessionStart: [
+          { hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR"/.claude/hooks/setup-env.mjs' }] },
+        ],
+      },
+    },
+    null,
+    2,
+  )}\n`
+
+  const rootAudit = async (vendorTarget: boolean, withLegacyHooks: boolean) => {
+    const root = makeWorkspace()
+
+    if (vendorTarget) {
+      const configPath = path.join(root, 'infra-kit.json')
+      const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>
+
+      fs.writeFileSync(configPath, JSON.stringify({ ...config, vendorTarget: { modules: [] } }))
+    }
+
+    if (withLegacyHooks) {
+      fs.mkdirSync(path.join(root, '.claude/hooks'), { recursive: true })
+      fs.writeFileSync(path.join(root, '.claude/settings.json'), LEGACY_SETTINGS)
+    }
+
+    projectRoot.value = root
+
+    return { root, result: await audit({ root: true }) }
+  }
+
+  it.each([
+    ['a vendor target', true],
+    ['a source', false],
+  ])('in %s: no claude-hooks row, and the same verdict as the same repo without hooks', async (_label, target) => {
+    const bare = await rootAudit(target, false)
+    const legacy = await rootAudit(target, true)
+
+    expect(
+      legacy.result.structuredContent.packages.map((pkg) => {
+        return pkg.name
+      }),
+    ).not.toContain('claude-hooks')
+    expect(legacy.result.structuredContent.allPassed).toBe(bare.result.structuredContent.allPassed)
+    expect(legacy.result.structuredContent.packages).toEqual(bare.result.structuredContent.packages)
+    expect(fs.readFileSync(path.join(legacy.root, '.claude/settings.json'), 'utf8')).toBe(LEGACY_SETTINGS)
+    expect(fs.readdirSync(path.join(legacy.root, '.claude/hooks'))).toEqual([])
+  })
+})

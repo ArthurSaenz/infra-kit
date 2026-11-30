@@ -42,6 +42,7 @@ import type { AllowlistCatalogEntry } from './agent-allowlist'
 import { allChecksPassed } from './check-result'
 import type { CheckResult, DependencyDetail } from './check-result'
 import { agentAllowlistRow, checkAgentMode, checkAutoSetup, checkMergeDevResolutions } from './checks/agent'
+import { checkClaudeHooks } from './checks/claude-hooks'
 import { checkClaudeCli, checkClaudePlugin, checkEnabledPlugins } from './checks/claude-plugin'
 import type { DoctorOrigin } from './checks/claude-plugin'
 import { checkCommand } from './checks/command'
@@ -567,6 +568,9 @@ export const doctor = async (
     // `--agent` on this very invocation is what set it.
     checkAgentMode({ env: process.env, stdinIsTTY: process.stdin.isTTY === true, flag: agentMode.source === 'flag' }),
     agentAllowlistRow(gitRoot, options.catalog),
+    // Last: the generated hooks deny every Bash when `ik-hook` cannot run, so this row reads after the
+    // install rows that explain it.
+    checkClaudeHooks(gitRoot),
   ]
 
   const checks: CheckResult[] = [

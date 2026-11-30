@@ -1,9 +1,27 @@
 import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
 
+import packageJson from './package.json' with { type: 'json' }
+
+const EXCLUDE = ['**/node_modules/**', '**/dist/**']
+
+// Files that start real process groups (`ik-hook task-qa`, a detached `pnpm run qa`, stage timeouts
+// that SIGKILL a tool tree), run the real formatter/linter/tsc toolchain, or race real lock stealers
+// against the lock's wall-clock deadlines (lock.test.ts). Run beside other files,
+// their deadlines and reaping assertions race the machine's load, so they get their own project:
+// one file at a time, after every other file has finished.
+const SERIAL = [
+  'src/lib/claude-hooks/__tests__/lock.test.ts',
+  'src/lib/claude-hooks/lanes/task-qa/__tests__/task-qa.test.ts',
+  'src/lib/claude-hooks/lanes/edit-check/__tests__/run-stage.test.ts',
+  'src/lib/claude-hooks/lanes/edit-check/__tests__/edit-check.integration.test.ts',
+]
+
 export default defineConfig(() => {
   return {
     plugins: [],
+    // The same constant scripts/build.js defines for the bundle (src/build-defines.d.ts).
+    define: { __INFRA_KIT_VERSION__: JSON.stringify(packageJson.version) },
     resolve: {
       alias: {
         '#root': resolve(import.meta.dirname, './src'),
@@ -11,7 +29,7 @@ export default defineConfig(() => {
       },
     },
     test: {
-      exclude: ['**/node_modules/**', '**/dist/**'],
+      exclude: EXCLUDE,
       environment: 'node',
       // PINNED, not incidental. `forks` is vitest's default today, and it is what puts tests on the
       // MAIN THREAD's `process.stdin` — the only stream carrying node's bootstrap `'pause'` listener
@@ -29,6 +47,14 @@ export default defineConfig(() => {
           inline: ['ink-testing-library'],
         },
       },
+      // Two projects, disjoint by `exclude`/`include`, so every file still runs exactly once.
+      projects: [
+        { extends: true, test: { name: 'default', exclude: [...EXCLUDE, ...SERIAL], sequence: { groupOrder: 0 } } },
+        {
+          extends: true,
+          test: { name: 'serial', include: SERIAL, fileParallelism: false, sequence: { groupOrder: 1 } },
+        },
+      ],
     },
   }
 })

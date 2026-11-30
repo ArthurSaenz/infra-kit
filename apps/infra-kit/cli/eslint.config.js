@@ -208,6 +208,14 @@ const noStoriesInAtlasPage = {
   rules: { '@wl/require-component-stories': 'off' },
 }
 
+/**
+ * Byte copies of every shipped hooks launcher. Their sha256 is pinned (`released-revisions.ts`), and
+ * repos run exactly these bytes, so a lint fix would turn the copy into a launcher nobody runs.
+ */
+const releasedLaunchersAreFrozen = {
+  ignores: ['src/lib/claude-hooks/__tests__/__fixtures__/launchers/*.mjs'],
+}
+
 export default config().then((base) => {
   return [
     ...base,
@@ -218,5 +226,6 @@ export default config().then((base) => {
     layerBoundary,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
+    releasedLaunchersAreFrozen,
   ]
 })

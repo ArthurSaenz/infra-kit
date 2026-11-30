@@ -21,6 +21,14 @@
 - A `doctor` check goes into `src/commands/doctor/checks/<domain>.ts` (`agent`, `claude-plugin`, `env-tokens`, `portless`), returns a `CheckResult` (`check-result.ts`), is called from `doctor.ts`, and is placed in a report section via `SECTION_MEMBERS` in `report.ts`.
 - A mutating command that is deliberately ungated is named in `LOW_RISK_MUTATING_ALLOWLIST` (`src/entry/command-catalog/command-catalog.ts`).
 
+## Claude Code hooks (`src/lib/claude-hooks/`, the `ik-hook` bin)
+
+Two kinds of change. The full map, contracts and recovery runbook are in `src/lib/claude-hooks/README.md`.
+
+- **Lane logic** (`lanes/*.ts`, `event.ts`, `verdict.ts`): keep `qa` green (parity corpus, coverage), run `pnpm run mutate:deploy` when the deploy lane changed, then publish. The publish smoke runs before staging; auto-update delivers it. Nothing is regenerated in any repo.
+- **Launcher or lane table** (`resources/claude-hooks/ik-hook-launcher.mjs`, `lane-table.ts`): bump `HOOKS_REVISION`, update the launcher header, append a `RELEASED_REVISIONS` row and a `__fixtures__/launchers/r<N>.mjs` byte copy, publish, then `infra-kit audit --fix --root` in starter, review, commit and vendor-sync.
+- A new lane enters the table open. A new closed lane, or a launcher that needs new bin output, waits until the bin that supports it has been `latest` for 7 days.
+
 <!-- infra-kit:package:begin -->
 <!-- infra-kit:package:version 0.21.0 lib -->
 

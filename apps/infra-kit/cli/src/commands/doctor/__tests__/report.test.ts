@@ -92,7 +92,7 @@ describe('section coverage', () => {
     expect(unmapped).toEqual([])
   })
 
-  it('covers exactly 39 checks', () => {
+  it('covers exactly 40 checks', () => {
     // 36, up from 34: the two agent rows (`Agent mode`, `Agent allowlist`) joined the plugin section.
     // 37: `portless node` joined the proxy section.
     // 36: `warm cache` and `env token valid` left with the retired env auto-load; `git installed` joined.
@@ -102,12 +102,13 @@ describe('section coverage', () => {
     // 36: `ide installed` left with the `ide` config key.
     // 37: `background setup` joined the plugin section.
     // 39: `enabled plugins` joined the plugin section after `CLI version`.
-    expect(DOCTOR_CHECK_NAMES).toHaveLength(39)
-    expect(new Set(DOCTOR_CHECK_NAMES).size).toBe(39)
+    // 40: `claude hooks` closes the plugin section.
+    expect(DOCTOR_CHECK_NAMES).toHaveLength(40)
+    expect(new Set(DOCTOR_CHECK_NAMES).size).toBe(40)
   })
 
-  it('keeps the Claude Code plugin rows adjacent, in order, followed by the agent rows (O3)', () => {
-    const plugin = DOCTOR_CHECK_NAMES.slice(-11)
+  it('keeps the Claude Code plugin rows adjacent, in order, followed by the agent rows and the hooks row (O3)', () => {
+    const plugin = DOCTOR_CHECK_NAMES.slice(-12)
 
     expect(plugin).toEqual([
       'claude CLI',
@@ -121,6 +122,7 @@ describe('section coverage', () => {
       'claude in chrome',
       'Agent mode',
       'Agent allowlist',
+      'claude hooks',
     ])
   })
 })

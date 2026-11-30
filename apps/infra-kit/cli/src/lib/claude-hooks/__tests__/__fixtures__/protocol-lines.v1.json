@@ -1,0 +1,100 @@
+{
+  "header": {
+    "about": "AC13, new launcher -> old bin: the exact stdout, stderr and exit of a released ik-hook for every closed-lane case, and what the launcher made of it. launcher-compat.test.ts replays `bin` through a stub ik-hook and requires the current launcher to print `harness`.",
+    "capturedFrom": "apps/infra-kit/cli/dist/ik-hook.js (working tree)",
+    "recapture": "Captured from the working-tree build because no release ships ik-hook yet. Re-capture from the published tarball of the FIRST release that ships ik-hook: install it with `apps/infra-kit/cli/scripts/smoke-global-install.sh --keep <dir>`, then run `node scripts/claude-hooks/capture-protocol-lines.mjs --ik-hook <dir>/pnpm-home/bin/ik-hook --source \"infra-kit@<version> tarball\"`. Later releases append protocol-lines.v<N>.json only when the bin output changes; never edit a frozen file.",
+    "command": "node scripts/claude-hooks/capture-protocol-lines.mjs"
+  },
+  "cases": [
+    {
+      "name": "allow",
+      "lane": "bash-deploy",
+      "event": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"bash-deploy\",\"decision\":\"allow\",\"reason\":\"\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "deny on policy",
+      "lane": "bash-deploy",
+      "event": "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"gh run rerun 1\"}}",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"bash-deploy\",\"decision\":\"deny\",\"reason\":\"BLOCKED by deploy guard: `gh run rerun` re-executes a previous run, deploy runs included.\\n\\nNo `/infra-kit:*` skills in this session? In a terminal: `infra-kit setup` (updates the plugin) or\\n`claude plugin update infra-kit@infra-kit --scope project`, then restart Claude Code at the repo root.\\n\\nDeploying to a non-prod environment IS allowed — but it goes through infra-kit,\\nwhich enforces the deploy rules:\\n    ik release deploy-all --json --agent          # dev / stage / personal envs\\n    ik release deploy-selected --json --agent     # a subset of services\\nBoth preview the plan and exit; re-run the same argv with --yes to execute.\\n\\nprod is DELIVERED, never deployed ad-hoc — and delivery is a human's call:\\n    ik release deliver                            # run by a human, in their terminal\\n\\nReading workflow state is allowed: gh run list / view / watch, gh workflow view.\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 0,
+        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"BLOCKED by deploy guard: `gh run rerun` re-executes a previous run, deploy runs included.\\n\\nNo `/infra-kit:*` skills in this session? In a terminal: `infra-kit setup` (updates the plugin) or\\n`claude plugin update infra-kit@infra-kit --scope project`, then restart Claude Code at the repo root.\\n\\nDeploying to a non-prod environment IS allowed — but it goes through infra-kit,\\nwhich enforces the deploy rules:\\n    ik release deploy-all --json --agent          # dev / stage / personal envs\\n    ik release deploy-selected --json --agent     # a subset of services\\nBoth preview the plan and exit; re-run the same argv with --yes to execute.\\n\\nprod is DELIVERED, never deployed ad-hoc — and delivery is a human's call:\\n    ik release deliver                            # run by a human, in their terminal\\n\\nReading workflow state is allowed: gh run list / view / watch, gh workflow view.\"}}",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "deny on a malformed event",
+      "lane": "bash-deploy",
+      "event": "{bad json",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"bash-deploy\",\"decision\":\"deny\",\"reason\":\"block-deploy: unparseable hook input — failing closed.\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 0,
+        "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"block-deploy: unparseable hook input — failing closed.\"}}",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "allow",
+      "lane": "edit-protect",
+      "event": "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"src/index.ts\"}}",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"edit-protect\",\"decision\":\"allow\",\"reason\":\"\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "block on policy",
+      "lane": "edit-protect",
+      "event": "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"pnpm-lock.yaml\"}}",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"edit-protect\",\"decision\":\"block\",\"reason\":\"Blocked: pnpm-lock.yaml is a protected file\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 2,
+        "stdout": "",
+        "stderr": "Blocked: pnpm-lock.yaml is a protected file\n"
+      }
+    },
+    {
+      "name": "block on a malformed event",
+      "lane": "edit-protect",
+      "event": "{bad json",
+      "bin": {
+        "status": 0,
+        "stdout": "{\"ikHook\":1,\"lane\":\"edit-protect\",\"decision\":\"block\",\"reason\":\"protect-files: unparseable hook input — failing closed.\"}\n",
+        "stderr": ""
+      },
+      "harness": {
+        "status": 2,
+        "stdout": "",
+        "stderr": "protect-files: unparseable hook input — failing closed.\n"
+      }
+    }
+  ]
+}

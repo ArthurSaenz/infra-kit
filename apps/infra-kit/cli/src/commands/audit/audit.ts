@@ -14,6 +14,7 @@ import { MARKETPLACE_NAME, inspectLegacyMcpRegistration } from 'src/lib/plugin-p
 import { MCP_FILE_NAME } from 'src/lib/plugin-pointer/mcp-registration'
 import { defineMcpTool, textContent } from 'src/types'
 
+import { checkClaudeHooks } from './claude-hooks-check'
 import { checkEmptyRules } from './empty-rules-check'
 import { runAuditFix } from './fix'
 import type { FixedEntry } from './fix'
@@ -294,6 +295,14 @@ export const audit = async (options: AuditOptions = {}) => {
 
     if (proxyResult) {
       results.push(proxyResult)
+    }
+
+    // The generated Claude Code hooks. Null (no row) in a legacy-only repo, so the check is dormant
+    // until a repo is migrated; `--fix` regenerates only in a source (see claude-hooks-check).
+    const hooksResult = await checkClaudeHooks(targets[0]!.dir, options.fix === true)
+
+    if (hooksResult) {
+      results.push(hooksResult)
     }
 
     // And REPORTS a leftover `infra-kit` key beside it — a pass row and one info line, never a
