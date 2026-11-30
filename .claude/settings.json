@@ -16,11 +16,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/bash-launcher.mjs"
+            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ik-hook-launcher.mjs bash-deploy; s=$?; else s=127; fi; [ \"$s\" = 0 ] || [ \"$s\" = 2 ] || { printf '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"infra-kit deploy guard could not run (node or launcher exit %s) - failing closed. Runbook: .claude/hooks/README.md\"}}\\n' \"$s\"; exit 0; }; exit \"$s\""
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/bash-guard.mjs"
+            "command": "ik-hook bash-advise"
           }
         ]
       },
@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/protect-files.mjs"
+            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ik-hook-launcher.mjs edit-protect; s=$?; else s=127; fi; [ \"$s\" = 0 ] || [ \"$s\" = 2 ] || { printf 'infra-kit edit guard could not run (node or launcher exit %s) - failing closed. Runbook: .claude/hooks/README.md\\n' \"$s\" >&2; exit 2; }; exit \"$s\""
           }
         ]
       }
@@ -40,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/edit-pipeline.mjs",
+            "command": "ik-hook edit-check",
             "timeout": 90
           }
         ]
@@ -51,18 +51,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/quality-gates.mjs",
+            "command": "ik-hook task-qa",
             "timeout": 600
-          }
-        ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/setup-env.mjs"
           }
         ]
       }
