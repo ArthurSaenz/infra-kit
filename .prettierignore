@@ -31,6 +31,8 @@ storybook-static
 tmp
 coverage
 .coverage
+.stryker-tmp
+.stryker
 tsconfig.tsbuildinfo
 *.patch
 *.prerender

@@ -223,12 +223,38 @@ describe('architecture: platform access', () => {
 
   it('appends consumer restrictedSyntax entries', async () => {
     const messages = await lintWith(
-      { restrictedSyntax: [{ selector: 'TSInterfaceDeclaration[id.name=/^I[A-Z]/]', message: 'No I prefix' }] },
-      'export interface IUser { id: string }\n',
-      'src/features/users/types.ts',
+      { restrictedSyntax: [{ selector: "CallExpression[callee.name='alert']", message: 'Use a toast' }] },
+      "alert('saved')\n",
+      'src/features/users/services.ts',
     )
 
-    expectFlagged(messages, 'no-restricted-syntax', 'No I prefix')
+    expectFlagged(messages, 'no-restricted-syntax', 'Use a toast')
+  })
+
+  it('flags Hebrew copy in JSX text and attributes, not in the module text constant', async () => {
+    const messages = await lintCase({
+      fileName: 'src/features/deals/components/save-button.tsx',
+      source: code`
+        const T = { save: 'שמור' }
+
+        export const SaveButton = () => (
+          <button title="שמירה">
+            שמור
+            {T.save}
+          </button>
+        )
+      `,
+    })
+
+    expect(only(messages, 'no-restricted-syntax')).toHaveLength(2)
+  })
+
+  it('flags an I-prefixed interface', async () => {
+    const source = 'export interface IUser { id: string }\n\nexport interface Item { id: string }\n'
+    const messages = await lintCase({ fileName: 'src/features/users/types.ts', source })
+
+    expect(only(messages, 'no-restricted-syntax')).toHaveLength(1)
+    expectFlagged(messages, 'no-restricted-syntax', '`I` prefix')
   })
 
   it('is dropped with architecture: false', async () => {

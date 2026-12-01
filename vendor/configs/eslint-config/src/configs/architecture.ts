@@ -6,7 +6,7 @@ import type { ConfigRules } from '../types.js'
 import { publicApiPatterns } from './base.js'
 import { isE2eSourceFile } from './e2e-boundaries.js'
 
-/** Frontend-only code. Backends keep `services/` + `controllers/`, so none of these folders occur there. */
+/** Frontend-only code. Backends keep `services/` + `lambda_controllers/` + `server_controllers/`, so none of these folders occur there. */
 const GLOB_FE = ['**/*.tsx', '**/{features,components,containers,pages,routes,entities}/**/*.ts']
 
 /** Where the app is allowed to touch the platform directly: its http layer, env module and bootstrap. */
@@ -76,6 +76,14 @@ const FE_RESTRICTED_SYNTAX: RestrictedSyntax[] = [
     message:
       "Inject components through one `components` prop, e.g. `components: Pick<XComponents, 'Foo'>`. ReactNode slots and render functions stay flat props.",
   },
+  {
+    selector: 'JSXText[value=/[\\u0590-\\u05FF]/], JSXAttribute > Literal[value=/[\\u0590-\\u05FF]/]',
+    message: 'Move UI copy into the module `const T` instead of hard-coding Hebrew in JSX.',
+  },
+  {
+    selector: 'TSInterfaceDeclaration[id.name=/^I[A-Z]/]',
+    message: 'Interfaces take no `I` prefix: `User`, not `IUser`.',
+  },
 ]
 
 const ROUTER_HOOKS = [
@@ -128,7 +136,7 @@ const dumbComponentImports: TypedFlatConfigItem = {
  * and dumb-component purity.
  *
  * @example
- * architecture({ restrictedSyntax: [{ selector: 'JSXText[value=/[\\u0590-\\u05FF]/]', message: 'Use T' }] })
+ * architecture([{ selector: "CallExpression[callee.name='alert']", message: 'Use a toast.' }])
  */
 export const architecture = (extraRestrictedSyntax: RestrictedSyntax[]): TypedFlatConfigItem[] => [
   {
@@ -189,6 +197,9 @@ export const architecture = (extraRestrictedSyntax: RestrictedSyntax[]): TypedFl
         '@wl/layer-imports',
         '@wl/feature-public-api',
         '@wl/no-feature-self-import',
+        '@wl/service-files',
+        '@wl/service-public-api',
+        '@wl/no-public-api-export-all',
       ],
       'eslint-comments/require-description': 'error',
     } as ConfigRules,

@@ -63,6 +63,10 @@ coverage
 *.lcov
 .nyc_output
 **/.vitest/
+# Stryker: sandbox copy, incremental state + HTML report, debug log.
+.stryker-tmp
+.stryker
+stryker.log
 # Vitest browser-mode failure screenshots. Un-ignore a package's dir if it adopts `toMatchScreenshot` baselines.
 **/__screenshots__/
 !vendor/packages/data-table/src/__tests__/__screenshots__/

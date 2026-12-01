@@ -129,6 +129,12 @@ allowBuilds:
 # ~94% of them (https://evilmartians.com/chronicles/the-secure-way-to-release-an-npm-package).
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  # Exact versions from the starter sync (7662d5a), younger than the cooldown until 2026-12-02; drop after.
+  - '@tanstack/react-start@1.170.0'
+  - '@tanstack/react-start-rsc@0.1.69'
+  - '@tanstack/router-generator@1.169.0'
+  - '@tanstack/router-plugin@1.170.0'
+  - '@tanstack/start-plugin-core@1.173.0'
   - '@slip-stream-kit/*'
   - infra-kit
   # Exact versions from the starter sync (d7fc07b), younger than the cooldown until 2026-11-20; drop after.

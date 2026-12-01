@@ -29,8 +29,19 @@ describe('file naming: kebab-case is required', () => {
   })
 
   it('flags a snake_case folder', async () => {
-    expectFlagged(await naming('src/lambda_controllers/get.ts'), 'wl-config/folder-case', '`lambda_controllers`')
+    expectFlagged(await naming('src/fastify_controllers/get.ts'), 'wl-config/folder-case', '`fastify_controllers`')
   })
+
+  it.each(['lambda_controllers', 'server_controllers'])(
+    'accepts the backend handler layer %s by name',
+    async (folder) => {
+      const ruleIds = (await naming(`src/${folder}/get.ts`)).map((message) => {
+        return message.ruleId
+      })
+
+      expect(ruleIds).not.toContain('wl-config/folder-case')
+    },
+  )
 
   // The folder rule exists because unicorn's own folder check stops at the first ignored segment.
   it('still checks file names inside a __tests__ folder', async () => {
@@ -86,6 +97,9 @@ describe('file naming: folder classification', () => {
     ['pt-BR', true],
     ['en_US', true],
     ['pt-br-BR', false],
+    ['lambda_controllers', true],
+    ['server_controllers', true],
+    ['fastify_controllers', false],
   ])('%s -> %s', (name, expected) => {
     expect(isKebabFolder(name)).toBe(expected)
   })

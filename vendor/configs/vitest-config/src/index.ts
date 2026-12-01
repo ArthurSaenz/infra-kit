@@ -13,7 +13,8 @@ import { type ViteUserConfig, mergeConfig } from 'vitest/config'
  * belongs to all packages of a kind lives here, so a Vitest major is a change in one file.
  */
 
-const EXCLUDE = ['**/node_modules/**', '**/dist/**']
+// A Stryker sandbox holds a full copy of the package's tests.
+const EXCLUDE = ['**/node_modules/**', '**/dist/**', '**/.stryker-tmp/**']
 
 /**
  * Vitest resolves a relative `setupFiles` entry against the project root, but resolving it here

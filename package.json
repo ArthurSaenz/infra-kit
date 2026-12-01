@@ -34,6 +34,7 @@
     "test-report": "pnpm exec turbo run test-report --continue",
     "test-unit": "pnpm exec turbo test-unit --continue",
     "test-ui": "vitest --ui --silent passed-only",
+    "test-mutation": "pnpm exec turbo run test-mutation --concurrency=1",
     "infra-kit-check-root": "pnpm exec infra-kit audit --root",
     "infra-kit-check": "pnpm exec turbo run infra-kit-check --continue --output-logs=errors-only && pnpm run infra-kit-check-root"
   },

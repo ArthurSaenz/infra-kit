@@ -28,4 +28,6 @@ export const GLOB_BUILTIN_IGNORES = [
   '**/airports.json',
   '**/.astro/',
   '**/.omc/**',
+  '**/.stryker-tmp/**',
+  '**/.stryker/**',
 ]

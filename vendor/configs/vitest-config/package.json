@@ -11,14 +11,22 @@
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "wl-stryker": "./bin/wl-stryker.mjs"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./stryker": {
+      "types": "./dist/stryker.d.ts",
+      "import": "./dist/stryker.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "scripts": {
@@ -28,9 +36,14 @@
     "ts-check": "tsc --noEmit",
     "test": "pnpm exec vitest run --reporter=minimal",
     "prettier-check": "pnpm exec prettier **/* --check --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
-    "prettier-fix": "pnpm exec prettier **/* --write --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore"
+    "prettier-fix": "pnpm exec prettier **/* --write --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
+    "test-mutation": "pnpm run build && node ./bin/wl-stryker.mjs run",
+    "test-mutation-check": "pnpm run build && node ./bin/wl-stryker.mjs run --dryRunOnly"
   },
   "devDependencies": {
+    "@stryker-mutator/api": "10.1.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/browser": "catalog:",

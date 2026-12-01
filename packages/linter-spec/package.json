@@ -28,6 +28,8 @@
     "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src --fix",
     "ts-check": "tsc --noEmit",
     "test": "pnpm exec vitest run --reporter=minimal",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
     "test-watch": "pnpm exec vitest --watch --silent passed-only",
     "infra-kit-check": "pnpm exec infra-kit audit",
     "qa": "pnpm run prettier-check && pnpm run eslint-check && pnpm run ts-check && pnpm run test && echo ✅ Success",

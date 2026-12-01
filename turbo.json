@@ -70,6 +70,14 @@
     "test-report": {
       "dependsOn": ["^build"]
     },
+    "test-mutation": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "test-mutation-check": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
     "test-watch": {
       "cache": false,
       "persistent": true
