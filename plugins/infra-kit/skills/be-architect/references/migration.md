@@ -62,5 +62,6 @@ A package whose layers do not match the [tree](../SKILL.md#src-tree) (`fastify_c
 `libs/`) gets a commit 0 before commit 1: rename the layer directories only, update
 every reference (`serverless.yml` handlers, imports, docs, specs), re-key suppressions with a directory map
 entry (the `wl-config/folder-case` entries drop), and remove any `'@wl/package-structure': 'off'` line once
-lint is green. Both `lambda_controllers/` and `server_controllers/` must exist afterwards — create the one the
-package lacks with a `.gitkeep` inside, or every file reports `missingRequired`.
+lint is green. The folder the package's [kind](../SKILL.md#src-tree) makes mandatory must exist afterwards —
+`lambda_controllers/` with `serverless.yml`, `server_controllers/` with a Web Function entry — or every file
+reports `missingRequired`.

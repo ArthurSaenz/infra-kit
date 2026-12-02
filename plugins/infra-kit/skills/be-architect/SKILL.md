@@ -1,6 +1,6 @@
 ---
 name: be-architect
-description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, mandatory lambda_controllers/ and server_controllers/ that compose
+description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, lambda_controllers/ (Event Functions) and server_controllers/ (a Web Function) that compose
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}"/skills/be-architect/scripts/rekey-suppressions.mjs *)
 ---
 
@@ -48,7 +48,7 @@ Follow [Migration recipe](#migration-recipe) — four commits per app. Details, 
 src/
 ├── lambda_controllers/   # One file per Lambda/route handler; composes services
 │   └── composition/      # Shared factories that wire several domains together
-├── server_controllers/   # Server (non-Lambda) handlers; .gitkeep while empty
+├── server_controllers/   # Web Function: server.ts is the entry, its routes sit beside it
 ├── services/
 │   └── <domain>/         # kebab-case, one business area
 ├── lib/                  # Domain-free helpers and base classes (see the lib test)
@@ -57,9 +57,36 @@ src/
     └── integration/      # Tests that wire several domains together
 ```
 
-Both `lambda_controllers/` and `server_controllers/` are mandatory in every backend package, even when one has
-no handler yet: keep a `.gitkeep` in the empty one. While either is missing, every file under `src/` reports
-`@wl/package-structure` → `missingRequired`. There is no `controllers/` layer.
+A backend package is one of three kinds, and its files declare which — there is no config field:
+
+| Kind  | Marker files                       | Mandatory folder      |
+| ----- | ---------------------------------- | --------------------- |
+| event | `serverless.yml`                   | `lambda_controllers/` |
+| web   | `src/server_controllers/server.ts` | `server_controllers/` |
+| mixed | both                               | both                  |
+
+While a mandatory folder is missing, every file under `src/` reports `@wl/package-structure` →
+`missingRequired`; a package with neither marker file reports `missingRuntime`. An event package may keep an
+empty `server_controllers/`. There is no `controllers/` layer.
+
+### Web Function contract
+
+A Web Function is one long-running HTTP server per package (AWS Lambda Web Functions), not a handler.
+
+- `src/server_controllers/server.ts` is the entry. It listens on the `host:port` in `AWS_LAMBDA_HTTP_ENDPOINT`
+  and closes the server on `SIGTERM`.
+- It serves `GET /__health` → 2xx JSON with `buildId`, outside any API prefix. `infra-kit dev` probes this
+  path, and the deploy compares `buildId` with the revision it just published before it routes traffic.
+- `buildId` comes from the `__BUILD_ID__` constant the deploy bundle defines; declare it in one
+  `build-info.ts` with a fallback for local runs.
+- `/__health` shows the git sha. It is reachable through the public endpoint when the CDN forwards that
+  path; a package that must hide it restricts the path at the CDN, outside infra-kit.
+- `infra-kit dev` runs `dist/server_controllers/server.js` as a child process with
+  `AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:<port>`, under the Node that runs infra-kit — not the repo's
+  `.node-version`. A dist change restarts it.
+- The package `build` is plain `tsc`. The deploy toolkit bundles the entry itself
+  (`deployBackendWebFunction` in `deploy.ts`); the package carries no bundle script and no `esbuild`.
+- A mixed package runs one local server: its `serverless.yml` must not declare `http` events.
 
 The `src/` root holds only entry/glue files. No flat files in `services/`, and no `services/__tests__/`:
 a test belongs to a domain or to `src/__tests__/`.

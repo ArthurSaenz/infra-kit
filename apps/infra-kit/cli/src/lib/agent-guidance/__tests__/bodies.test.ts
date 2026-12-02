@@ -49,7 +49,7 @@ const body = (type: PackageType, overrides: { hasReadme?: boolean; hasDesign?: b
  */
 const LINE_COUNTS: Readonly<Record<PackageType, number>> = {
   frontend: 26,
-  backend: 24,
+  backend: 26,
   lib: 24,
   e2e: 70,
   mobile: 25,
