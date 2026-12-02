@@ -641,8 +641,12 @@ silent, which is why `mobile` and `lib` report nothing by default: their layouts
 | `mobile`   | — (silent)                                                                              | —                                                                                 | —                          |
 | `lib`      | — (silent)                                                                              | —                                                                                 | —                          |
 
-Default `required`: `backend` → `lambda_controllers`, `server_controllers`; no other type requires a
-layer.
+Default `required`: only `backend` requires layers, and which ones follows the runtime files the
+package ships: `serverless.yml` (Event Functions) → `lambda_controllers`;
+`src/server_controllers/server.ts` (a Web Function) → `server_controllers`; both → both. A backend
+with neither file gets the `missingRuntime` message, which names the two fixes. `server_controllers`
+stays an allowed layer for an event-only package. A consumer `backend` option replaces this rule and
+owns its `required` list. No other type requires a layer.
 
 | Option            | Type                       | Description                                                                                                                                     |
 | ----------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |

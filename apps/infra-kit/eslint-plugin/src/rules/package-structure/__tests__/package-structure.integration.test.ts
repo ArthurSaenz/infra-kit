@@ -21,20 +21,24 @@ const SOURCE = 'export const a = 1\n'
 // The fixture mirrors the consumers' layout so directory inference has something to infer from.
 // Packages that a case mutates (a config written, rewritten or stat-counted) are dedicated to that
 // case, so the mtime-keyed type cache of one case can never leak into another.
-// Every package that is (or becomes) a backend gets the required controller layers.
+// Every package that is (or becomes) a backend gets both controller layers and the event runtime
+// manifest, so the runtime rule requires `lambda_controllers` and the layers stay allowed.
 const CONTROLLER_DIRS = ['lambda_controllers', 'server_controllers']
+const EVENT_FILES = ['serverless.yml']
 
-const PACKAGES: Record<string, { pkgJson?: object; config?: string; srcDirs?: string[] }> = {
+const PACKAGES: Record<string, { pkgJson?: object; config?: string; srcDirs?: string[]; files?: string[] }> = {
   'apps/client/ui': {},
-  'apps/client/api': { srcDirs: CONTROLLER_DIRS },
+  'apps/client/api': { srcDirs: CONTROLLER_DIRS, files: EVENT_FILES },
+  'apps/web/api': { srcDirs: ['server_controllers'], files: ['src/server_controllers/server.ts'] },
+  'apps/bare/api': { srcDirs: ['services'] },
   'apps/client/tests': {},
   'packages/lib-x': { pkgJson: { devDependencies: { '@playwright/test': '^1' } } },
   'packages/lib-y': {},
   'apps/other/mobile-app': {},
-  'apps/declared/ui': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS },
+  'apps/declared/ui': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS, files: EVENT_FILES },
   'apps/computed/ui': { config: 'export default { type: pickType() }\n' },
-  'apps/rewrite/ui': { config: "export default { type: 'frontend' }\n", srcDirs: CONTROLLER_DIRS },
-  'apps/stat/api': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS },
+  'apps/rewrite/ui': { config: "export default { type: 'frontend' }\n", srcDirs: CONTROLLER_DIRS, files: EVENT_FILES },
+  'apps/stat/api': { config: "export default { type: 'backend' }\n", srcDirs: CONTROLLER_DIRS, files: EVENT_FILES },
 }
 
 let root: string
@@ -71,7 +75,7 @@ beforeAll(() => {
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*/*'\n  - 'packages/*'\n")
   fs.writeFileSync(path.join(root, 'package.json'), '{ "name": "fixture", "private": true }\n')
 
-  for (const [packageRel, { pkgJson, config, srcDirs }] of Object.entries(PACKAGES)) {
+  for (const [packageRel, { pkgJson, config, srcDirs, files }] of Object.entries(PACKAGES)) {
     const packageDir = path.join(root, packageRel)
 
     fs.mkdirSync(packageDir, { recursive: true })
@@ -83,6 +87,11 @@ beforeAll(() => {
 
     for (const dir of srcDirs ?? []) {
       fs.mkdirSync(path.join(packageDir, 'src', dir), { recursive: true })
+    }
+
+    for (const file of files ?? []) {
+      fs.mkdirSync(path.dirname(path.join(packageDir, file)), { recursive: true })
+      fs.writeFileSync(path.join(packageDir, file), '')
     }
   }
 })
@@ -173,6 +182,19 @@ describe('package-structure (real fs)', () => {
     expect(messagesOf('apps/client/api/src/controllers/a.ts')).toEqual([
       '`controllers` is not an allowed `src/` layer for package type `backend` (allowed: lambda_controllers, server_controllers, services, lib, config, __tests__). See /infra-kit:be-architect for the backend layout.',
     ])
+  })
+
+  it('web-only-backend-needs-no-lambda-controllers', () => {
+    expect(messagesOf('apps/web/api/src/server_controllers/server.ts')).toEqual([])
+    expect(messagesOf('apps/web/api/src/services/a.ts')).toEqual([])
+  })
+
+  it('runtime-less-backend-reports-missingRuntime', () => {
+    const messages = messagesOf('apps/bare/api/src/services/a.ts')
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain('`serverless.yml`')
+    expect(messages[0]).toContain('`src/server_controllers/server.ts`')
   })
 
   it('root-file-silent', () => {

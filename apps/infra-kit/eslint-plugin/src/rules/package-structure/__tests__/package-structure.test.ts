@@ -35,8 +35,8 @@ describe('resolveEntry', () => {
     expect(entry?.skill).toBeUndefined()
   })
 
-  it('requires both controller layers only for backend by default', () => {
-    expect(resolveEntry('backend', {})?.required).toEqual(['lambda_controllers', 'server_controllers'])
+  it('leaves the backend default without a fixed required list; its runtime decides', () => {
+    expect(resolveEntry('backend', {})?.required).toBeUndefined()
     expect(resolveEntry('frontend', {})?.required).toBeUndefined()
     expect(resolveEntry('e2e', {})?.required).toBeUndefined()
   })
@@ -95,7 +95,9 @@ describe('message data', () => {
       writeFileSync(path.join(packageDirOf(type), 'infra-kit.config.ts'), `export default { type: '${type}' }\n`)
     }
 
-    for (const name of DEFAULT_ENTRIES.backend?.required ?? []) {
+    writeFileSync(path.join(packageDirOf('backend'), 'serverless.yml'), 'service: x\n')
+
+    for (const name of ['lambda_controllers', 'server_controllers']) {
       mkdirSync(path.join(packageDirOf('backend'), 'src', name), { recursive: true })
     }
   })
@@ -193,12 +195,20 @@ describe('required layers', () => {
 
   const BACKEND_SKILL = ' See /infra-kit:be-architect for the backend layout.'
 
-  const missingMessage = (name: string): string => {
-    return `\`src/${name}/\` is missing: every \`backend\` package must have \`src/lambda_controllers/\` and \`src/server_controllers/\`. Create the folder (a \`.gitkeep\` keeps it in git while empty); if this persists after creating it, re-run ESLint without \`--cache\`.${BACKEND_SKILL}`
+  const missingMessage = (name: string, musts = '`src/lambda_controllers/` and `src/server_controllers/`'): string => {
+    return `\`src/${name}/\` is missing: every \`backend\` package must have ${musts}. Create the folder (a \`.gitkeep\` keeps it in git while empty); if this persists after creating it, re-run ESLint without \`--cache\`.${BACKEND_SKILL}`
   }
 
-  /** Creates `packages/<name>` declared as `type`, with `srcEntries` as directories under `src/`. */
-  const makePackage = (name: string, type: PackageType, srcEntries: string[]): void => {
+  /**
+   * Creates `packages/<name>` declared as `type`, with `srcEntries` as directories under `src/`.
+   * A backend gets `serverless.yml` (event runtime) unless `runtimeFiles` says otherwise.
+   */
+  const makePackage = (
+    name: string,
+    type: PackageType,
+    srcEntries: string[],
+    runtimeFiles: string[] = type === 'backend' ? ['serverless.yml'] : [],
+  ): void => {
     const packageDir = path.join(root, 'packages', name)
 
     mkdirSync(path.join(packageDir, 'src'), { recursive: true })
@@ -207,6 +217,11 @@ describe('required layers', () => {
 
     for (const entry of srcEntries) {
       mkdirSync(path.join(packageDir, 'src', entry), { recursive: true })
+    }
+
+    for (const file of runtimeFiles) {
+      mkdirSync(path.dirname(path.join(packageDir, file)), { recursive: true })
+      writeFileSync(path.join(packageDir, file), '')
     }
   }
 
@@ -241,29 +256,58 @@ describe('required layers', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  it('reports a missing server_controllers on every src file, root and tests included', () => {
-    makePackage('no-server', 'backend', ['lambda_controllers', 'services/x', '__tests__'])
+  it('requires only lambda_controllers of an event-only package', () => {
+    makePackage('event-only', 'backend', ['services/x', '__tests__'])
 
     for (const file of ['a.ts', 'services/x/index.ts', '__tests__/a.test.ts']) {
-      expect(lint('no-server', file)).toEqual([missingMessage('server_controllers')])
+      expect(lint('event-only', file)).toEqual([missingMessage('lambda_controllers', '`src/lambda_controllers/`')])
     }
+
+    mkdirSync(path.join(root, 'packages', 'event-only', 'src', 'lambda_controllers'))
+
+    expect(lint('event-only', 'a.ts')).toEqual([])
   })
 
-  it('reports a missing lambda_controllers on every src file, root and tests included', () => {
-    makePackage('no-lambda', 'backend', ['server_controllers', 'services/x', '__tests__'])
+  it('still allows server_controllers in an event-only package', () => {
+    makePackage('event-gitkeep', 'backend', ['lambda_controllers', 'server_controllers'])
 
-    for (const file of ['a.ts', 'services/x/index.ts', '__tests__/a.test.ts']) {
-      expect(lint('no-lambda', file)).toEqual([missingMessage('lambda_controllers')])
-    }
+    expect(lint('event-gitkeep', 'server_controllers/a.ts')).toEqual([])
   })
 
-  it('reports each missing folder once when both are missing', () => {
-    makePackage('no-controllers', 'backend', ['services'])
+  it('requires only server_controllers of a web-only package', () => {
+    makePackage('web-only', 'backend', ['services/x', 'server_controllers'], ['src/server_controllers/server.ts'])
 
-    expect(lint('no-controllers', 'services/a.ts')).toEqual([
-      missingMessage('lambda_controllers'),
-      missingMessage('server_controllers'),
-    ])
+    expect(lint('web-only', 'a.ts')).toEqual([])
+    expect(lint('web-only', 'services/x/index.ts')).toEqual([])
+  })
+
+  it('requires both controller layers of a mixed package', () => {
+    makePackage(
+      'mixed-no-lambda',
+      'backend',
+      ['server_controllers'],
+      ['serverless.yml', 'src/server_controllers/server.ts'],
+    )
+
+    expect(lint('mixed-no-lambda', 'a.ts')).toEqual([missingMessage('lambda_controllers')])
+
+    makePackage('mixed-ok', 'backend', ['lambda_controllers'], ['serverless.yml', 'src/server_controllers/server.ts'])
+
+    expect(lint('mixed-ok', 'a.ts')).toEqual([])
+  })
+
+  it('reports missingRuntime for a backend with neither runtime file, naming both fixes', () => {
+    makePackage('no-runtime', 'backend', ['services'], [])
+
+    const messages = lint('no-runtime', 'services/a.ts')
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toContain('`backend` package')
+    expect(messages[0]).toContain(path.join(root, 'packages', 'no-runtime'))
+    expect(messages[0]).toContain('`serverless.yml`')
+    expect(messages[0]).toContain('`src/lambda_controllers/`')
+    expect(messages[0]).toContain('`src/server_controllers/server.ts`')
+    expect(messages[0]).toContain(BACKEND_SKILL)
   })
 
   it('accepts a required folder that holds only a .gitkeep', () => {
@@ -286,24 +330,24 @@ describe('required layers', () => {
   })
 
   it('does not accept a file in place of a required folder', () => {
-    makePackage('file-not-dir', 'backend', ['lambda_controllers'])
-    writeFileSync(path.join(root, 'packages', 'file-not-dir', 'src', 'server_controllers'), '')
+    makePackage('file-not-dir', 'backend', [])
+    writeFileSync(path.join(root, 'packages', 'file-not-dir', 'src', 'lambda_controllers'), '')
 
-    expect(lint('file-not-dir', 'a.ts')).toEqual([missingMessage('server_controllers')])
+    expect(lint('file-not-dir', 'a.ts')).toEqual([missingMessage('lambda_controllers', '`src/lambda_controllers/`')])
   })
 
   it('reports the unknown layer before the missing folder', () => {
-    makePackage('core-and-missing', 'backend', ['lambda_controllers', 'core'])
+    makePackage('core-and-missing', 'backend', ['core'])
 
     const messages = lint('core-and-missing', 'core/a.ts')
 
     expect(messages).toHaveLength(2)
     expect(messages[0]).toContain('`core` is not an allowed `src/` layer for package type `backend`')
-    expect(messages[1]).toBe(missingMessage('server_controllers'))
+    expect(messages[1]).toBe(missingMessage('lambda_controllers', '`src/lambda_controllers/`'))
   })
 
   it('checks nothing when a backend override omits required', () => {
-    makePackage('override', 'backend', ['services'])
+    makePackage('override', 'backend', ['services'], [])
 
     expect(lint('override', 'services/a.ts', { backend: { layers: ['services'] } })).toEqual([])
   })

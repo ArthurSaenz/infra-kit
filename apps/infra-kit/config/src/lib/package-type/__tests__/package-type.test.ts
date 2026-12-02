@@ -34,6 +34,8 @@ describe('detectPackageType — directory convention', () => {
   const rows: ReadonlyArray<[string, PackageType]> = [
     ['apps/client/ui', 'frontend'],
     ['apps/client/api', 'backend'],
+    // A Web Function package has no `serverless` dependency; the directory alone makes it a backend.
+    ['apps/organized-tours-admin/api', 'backend'],
     ['apps/client/tests', 'e2e'],
     ['apps/backoffice/ui', 'frontend'],
     ['packages/mobile-app', 'mobile'],

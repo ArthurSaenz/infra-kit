@@ -1,3 +1,5 @@
+import type { BackendRuntime } from '@slip-stream-kit/config/package-type'
+import { detectBackendRuntime } from '@slip-stream-kit/config/package-type'
 import type { Rule } from 'eslint'
 import fs from 'node:fs'
 
@@ -51,7 +53,7 @@ export const DEFAULT_ENTRIES: Partial<Record<PackageType, LayerEntry>> = {
     segments: {
       'services/*': ['__tests__', 'lib'],
     },
-    required: ['lambda_controllers', 'server_controllers'],
+    // No `required` here: which controller layer a backend must have follows its runtime files.
     skill: '/infra-kit:be-architect',
   },
   e2e: {
@@ -63,6 +65,16 @@ export const DEFAULT_ENTRIES: Partial<Record<PackageType, LayerEntry>> = {
     },
     skill: '/infra-kit:e2e-architect',
   },
+}
+
+/**
+ * Controller layers a backend package must have, by the runtime its files declare (see
+ * `detectBackendRuntime`). `server_controllers` stays an allowed layer for an event-only package.
+ */
+const REQUIRED_BY_RUNTIME: Record<BackendRuntime, string[]> = {
+  event: ['lambda_controllers'],
+  web: ['server_controllers'],
+  mixed: ['lambda_controllers', 'server_controllers'],
 }
 
 export const resolveEntry = (type: PackageType, options: Options): LayerEntry | undefined => {
@@ -147,7 +159,12 @@ interface MissingRequiredViolation {
   required: string[]
 }
 
-type Violation = LayoutViolation | MissingRequiredViolation
+interface MissingRuntimeViolation {
+  messageId: 'missingRuntime'
+  packageRoot: string
+}
+
+type Violation = LayoutViolation | MissingRequiredViolation | MissingRuntimeViolation
 
 /**
  * The directory `dirs[1]` or `dirs[2]` that `entry.segments` forbids, or null. Files directly inside
@@ -222,7 +239,15 @@ const inspect = (
     violations.push(layoutViolation)
   }
 
-  const required = entry.required ?? []
+  // The runtime rule applies only to the built-in backend entry: a consumer `backend` option owns its `required`.
+  const runtimeBased = type === 'backend' && options.backend === undefined
+  const runtime = runtimeBased ? detectBackendRuntime(packageRoot) : null
+
+  if (runtimeBased && runtime === null) {
+    violations.push({ messageId: 'missingRuntime', packageRoot })
+  }
+
+  const required = runtime === null ? (entry.required ?? []) : REQUIRED_BY_RUNTIME[runtime]
 
   for (const name of required) {
     if (!isDirectory(`${packageRoot}/src/${name}`)) {
@@ -234,6 +259,10 @@ const inspect = (
 }
 
 const dataOf = (violation: Violation): Record<string, string> => {
+  if (violation.messageId === 'missingRuntime') {
+    return { packageRoot: violation.packageRoot }
+  }
+
   if (violation.messageId === 'missingRequired') {
     return {
       name: violation.name,
@@ -280,6 +309,8 @@ export const packageStructure: Rule.RuleModule = {
         '`{{name}}` is not an allowed `src/` layer for package type `{{type}}` (allowed: {{allowed}}).{{seeSkill}}',
       unknownSegment:
         '`{{name}}` is not an allowed segment of `{{scope}}` for package type `{{type}}` (allowed: {{allowed}}).{{seeSkill}}',
+      missingRuntime:
+        'The `{{type}}` package `{{packageRoot}}` declares no runtime, so no controller layer can be required. Add `serverless.yml` with the handlers in `src/lambda_controllers/` (Event Functions), or `src/server_controllers/server.ts` (a Web Function).{{seeSkill}}',
       missingRequired:
         '`src/{{name}}/` is missing: every `{{type}}` package must have {{required}}. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`.{{seeSkill}}',
     },
