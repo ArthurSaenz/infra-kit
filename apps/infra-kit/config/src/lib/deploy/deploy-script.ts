@@ -78,6 +78,47 @@ export interface DeployBackendApiOptions {
   postDeploy?: DeployHook
 }
 
+export interface WebFunctionProbe {
+  /** SigV4-signed GET through the probe endpoint; never throws on a non-2xx. */
+  get: (path: string) => Promise<{ status: number; body: string }>
+}
+
+// Only the composed function is public: exported steps would let each deploy.ts re-grow its own chain.
+export interface DeployBackendWebFunctionOptions {
+  stage: string
+  /** Turbo workspace name. Default: the script's app (its package.json name). */
+  app?: string
+  /** App path inside the repo, e.g. `apps/client/api`. Default: the script's directory. */
+  appPath?: string
+  functionName: string
+  /** The versioned S3 bucket the code zip goes to. */
+  bucket: string
+  executionRoleArn: string
+  /** Host of the probe endpoint, signed with SigV4. */
+  probeDomain: string
+  logGroup: string
+  /** SigV4 signing region of the probe, e.g. `eu-west-1`. */
+  region: string
+  /** The endpoint routed last, after the probe passes, e.g. `public` or `admin`. */
+  publicEndpoint: string
+  /** Default `probe`. */
+  probeEndpoint?: string
+  /** The revision's environment variables; `NODE_OPTIONS=--enable-source-maps` is added unless set. */
+  environment: Record<string, string>
+  timeoutSeconds: number
+  /** Default `nodejs24.x`. */
+  runtime?: string
+  /** Baked into the bundle as `__BUILD_ID__`. Default: `git rev-parse --short=12 HEAD`. */
+  buildId?: string
+  /** Extra environment for the install and the build. */
+  buildEnv?: Record<string, string>
+  /** After install and build, before the bundle (e.g. a schema assertion). */
+  preDeploy?: DeployHook
+  /** Runs inside the probe retry, after `/__health` reports the new `buildId`. */
+  verify?: (probe: WebFunctionProbe) => Promise<void>
+  probeRetry?: DeployRetryOptions
+}
+
 export interface DeployFrontendUiOptions {
   stage: string
   /** Turbo workspace name, e.g. `website-ui`. Default: the script's app (its package.json name). */
@@ -142,6 +183,11 @@ export interface DeployToolkit {
   pruneAndBuild: (app: string, options: DeployBuildOptions) => Promise<string>
   /** Serverless deploy, then the REST API redeploy, with optional hooks around it. */
   deployBackendApi: (options: DeployBackendApiOptions) => Promise<void>
+  /**
+   * Lambda Web Function: build, bundle, new revision, route `probe`, health-check its `buildId`, then route the
+   * public endpoint. A failed check leaves the public endpoint unchanged.
+   */
+  deployBackendWebFunction: (options: DeployBackendWebFunctionOptions) => Promise<void>
   /** Build, `aws s3 sync`, CloudFront invalidation, optional post-deploy hook. */
   deployFrontendUi: (options: DeployFrontendUiOptions) => Promise<void>
   /** Synchronous `aws lambda invoke`s, failing on the handler's error, not only the CLI's exit code. */

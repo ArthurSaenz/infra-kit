@@ -17,6 +17,8 @@ import process from 'node:process'
 import { promisify } from 'node:util'
 
 import { importFromApp } from './import-from-app'
+import { bundleWebFunction } from './web-function-bundle'
+import { createDeployBackendWebFunction } from './web-function-deploy'
 
 const execFileAsync = promisify(execFile)
 
@@ -59,6 +61,8 @@ export interface ToolkitDeps {
   sleep: (ms: number) => Promise<void>
   random: () => number
   log: (line: string) => void
+  /** The Web Function bundler; default the real esbuild one. */
+  bundle?: typeof bundleWebFunction
 }
 
 /** Thrown by `skip()`; `deploy-run` reports it as a skipped deploy and exits 0. */
@@ -94,6 +98,7 @@ export const defaultToolkitDeps: ToolkitDeps = {
     })
   },
   random: Math.random,
+  bundle: bundleWebFunction,
   log: (line) => {
     // stdout, beside the commands' own output: the deploy log reads top to bottom in CI.
     process.stdout.write(`${line}\n`)
@@ -494,6 +499,21 @@ export const createDeployToolkit = ({
     }
   }
 
+  const deployBackendWebFunction = createDeployBackendWebFunction({
+    root,
+    scriptDir,
+    env,
+    deps,
+    command,
+    aws,
+    capture: (file, args, options = {}) => {
+      return deps.capture(file, args, { cwd: options.cwd ?? root, env: options.env ?? env })
+    },
+    retry,
+    hookContext,
+    runHook,
+  })
+
   return {
     root,
     service,
@@ -512,6 +532,7 @@ export const createDeployToolkit = ({
     },
     pruneAndBuild,
     deployBackendApi,
+    deployBackendWebFunction,
     deployFrontendUi,
     invokeLambdas,
     importFromApp,

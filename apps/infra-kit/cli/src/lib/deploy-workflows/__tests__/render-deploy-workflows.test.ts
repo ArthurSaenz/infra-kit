@@ -150,6 +150,26 @@ describe('renderDeployWorkflows', () => {
     }
   })
 
+  it('renders a Web Function service the job an API service gets: the chain needs no other runner tool', () => {
+    const { selected } = render({
+      ...MANIFEST,
+      services: {
+        ...MANIFEST.services,
+        'client-be': { deploy: 'apps/api/deploy.ts' },
+        'tours-be': { deploy: 'apps/tours/api/deploy.ts' },
+      },
+    })
+
+    const api = selected.parsed.jobs['deploy-client-be']!
+    const web = selected.parsed.jobs['deploy-tours-be']!
+
+    expect(web.uses).toBe(SHARED_DEPLOY_JOB)
+    expect({ ...web, with: { ...web.with, service: 'client-be' } }).toEqual({
+      ...api,
+      if: api.if?.replaceAll('client-be', 'tours-be'),
+    })
+  })
+
   it('sends a workflow service to its own reusable workflow', () => {
     const { selected } = render()
 
