@@ -116,7 +116,19 @@ export const parseProcRows = (raw: string): ProcRow[] => {
  */
 export interface GroupSnapshot {
   pgid: number
+  /** The leader's start time; `''` when the leader was already gone at observation. */
   leaderStart: string
+  /**
+   * Every member of the group with a known start time, the leader included. When the leader dies first (a
+   * crashed engine), a member still in the group is the only proof the pgid is still ours.
+   */
+  members?: readonly SnapshotMember[]
+}
+
+/** One process seen in a snapshotted group, identified by pid AND start time so a reused pid never matches. */
+export interface SnapshotMember {
+  pid: number
+  lstart: string
 }
 
 /** Map every process group in `rows` to its leader's start time (the leader is the pid equal to the pgid). */
@@ -131,9 +143,9 @@ const leaderStarts = (rows: ProcRow[]): Map<number, string> => {
 }
 
 /**
- * {@link collectDoomedGroups}, but each group is stamped with its leader's start time so it can be
- * validated later. Groups whose leader is not in `rows` are dropped: with no leader there is nothing to
- * stamp, so nothing could prove the group is still the one we saw, and the reuse guard must fail closed.
+ * {@link collectDoomedGroups}, but each group is stamped with its leader's start time and its members, so it
+ * can be validated later. A group with neither a leader nor a member that has a start time is dropped:
+ * nothing could prove the group is still the one we saw, and the reuse guard must fail closed.
  *
  * @example
  * const rows = [
@@ -146,35 +158,67 @@ export const snapshotGroups = (rootPid: number, rows: ProcRow[], excludePgid?: n
   const starts = leaderStarts(rows)
 
   return collectDoomedGroups(rootPid, rows, excludePgid).flatMap((pgid) => {
-    const leaderStart = starts.get(pgid)
+    const leaderStart = starts.get(pgid) ?? ''
 
-    if (leaderStart == null || leaderStart === '') return []
+    const members = rows
+      .filter((row) => {
+        return row.pgid === pgid && row.lstart !== ''
+      })
+      .map(({ pid, lstart }) => {
+        return { pid, lstart }
+      })
 
-    return [{ pgid, leaderStart }]
+    if (leaderStart === '' && members.length === 0) return []
+
+    return [{ pgid, leaderStart, members }]
   })
 }
 
+/** Identity of a process in a group: a reused pid has a newer start time, so it never matches. */
+const memberKey = (pid: number, pgid: number, lstart: string): string => {
+  return `${pid}/${pgid}/${lstart}`
+}
+
 /**
- * pgids in `snapshot` whose leader's start time still matches `rows` — the reuse guard shared by every
- * path that reaps from a snapshot instead of a live walk: {@link reapSnapshot} (the per-child crash/kill
- * reap) and {@link collectForceReapTargets} (the force-reap path, reaping every REGISTERED child's
- * snapshot). Extracted so the two can never drift apart — a registry-sourced pgid must clear the exact
- * same check a per-child reap does before either signals it.
+ * pgids in `snapshot` still proven ours by `rows`: the leader's start time still matches, or, with the
+ * leader gone, a recorded member is still in the group.
+ *
+ * The reuse guard shared by every path that reaps from a snapshot instead of a live walk:
+ * {@link reapSnapshot} (the per-child crash/kill reap) and {@link collectForceReapTargets} (the force-reap
+ * path, reaping every REGISTERED child's snapshot). Extracted so the two can never drift apart — a
+ * registry-sourced pgid must clear the exact same check a per-child reap does before either signals it.
  */
 const validSnapshotPgids = (snapshot: readonly GroupSnapshot[], rows: ProcRow[]): number[] => {
   const starts = leaderStarts(rows)
 
-  return snapshot.flatMap(({ pgid, leaderStart }) => {
-    return starts.get(pgid) === leaderStart ? [pgid] : []
+  const current = new Set(
+    rows.map((row) => {
+      return memberKey(row.pid, row.pgid, row.lstart)
+    }),
+  )
+
+  return snapshot.flatMap(({ pgid, leaderStart, members = [] }) => {
+    const liveLeaderStart = starts.get(pgid)
+
+    if (liveLeaderStart !== undefined) return liveLeaderStart === leaderStart && leaderStart !== '' ? [pgid] : []
+
+    // Leader gone. The kernel never reuses a pgid while the group still has a member, so a recorded member
+    // that is still in this pgid, with the same start time, proves the group is the one we saw.
+    const survivor = members.some((member) => {
+      return current.has(memberKey(member.pid, pgid, member.lstart))
+    })
+
+    return survivor ? [pgid] : []
   })
 }
 
 /**
- * SIGKILL every snapshotted group whose leader is STILL the same process, and return the pgids killed.
+ * SIGKILL every snapshotted group still proven ours (see {@link validSnapshotPgids}), and return the pgids
+ * killed.
  *
- * A group whose leader has since exited is skipped (nothing to kill, and no way to prove ownership of
- * whatever else may share the pgid). A group whose leader's start time no longer matches is a recycled
- * pgid belonging to a stranger — skipped, loudly and deliberately. This is the guard that makes reaping
+ * A group whose leader has exited is reaped only while a recorded member is still in it; with no such
+ * member there is nothing to kill and no proof of ownership. A group whose leader's start time no longer
+ * matches is a recycled pgid belonging to a stranger — skipped, loudly and deliberately. This is the guard that makes reaping
  * from a stale snapshot safe, and it is why the snapshot records `lstart` at all.
  */
 export const reapSnapshot = (snapshot: readonly GroupSnapshot[], rows: ProcRow[]): number[] => {
@@ -309,7 +353,7 @@ const signalGroups = (pgids: number[], signal: NodeJS.Signals): void => {
  * while the parent was still alive can.
  *
  * INVARIANT — never regress this: a registry-sourced pgid is signalled ONLY after
- * {@link validSnapshotPgids} confirms its leader's start time still matches a FRESH `ps` snapshot. An
+ * {@link validSnapshotPgids} proves it ours against a FRESH `ps` snapshot (leader or surviving member start time). An
  * ungated union would SIGKILL a recycled pgid — a hazard the live walk cannot have, since it only ever
  * names processes that are alive right now.
  */

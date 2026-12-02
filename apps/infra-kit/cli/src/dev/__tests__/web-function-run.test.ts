@@ -432,6 +432,56 @@ describe('webFunctionRun — real process tree', () => {
   }, 20000)
 })
 
+describe('webFunctionRun — a child killed from outside', () => {
+  it('reaps the grandchild left in its group and reports the crash once', async () => {
+    const pids: number[] = []
+    const exits: string[] = []
+
+    const run = new WebFunctionRun(
+      {
+        appPath: makeWebApp(),
+        tag: 'weby/api',
+        port: undefined,
+        sink: { write: () => {} },
+        onUnexpectedExit: (detail) => {
+          exits.push(detail)
+        },
+      },
+      {
+        spawn: (command, args, options) => {
+          const child = nodeSpawn(command, args, options)
+
+          if (child.pid !== undefined) pids.push(child.pid)
+
+          return child
+        },
+      },
+    )
+
+    try {
+      const port = await run.start()
+      const health = (await (await fetch(`http://127.0.0.1:${port}/__health`)).json()) as { grandchild: number }
+
+      pids.push(health.grandchild)
+      // The supervisor records group members on a 1 s sampler; let it see the grandchild before the crash.
+      await new Promise((r) => {
+        setTimeout(r, 1500)
+      })
+
+      process.kill(pids[0]!, 'SIGKILL')
+
+      expect(await allGoneWithin(pids, 3000)).toBe(true)
+      expect(exits).toHaveLength(1)
+      expect(exits[0]).toContain('signal=SIGKILL')
+    } finally {
+      await run.close()
+      for (const pid of pids) {
+        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+      }
+    }
+  }, 20000)
+})
+
 describe('webFunctionRun — close() during boot', () => {
   /** A promise the test settles by hand. */
   const deferred = <T>(): { promise: Promise<T>; resolve: (value: T) => void } => {

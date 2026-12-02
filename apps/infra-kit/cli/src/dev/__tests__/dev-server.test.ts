@@ -4903,7 +4903,11 @@ describe('devServerRunner — Web Function backends', () => {
       // A Web Function serves its own routes: no emulator prefix, and the route dump says so.
       expect(logs).toContain('   weby (the Web Function owns its routes)')
 
-      // A crash after boot is reported, and the row goes down without waiting for the next tick.
+      // A crash after boot is reported, and the row goes down without waiting for the next tick. The wait
+      // lets the supervisor's 1 s sampler record the grandchild, which is how the crash reap finds it.
+      await new Promise((r) => {
+        return setTimeout(r, 1500)
+      })
       process.kill(pids[0]!, 'SIGKILL')
       expect(
         await waitFor(() => {
@@ -4923,21 +4927,20 @@ describe('devServerRunner — Web Function backends', () => {
 
     expect(pids).toHaveLength(4)
 
-    // weby's grandchild is left out: its group leader died by SIGKILL, so `superviseChild` cannot prove the
-    // group is still ours and refuses to signal it (managed-child.ts `reapSnapshot`). Only an orderly stop
-    // is promised to reap the tree.
-    const [crashed, orphan, ...stopped] = pids
-
+    // weby's grandchild included: its group leader died by SIGKILL, and the crash reap still finds the group
+    // through the grandchild it recorded (managed-child.ts `validSnapshotPgids`).
     try {
       expect(
         await waitFor(() => {
-          return [crashed!, ...stopped].every((pid) => {
+          return pids.every((pid) => {
             return !isAlive(pid)
           })
         }, 3000),
       ).toBe(true)
     } finally {
-      if (isAlive(orphan!)) process.kill(orphan!, 'SIGKILL')
+      for (const pid of pids) {
+        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+      }
     }
   }, 30000)
 

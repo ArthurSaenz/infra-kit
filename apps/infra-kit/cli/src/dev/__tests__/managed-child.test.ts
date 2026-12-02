@@ -43,19 +43,29 @@ describe('snapshotGroups / reapSnapshot', () => {
 
   it('stamps each descendant group with its leader’s start time', () => {
     expect(snapshotGroups(10, rows)).toEqual([
-      { pgid: 10, leaderStart: 'Mon Jul 13 13:00:00 2026' },
-      { pgid: 20, leaderStart: 'Mon Jul 13 13:00:01 2026' },
+      { pgid: 10, leaderStart: 'Mon Jul 13 13:00:00 2026', members: [{ pid: 10, lstart: 'Mon Jul 13 13:00:00 2026' }] },
+      { pgid: 20, leaderStart: 'Mon Jul 13 13:00:01 2026', members: [{ pid: 20, lstart: 'Mon Jul 13 13:00:01 2026' }] },
     ])
   })
 
-  it('drops a group whose leader is absent — with nothing to stamp, the reuse guard must fail closed', () => {
+  it('records a group whose leader is absent by its members, and drops it only when no member can be stamped', () => {
     // vite's group exists (the child is in it) but its LEADER is not in the table.
     const headless = [
       { pid: 10, ppid: 1, pgid: 10, lstart: 'Mon Jul 13 13:00:00 2026' },
       { pid: 21, ppid: 10, pgid: 20, lstart: 'Mon Jul 13 13:00:02 2026' },
     ]
 
-    expect(snapshotGroups(10, headless)).toEqual([{ pgid: 10, leaderStart: 'Mon Jul 13 13:00:00 2026' }])
+    expect(snapshotGroups(10, headless)).toEqual([
+      { pgid: 10, leaderStart: 'Mon Jul 13 13:00:00 2026', members: [{ pid: 10, lstart: 'Mon Jul 13 13:00:00 2026' }] },
+      { pgid: 20, leaderStart: '', members: [{ pid: 21, lstart: 'Mon Jul 13 13:00:02 2026' }] },
+    ])
+
+    // With nothing to stamp, the reuse guard must still fail closed.
+    const unstamped = [headless[0]!, { ...headless[1]!, lstart: '' }]
+
+    expect(snapshotGroups(10, unstamped)).toEqual([
+      { pgid: 10, leaderStart: 'Mon Jul 13 13:00:00 2026', members: [{ pid: 10, lstart: 'Mon Jul 13 13:00:00 2026' }] },
+    ])
   })
 
   it('refuses a recycled pgid whose leader was born after the snapshot — the whole point of lstart', () => {
@@ -525,4 +535,50 @@ describe('superviseChild onUnexpectedExit', () => {
 
     expect(calls).toEqual([])
   }, 10_000)
+})
+
+/**
+ * A crashed engine leaves its group without a leader. The pgid cannot be reused while any member remains,
+ * so a recorded member still in the group proves ownership; anything less must not be signalled.
+ */
+describe('validSnapshotPgids — a group whose leader died', () => {
+  const self = process.pid
+  const selfRow = { pid: self, ppid: 1, pgid: self, lstart: 'Mon Jul 13 13:00:00 2026' }
+
+  const snapshot = [
+    {
+      pgid: 20,
+      leaderStart: 'Mon Jul 13 13:00:01 2026',
+      members: [
+        { pid: 20, lstart: 'Mon Jul 13 13:00:01 2026' },
+        { pid: 21, lstart: 'Mon Jul 13 13:00:02 2026' },
+      ],
+    },
+  ]
+
+  it('reaps it when a recorded member is still in the group', () => {
+    const rows = [selfRow, { pid: 21, ppid: 1, pgid: 20, lstart: 'Mon Jul 13 13:00:02 2026' }]
+
+    expect(collectForceReapTargets(self, rows, [snapshot])).toEqual([20])
+  })
+
+  it('does NOT signal it when the member pid was reused by a process with a different start time', () => {
+    const rows = [selfRow, { pid: 21, ppid: 1, pgid: 20, lstart: 'Mon Jul 13 19:45:00 2026' }]
+
+    expect(collectForceReapTargets(self, rows, [snapshot])).toEqual([])
+    expect(reapSnapshot(snapshot, rows)).toEqual([])
+  })
+
+  it('does NOT signal it when no recorded member survives', () => {
+    const rows = [selfRow, { pid: 33, ppid: 1, pgid: 20, lstart: 'Mon Jul 13 13:00:03 2026' }]
+
+    expect(collectForceReapTargets(self, rows, [snapshot])).toEqual([])
+    expect(reapSnapshot(snapshot, [selfRow])).toEqual([])
+  })
+
+  it('does NOT signal it when a recorded member left for another group', () => {
+    const rows = [selfRow, { pid: 21, ppid: 1, pgid: 21, lstart: 'Mon Jul 13 13:00:02 2026' }]
+
+    expect(collectForceReapTargets(self, rows, [snapshot])).toEqual([])
+  })
 })
