@@ -11,6 +11,7 @@ import {
   getAppDistDirs,
   getPackageDistDirs,
   getPackageName,
+  hasHttpEvents,
   normalizeAppInclude,
   resolveSelfAppName,
 } from 'src/dev/discovery'
@@ -286,5 +287,56 @@ describe('resolveSelfAppName — infer the current app from cwd', () => {
     expect(() => {
       return resolveSelfAppName(outsideDir)
     }).toThrow(/not inside an apps\/<app> directory/)
+  })
+})
+
+describe('discoverApiApps — backend runtime', () => {
+  const runtimes = (root: string): Record<string, string> => {
+    return Object.fromEntries(
+      discoverApiApps(root).map((a) => {
+        return [a.name, a.runtime]
+      }),
+    )
+  }
+
+  it('finds a web-only package (server entry, no serverless.yml) as web, both files as mixed, serverless.yml only as event', () => {
+    const root = temp.register(
+      makeMonorepo([{ name: 'weby', web: true, serverless: false }, { name: 'mixy', web: true }, { name: 'classic' }]),
+    )
+
+    expect(runtimes(root)).toEqual({ classic: 'event', mixy: 'mixed', weby: 'web' })
+  })
+
+  it('still ignores a package with neither file', () => {
+    const root = temp.register(makeMonorepo([{ name: 'classic' }, { name: 'bare', serverless: false }]))
+
+    expect(runtimes(root)).toEqual({ classic: 'event' })
+  })
+})
+
+describe('hasHttpEvents', () => {
+  it('is true when any function declares an http event, false for other events or no serverless.yml', () => {
+    const root = temp.register(
+      makeMonorepo([{ name: 'classic' }, { name: 'queue' }, { name: 'weby', web: true, serverless: false }]),
+    )
+
+    const queueDir = path.join(root, 'apps', 'queue', 'api')
+
+    fs.writeFileSync(
+      path.join(queueDir, 'serverless.yml'),
+      [
+        'service: q',
+        'functions:',
+        '  job:',
+        '    handler: dist/handler.job',
+        '    events:',
+        '      - sqs: arn:q',
+        '',
+      ].join('\n'),
+    )
+
+    expect(hasHttpEvents(path.join(root, 'apps', 'classic', 'api'))).toBe(true)
+    expect(hasHttpEvents(queueDir)).toBe(false)
+    expect(hasHttpEvents(path.join(root, 'apps', 'weby', 'api'))).toBe(false)
   })
 })

@@ -6,7 +6,11 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 
 import { planAppRun } from './app-plan.js'
-import { discoverApiApps as discoverApiAppsBare, discoverUiApps as discoverUiAppsBare } from './discovery.js'
+import {
+  discoverApiApps as discoverApiAppsBare,
+  discoverUiApps as discoverUiAppsBare,
+  hasHttpEvents,
+} from './discovery.js'
 import type { DiscoveredUiApp } from './discovery.js'
 import { DEFAULT_PREFIX_URL, resolvePreferredPort as resolvePreferredPortPure } from './ports.js'
 import { resolvePreset } from './presets.js'
@@ -32,7 +36,8 @@ const discoverApiApps = (monorepoRoot: string): IApiAppConfig[] => {
       // Resolved alongside, never instead: which of the two wins is decided in `resolveRunPlan`,
       // once the number of apps this run launches is known. See `IApiAppConfig.appScopedPort`.
       appScopedPort: resolvePreferredPortPure(app.name, process.env, false),
-      prefixUrl: DEFAULT_PREFIX_URL,
+      // A Web Function owns its routes, so it gets no prefix; only the emulator mounts under one.
+      prefixUrl: app.runtime === 'event' ? DEFAULT_PREFIX_URL : '',
     }
   })
 }
@@ -106,6 +111,16 @@ const resolvePresetDef = async (
 }
 
 /**
+ * Why a mixed package whose `serverless.yml` declares `http` events cannot run: dev starts only its Web
+ * Function, so those Event Function routes would silently serve nothing.
+ */
+const refusalReason = (app: IApiAppConfig): string | null => {
+  if (app.runtime !== 'mixed' || !hasHttpEvents(app.path)) return null
+
+  return `${app.packageName}: mixed package with http events: one local server per package`
+}
+
+/**
  * Resolve WHAT to run: discover the api/ui app parts, resolve the active plan against them, then
  * narrow to the `--app`/`--self` include set. Returns both the filtered run sets (`apps`/`uiApps`)
  * and the full discovered sets (`apiAppsAll`/`uiAppsAll`), which the ready-header target label needs.
@@ -127,6 +142,11 @@ export const resolveRunPlan = async (
   wantedLocalPkgs: Set<string>
   /** The plan's declared per-route proxy pins (`app → route → source`), for `pinnedLocal`. */
   presetProxy: Record<string, Record<string, ProxySource>>
+  /**
+   * Selected apps refused before launch, with the reason. Absent from `apps`, so neither the runner factory
+   * nor a watch restart ever sees them; the caller records them as failed once.
+   */
+  refused: Array<{ app: IApiAppConfig; reason: string }>
 }> => {
   // The plan is resolved against the discovered app parts (api/ui). No plan → run everything (`*`).
   // `--app`/`--self` (`include`) further narrow it.
@@ -176,8 +196,16 @@ export const resolveRunPlan = async (
   // Split from the map below so the SURVIVOR COUNT is known before each app's port is chosen. The
   // choice cannot be made where the ports are resolved (`discoverApiApps`, over the full discovered
   // set): hulyo has 7 api apps, so a count taken there is never 1 even for `--app=client`.
+  const refused: Array<{ app: IApiAppConfig; reason: string }> = []
+
   const selected = apiAppsAll.filter((a) => {
-    return apiNames.has(a.name) && passesInclude(a.name)
+    if (!apiNames.has(a.name) || !passesInclude(a.name)) return false
+
+    const reason = refusalReason(a)
+
+    if (reason !== null) refused.push({ app: a, reason })
+
+    return reason === null
   })
 
   const apps = selected.map((a) => {
@@ -205,5 +233,5 @@ export const resolveRunPlan = async (
       }),
   )
 
-  return { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy: resolved.proxy }
+  return { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy: resolved.proxy, refused }
 }

@@ -6,8 +6,11 @@
  * that stays with the pure {@link file://./ports.ts} layer. The starting directory
  * is passed in so discovery is testable against a fixture root.
  */
+import { EVENT_FUNCTIONS_MANIFEST, detectBackendRuntime } from '@slip-stream-kit/config/package-type'
+import type { BackendRuntime } from '@slip-stream-kit/config/package-type'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { parse as parseYaml } from 'yaml'
 
 /** Bare metadata for a discovered API app (no resolved port / prefix). */
 export interface DiscoveredApiApp {
@@ -16,6 +19,7 @@ export interface DiscoveredApiApp {
   /** Package name from package.json (e.g. sls-trvl-client), or the folder name as fallback. */
   packageName: string
   path: string
+  runtime: BackendRuntime
 }
 
 /** Walk up from `startDir` (max 10 levels) to the dir containing `pnpm-workspace.yaml`. */
@@ -49,7 +53,10 @@ export function getPackageName(apiPath: string, appName: string): string {
   }
 }
 
-/** Discover every `apps/<app>` that has an `api/serverless.yml` (bare metadata only). */
+/**
+ * Discover every `apps/<app>/api` that is a backend — it has `serverless.yml`, the Web Function entry
+ * `src/server_controllers/server.ts`, or both (bare metadata only).
+ */
 export function discoverApiApps(root: string): DiscoveredApiApp[] {
   const appsDir = path.join(root, 'apps')
   const apps: DiscoveredApiApp[] = []
@@ -69,18 +76,36 @@ export function discoverApiApps(root: string): DiscoveredApiApp[] {
 
   for (const appName of appDirs) {
     const apiPath = path.join(appsDir, appName, 'api')
-    const serverlessPath = path.join(apiPath, 'serverless.yml')
+    const runtime = detectBackendRuntime(apiPath)
 
-    if (fs.existsSync(serverlessPath)) {
+    if (runtime !== null) {
       apps.push({
         name: appName,
         packageName: getPackageName(apiPath, appName),
         path: apiPath,
+        runtime,
       })
     }
   }
 
   return apps
+}
+
+/** True when `<apiPath>/serverless.yml` declares at least one `http` event. A missing or unreadable file is `false`. */
+export function hasHttpEvents(apiPath: string): boolean {
+  try {
+    const data = parseYaml(fs.readFileSync(path.join(apiPath, EVENT_FUNCTIONS_MANIFEST), 'utf8')) as {
+      functions?: Record<string, { events?: Array<{ http?: unknown }> } | null>
+    } | null
+
+    return Object.values(data?.functions ?? {}).some((fn) => {
+      return (fn?.events ?? []).some((event) => {
+        return event?.http != null
+      })
+    })
+  } catch {
+    return false
+  }
 }
 
 /** Bare metadata for a discovered UI app (a frontend with its own framework `dev` script). */

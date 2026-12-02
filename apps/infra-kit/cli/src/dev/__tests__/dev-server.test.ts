@@ -48,6 +48,7 @@ import {
   snapshotEnv,
   spyStdoutWrite,
   workingProxy,
+  writeWebFunction,
 } from './fixtures'
 import type { FakeProxy, FakeProxyOptions } from './fixtures'
 
@@ -4770,4 +4771,491 @@ describe('devServerRunner — atlas line on the ready summary', () => {
 
     expect(summary?.atlas).toEqual({ href: expect.stringMatching(/^https:\/\/[^/]*beta-ui[^/]*\/__atlas$/) })
   }, 15000)
+})
+
+describe('devServerRunner — Web Function backends', () => {
+  /** A serverless.yml whose only function is queue-driven: a mixed package that dev may run. */
+  const QUEUE_ONLY_YML = [
+    'service: q',
+    'functions:',
+    '  job:',
+    '    handler: dist/handler.job',
+    '    events:',
+    '      - sqs: arn:q',
+    '',
+  ].join('\n')
+
+  interface WebHealth {
+    buildId: string
+    pid: number
+    grandchild: number
+  }
+
+  const isAlive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0)
+
+      return true
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+    }
+  }
+
+  const readFragmentOf = (root: string, app: string): Record<string, unknown> => {
+    return JSON.parse(fs.readFileSync(path.join(root, '.infra-kit', 'dev-context', `${app}.json`), 'utf-8')) as Record<
+      string,
+      unknown
+    >
+  }
+
+  const webHealth = async (port: number): Promise<WebHealth> => {
+    return (await (await fetch(`http://127.0.0.1:${port}/__health`)).json()) as WebHealth
+  }
+
+  const capturingRenderer = (logs: string[], painted: ReadySummary[]): DevUi => {
+    return {
+      narrate: () => {},
+      log: (message) => {
+        logs.push(message)
+      },
+      logFn: () => {},
+      bootStep: () => {},
+      ready: (summary) => {
+        painted.push(summary)
+      },
+      refresh: (summary) => {
+        painted.push(summary)
+      },
+      dispose: () => {},
+    }
+  }
+
+  const waitFor = async (check: () => boolean | Promise<boolean>, ms = 8000): Promise<boolean> => {
+    const deadline = Date.now() + ms
+
+    while (Date.now() < deadline) {
+      if (await check()) return true
+      await new Promise((r) => {
+        return setTimeout(r, 100)
+      })
+    }
+
+    return false
+  }
+
+  it('runs a web-only and a mixed package as healthy children with event-shaped fragments, and reaps them', async () => {
+    const root = fs.realpathSync(
+      temp.register(
+        makeMonorepo([
+          { name: 'weby', packageName: 'weby-api', web: true, serverless: false },
+          { name: 'mixy', packageName: 'mixy-api', web: true },
+          { name: 'classic', packageName: 'classic-api', withHandler: true },
+        ]),
+      ),
+    )
+
+    fs.writeFileSync(path.join(root, 'apps', 'mixy', 'api', 'serverless.yml'), QUEUE_ONLY_YML)
+    process.chdir(root)
+
+    const logs: string[] = []
+    const painted: ReadySummary[] = []
+
+    const runner = new DevServerRunner(
+      { routes: true },
+      async () => {},
+      undefined,
+      undefined,
+      undefined,
+      capturingRenderer(logs, painted),
+      undefined,
+      workingProxy(),
+    )
+
+    const pids: number[] = []
+
+    await runner.start()
+
+    try {
+      const endpoints = painted.at(-1)?.endpoints ?? []
+
+      for (const tag of ['weby/api', 'mixy/api']) {
+        expect(
+          endpoints.find((e) => {
+            return e.tag === tag
+          })?.health,
+          tag,
+        ).toBe('ok')
+      }
+
+      const eventKeys = Object.keys(readFragmentOf(root, 'classic')).sort()
+
+      for (const app of ['weby', 'mixy']) {
+        const fragment = readFragmentOf(root, app)
+
+        expect(Object.keys(fragment).sort(), app).toEqual(eventKeys)
+        expect(String(fragment.alias)).toContain(`${app}-api`)
+
+        const health = await webHealth(fragment.port as number)
+
+        pids.push(health.pid, health.grandchild)
+      }
+
+      // A Web Function serves its own routes: no emulator prefix, and the route dump says so.
+      expect(logs).toContain('   weby (the Web Function owns its routes)')
+
+      // A crash after boot is reported, and the row goes down without waiting for the next tick.
+      process.kill(pids[0]!, 'SIGKILL')
+      expect(
+        await waitFor(() => {
+          return logs.some((l) => {
+            return l.startsWith('❌ weby exited (') && l.endsWith('— save a file to restart it')
+          })
+        }),
+      ).toBe(true)
+      expect(
+        painted.at(-1)?.endpoints.find((e) => {
+          return e.tag === 'weby/api'
+        })?.health,
+      ).toBe('down')
+    } finally {
+      await runner.shutdown()
+    }
+
+    expect(pids).toHaveLength(4)
+
+    // weby's grandchild is left out: its group leader died by SIGKILL, so `superviseChild` cannot prove the
+    // group is still ours and refuses to signal it (managed-child.ts `reapSnapshot`). Only an orderly stop
+    // is promised to reap the tree.
+    const [crashed, orphan, ...stopped] = pids
+
+    try {
+      expect(
+        await waitFor(() => {
+          return [crashed!, ...stopped].every((pid) => {
+            return !isAlive(pid)
+          })
+        }, 3000),
+      ).toBe(true)
+    } finally {
+      if (isAlive(orphan!)) process.kill(orphan!, 'SIGKILL')
+    }
+  }, 30000)
+
+  it('watch: rewriting dist/server_controllers/server.js restarts the child onto the new code, with no stale warning', async () => {
+    const root = fs.realpathSync(
+      temp.register(makeMonorepo([{ name: 'weby', packageName: 'weby-api', web: true, serverless: false }])),
+    )
+
+    process.env.DEV_SERVER_CHOKIDAR_POLL = '1'
+    process.chdir(root)
+
+    const logs: string[] = []
+    const painted: ReadySummary[] = []
+
+    const runner = new DevServerRunner(
+      { watch: true },
+      async () => {},
+      noopTurboChild,
+      undefined,
+      (packageName: string): Promise<string[]> => {
+        return Promise.resolve([packageName])
+      },
+      capturingRenderer(logs, painted),
+      undefined,
+      workingProxy(),
+    )
+
+    const pids: number[] = []
+
+    await runner.start()
+
+    try {
+      const first = await webHealth(readFragmentOf(root, 'weby').port as number)
+
+      expect(first.buildId).toBe('v1')
+      pids.push(first.pid, first.grandchild)
+
+      await new Promise((r) => {
+        return setTimeout(r, 1200)
+      })
+      writeWebFunction(path.join(root, 'apps', 'weby', 'api'), 'v2')
+
+      let latest: WebHealth | undefined
+
+      const sawV2 = await waitFor(async () => {
+        try {
+          latest = await webHealth(readFragmentOf(root, 'weby').port as number)
+
+          return latest.buildId === 'v2'
+        } catch {
+          return false
+        }
+      })
+
+      expect(sawV2).toBe(true)
+      pids.push(latest!.pid, latest!.grandchild)
+      expect(
+        await waitFor(() => {
+          return logs.some((l) => {
+            return l.includes('Restarted weby')
+          })
+        }),
+      ).toBe(true)
+      expect(
+        logs.filter((l) => {
+          return l.includes('still serving the OLD')
+        }),
+      ).toEqual([])
+      // The old process tree is gone the moment the new one serves.
+      expect(isAlive(first.pid)).toBe(false)
+      expect(isAlive(first.grandchild)).toBe(false)
+    } finally {
+      await runner.shutdown()
+    }
+
+    expect(
+      await waitFor(() => {
+        return pids.every((pid) => {
+          return !isAlive(pid)
+        })
+      }, 3000),
+    ).toBe(true)
+  }, 30000)
+
+  it('a mixed restart batch (one event, one web target) warns about no file of the web target', async () => {
+    process.env.INFRA_KIT_DEV_NO_GENERATION = '1'
+
+    const root = fs.realpathSync(
+      temp.register(
+        makeMonorepo([
+          { name: 'weby', packageName: 'weby-api', web: true, serverless: false },
+          { name: 'classic', packageName: 'classic-api', withHandler: true },
+        ]),
+      ),
+    )
+
+    process.chdir(root)
+
+    const logs: string[] = []
+    const painted: ReadySummary[] = []
+
+    const runner = new DevServerRunner(
+      {},
+      async () => {},
+      undefined,
+      undefined,
+      undefined,
+      capturingRenderer(logs, painted),
+      undefined,
+      workingProxy(),
+    )
+
+    await runner.start()
+
+    try {
+      const internals = runner as unknown as {
+        appServers: Array<{ app: { name: string; path: string } }>
+        restart: (apps: unknown[], staleFiles: string[]) => Promise<void>
+      }
+
+      const apps = internals.appServers.map((s) => {
+        return s.app
+      })
+
+      const webFile = path.join(root, 'apps', 'weby', 'api', 'dist', 'server_controllers', 'server.js')
+      const eventEntry = path.join(root, 'apps', 'classic', 'api', 'dist', 'handler.js')
+
+      await internals.restart(apps, [webFile, eventEntry])
+
+      expect(
+        logs.find((l) => {
+          return l.startsWith('✅ Restarted ')
+        }),
+        logs.join('\n'),
+      ).toBeDefined()
+      expect(
+        logs.filter((l) => {
+          return l.includes('still serving the OLD')
+        }),
+      ).toEqual([])
+    } finally {
+      await runner.shutdown()
+    }
+  }, 30000)
+
+  it('fails the run, instead of exiting 0, when every selected app is refused', async () => {
+    // `makeMonorepo` writes a serverless.yml with an `http` event, so this mixed package is refused.
+    const root = fs.realpathSync(temp.register(makeMonorepo([{ name: 'mixy', packageName: 'mixy-api', web: true }])))
+
+    process.chdir(root)
+
+    const runner = new DevServerRunner(
+      {},
+      async () => {},
+      undefined,
+      undefined,
+      undefined,
+      capturingRenderer([], []),
+      undefined,
+      workingProxy(),
+    )
+
+    try {
+      await expect(runner.start()).rejects.toThrow(
+        /no app started \(1 of 1 failed\)\. First failure: mixy-api: mixed package with http events: one local server per package/,
+      )
+    } finally {
+      await runner.shutdown()
+    }
+  }, 15000)
+
+  it('shutdown() during a pending Web Function boot leaves no live child', async () => {
+    const root = fs.realpathSync(
+      temp.register(makeMonorepo([{ name: 'weby', packageName: 'weby-api', web: true, serverless: false }])),
+    )
+
+    const apiDir = path.join(root, 'apps', 'weby', 'api')
+    const pidFile = path.join(apiDir, 'child.pid')
+
+    // Never listens, so `start()` stays in its boot wait until shutdown lands.
+    fs.writeFileSync(
+      path.join(apiDir, 'dist', 'server_controllers', 'server.js'),
+      "import fs from 'node:fs'\nfs.writeFileSync('child.pid', String(process.pid))\nsetInterval(() => {}, 1000)\n",
+    )
+    process.chdir(root)
+
+    const runner = new DevServerRunner(
+      {},
+      async () => {},
+      undefined,
+      undefined,
+      undefined,
+      capturingRenderer([], []),
+      undefined,
+      workingProxy(),
+    )
+
+    const starting = runner.start().catch(() => {})
+    let pid: number | undefined
+
+    try {
+      expect(
+        await waitFor(() => {
+          return fs.existsSync(pidFile)
+        }),
+      ).toBe(true)
+      pid = Number(fs.readFileSync(pidFile, 'utf-8'))
+
+      await runner.shutdown()
+      await starting
+
+      expect(
+        await waitFor(() => {
+          return !isAlive(pid!)
+        }, 2000),
+      ).toBe(true)
+    } finally {
+      await runner.shutdown()
+      if (pid !== undefined && isAlive(pid)) process.kill(pid, 'SIGKILL')
+    }
+  }, 30000)
+
+  it('watch: a boot-failed Web Function is retried on the next dist change and never trips the reload budget', async () => {
+    // The event app keeps the session up while the web app is down; it is never in a restart batch here.
+    const root = fs.realpathSync(
+      temp.register(
+        makeMonorepo([
+          { name: 'weby', packageName: 'weby-api', web: true, serverless: false },
+          { name: 'classic', packageName: 'classic-api', withHandler: true },
+        ]),
+      ),
+    )
+
+    const apiDir = path.join(root, 'apps', 'weby', 'api')
+    const entry = path.join(apiDir, 'dist', 'server_controllers', 'server.js')
+
+    fs.writeFileSync(entry, "console.error('boot failed')\nprocess.exit(1)\n")
+    process.env.DEV_SERVER_CHOKIDAR_POLL = '1'
+    // Every sample is over budget: an in-place target would warn on the first restart and stop on the second.
+    process.env.INFRA_KIT_DEV_STOP_BYTES = '1'
+    process.chdir(root)
+
+    const logs: string[] = []
+    const exitCodes: number[] = []
+
+    const runner = new DevServerRunner(
+      {
+        watch: true,
+        onExitRequest: (code) => {
+          exitCodes.push(code)
+        },
+      },
+      async () => {},
+      noopTurboChild,
+      undefined,
+      (packageName: string): Promise<string[]> => {
+        return Promise.resolve([packageName])
+      },
+      capturingRenderer(logs, []),
+      undefined,
+      workingProxy(),
+    )
+
+    const pids: number[] = []
+
+    await runner.start()
+
+    try {
+      expect(
+        logs.some((l) => {
+          return l.startsWith('❌ Failed to start weby')
+        }),
+      ).toBe(true)
+
+      await new Promise((r) => {
+        return setTimeout(r, 1200)
+      })
+
+      // Save one: still broken, so the retry fails again.
+      fs.writeFileSync(entry, "console.error('still broken')\nprocess.exit(1)\n")
+      expect(
+        await waitFor(() => {
+          return logs.some((l) => {
+            return l.startsWith('❌ Failed to start weby') && l.includes('still broken')
+          })
+        }),
+      ).toBe(true)
+
+      // Save two: fixed, so the retry recovers it.
+      writeWebFunction(apiDir, 'v2')
+      expect(
+        await waitFor(() => {
+          return logs.some((l) => {
+            return l.includes('weby recovered')
+          })
+        }),
+      ).toBe(true)
+
+      const health = await webHealth(readFragmentOf(root, 'weby').port as number)
+
+      pids.push(health.pid, health.grandchild)
+      expect(health.buildId).toBe('v2')
+      expect(exitCodes).toEqual([])
+      expect(
+        logs.filter((l) => {
+          return l.includes('exceeds') || l.includes('INFRA_KIT_DEV_STOP_BYTES')
+        }),
+      ).toEqual([])
+    } finally {
+      await runner.shutdown()
+    }
+
+    expect(
+      await waitFor(() => {
+        return pids.every((pid) => {
+          return !isAlive(pid)
+        })
+      }, 3000),
+    ).toBe(true)
+  }, 30000)
 })

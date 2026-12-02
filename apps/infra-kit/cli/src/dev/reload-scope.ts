@@ -131,3 +131,42 @@ export const describeStaleFiles = (files: string[]): string => {
 
   return rest > 0 ? `${named.join(', ')} (+${rest} more)` : named.join(', ')
 }
+
+/** One restart target, as far as stale-file reporting cares. */
+export interface RestartScope {
+  appPath: string
+  reloadsInPlace: boolean
+}
+
+/**
+ * Of the changed files, the ones an in-place reload could still be serving from an old module. A target
+ * whose restart replaced its whole process serves new code, so its own files are dropped; with no
+ * in-place target at all, nothing can be stale.
+ *
+ * A file outside every target (a shared package's dist) is kept while any in-place target restarted:
+ * that target may depend on it.
+ *
+ * @example
+ * filesServedInPlace(['/r/apps/w/api/dist/s.js'], [{ appPath: '/r/apps/w/api', reloadsInPlace: false }]) // => []
+ */
+export const filesServedInPlace = (changed: string[], targets: RestartScope[]): string[] => {
+  if (
+    !targets.some((t) => {
+      return t.reloadsInPlace
+    })
+  ) {
+    return []
+  }
+
+  const replaced = targets.filter((t) => {
+    return !t.reloadsInPlace
+  })
+
+  return changed.filter((file) => {
+    return !replaced.some((t) => {
+      const relative = path.relative(t.appPath, file)
+
+      return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+    })
+  })
+}

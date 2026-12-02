@@ -345,10 +345,16 @@ describe('devLogSink — the hard byte cap', () => {
  */
 describe('dev-server — the attribution wiring cannot silently vanish', () => {
   it('passes a serviceTag to every ServerlessLocalRun it constructs', () => {
-    const source = fs.readFileSync(new URL('../dev-server.ts', import.meta.url), 'utf-8')
+    const source = fs.readFileSync(new URL('../backend-runner.ts', import.meta.url), 'utf-8')
     const construction = source.slice(source.indexOf('new ServerlessLocalRun('))
 
     expect(construction).toMatch(/serviceTag:\s*`\$\{app\.name\}\/api`/)
+  })
+
+  it('keeps the emulator construction out of dev-server.ts, so the check above reads the file that builds it', () => {
+    const source = fs.readFileSync(new URL('../dev-server.ts', import.meta.url), 'utf-8')
+
+    expect(source).not.toContain('new ServerlessLocalRun(')
   })
 })
 

@@ -3,11 +3,12 @@
  *
  * Unified Development Server Runner
  *
- * Discovers and runs API apps under each `apps/<app>/api` folder that contains `serverless.yml`.
+ * Discovers and runs API apps under each `apps/<app>/api` folder that contains `serverless.yml`, the Web
+ * Function entry `src/server_controllers/server.ts`, or both.
  *
  * Ports: `{APP}_PORT`, then `process.env.PORT`. An app that pins neither binds an OS-assigned
  * ephemeral port — there is no static default.
- * URL prefix: `/api/v1`.
+ * URL prefix: `/api/v1` for Event Functions; a Web Function owns its routes and gets none.
  * Env vars should be provided via secrets manager (e.g. `doppler run -- pnpm dev-server`) or shell.
  *
  * This module is side-effect free on import: call `run()` (or construct `DevServerRunner`
@@ -39,6 +40,7 @@ import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config'
 
 import { AtlasRuntime } from './atlas/atlas-state.js'
 import type { AtlasUiInput } from './atlas/atlas-state.js'
+import { createBackendRunner, reloadsInPlaceFor } from './backend-runner.js'
 import { buildClosureMap, selectPackageRestartTargets } from './dep-closure.js'
 import type { ClosureMap, DryRunner } from './dep-closure.js'
 import { DevContextStore } from './dev-context-store.js'
@@ -85,14 +87,20 @@ import {
 } from './proxy/portless-driver.js'
 import type { PortlessDriver } from './proxy/portless-driver.js'
 import { serviceInstallCommand } from './proxy/portless-link.js'
-import { describeStaleFiles, isHotReloadableChange } from './reload-scope.js'
+import { describeStaleFiles, filesServedInPlace, isHotReloadableChange } from './reload-scope.js'
 import { DevRenderer, resolveEndpointUrl } from './render.js'
 import type { DegradedRow, EndpointRow, HealthState, LogLevel, ProxyRouteRow, ReadySummary, UiRef } from './render.js'
 import { RestartScheduler } from './restart-scheduler.js'
 import { RowActivity } from './row-activity.js'
 import { resolveRunPlan } from './run-plan.js'
-import type { BuildRunner, DevServerOptions, IApiAppConfig, IAppServer, StartedApp } from './runner-types.js'
-import { ServerlessLocalRun } from './serverless-local-run.js'
+import type {
+  BackendRunner,
+  BuildRunner,
+  DevServerOptions,
+  IApiAppConfig,
+  IAppServer,
+  StartedApp,
+} from './runner-types.js'
 import { defaultTurboWatchFactory } from './turbo-watch.js'
 import type { TurboWatchFactory, TurboWatchHandle } from './turbo-watch.js'
 import { defaultUiDevFactory } from './ui-dev.js'
@@ -328,6 +336,11 @@ export class DevServerRunner {
   /** Every `<release>.<package>.<repo>` alias this runner registered; removed one-by-one in {@link shutdown}. */
   private readonly registeredAliases = new Set<string>()
   /**
+   * Child-process runners whose `start()` has not settled. Shutdown closes them: a detached child outlives
+   * this process, while an in-process emulator dies with it, so only the former is tracked.
+   */
+  private readonly bootingRunners = new Set<BackendRunner>()
+  /**
    * `{ "<ui-package>": { port, alias } }` handed to the turbo child via `INFRA_KIT_UI_PORTS` (computed in
    * printReady).
    *
@@ -464,7 +477,7 @@ export class DevServerRunner {
       this.renderer.narrate('👀 Watch mode: will rebuild and restart on file save')
     }
 
-    const { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy } = await resolveRunPlan(
+    const { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy, refused } = await resolveRunPlan(
       {
         options: this.options,
         monorepoRoot: this.monorepoRoot,
@@ -474,6 +487,14 @@ export class DevServerRunner {
       },
       include,
     )
+
+    for (const refusal of refused) {
+      this.renderer.log(`❌ Failed to start ${refusal.app.name}: ${refusal.reason}`, 'error')
+      this.failedApps.push(refusal)
+    }
+
+    // Refused apps were asked for, so they count in every "N of M" the run reports.
+    const planned = apps.length + refused.length
 
     if (await this.endsBeforeBoot(apps, uiApps)) return
 
@@ -494,10 +515,10 @@ export class DevServerRunner {
       this.renderer.narrate(
         this.failedApps.length === 0
           ? '🎉 All servers started!'
-          : `⚠️  ${this.appServers.length}/${apps.length} servers started — ${this.failedApps.length} failed`,
+          : `⚠️  ${this.appServers.length}/${planned} servers started — ${this.failedApps.length} failed`,
       )
       this.renderer.narrate(`📝 Logs → ${homeShorten(this.sink.dir)} (one file per service)`)
-      this.assertNoBootFailuresWhenReusing(apps.length)
+      this.assertNoBootFailuresWhenReusing(planned)
     }
 
     // The label for what the user asked to run. Derived from the post-`--app` sets — not from
@@ -565,7 +586,7 @@ export class DevServerRunner {
     // without `--watch` it is gone for the session, which is why a broken local pairing refuses above.
     if (this.appServers.length === 0 && uiApps.length === 0 && this.failedApps.length > 0) {
       throw new Error(
-        `infra-kit dev: no app started (${this.failedApps.length} of ${apps.length} failed). ` +
+        `infra-kit dev: no app started (${this.failedApps.length} of ${planned} failed). ` +
           `First failure: ${this.failedApps[0]?.reason ?? 'unknown'}`,
       )
     }
@@ -1101,32 +1122,15 @@ export class DevServerRunner {
   private async startOneApp(app: IApiAppConfig): Promise<StartedApp | null> {
     this.renderer.narrate(`🔄 Starting ${app.name}...`)
 
-    // No `process.chdir` here: `ServerlessLocalRun` reads `serverless.yml` and imports the
-    // compiled handler from `controllersPath` (absolute), so the runner never mutates cwd —
-    // which is what makes concurrent boot/restart safe.
-    const server = new ServerlessLocalRun({
-      controllersPath: app.path,
-      prefixUrl: app.prefixUrl,
-      port: app.preferredPort,
-      appName: app.name,
-      // Claims every line this app's handlers emit — `console.log`, Powertools, a dependency's banner —
-      // for `<app>/api`, via an AsyncLocalStorage context entered in the request's `onRequest` hook and
-      // around the handler module's import.
-      //
-      // Without it NOTHING attributes: the backend is in-process and multi-app, so a raw stdout write
-      // says nothing about which app produced it, and every handler line falls into the runner's
-      // fallback bucket. The app's row then counts zero errors no matter how loudly its handler fails —
-      // which, with no log tail on screen, means the panel reports a healthy app that is broken.
-      serviceTag: `${app.name}/api`,
-      // Route live request traffic into the renderer's tagged, timestamped tail (`<app>/api …`).
-      // This is the structured seam — independent of the legacy `DEV_SERVER_REQUEST_LOG` raw line —
-      // so the app name is threaded in-process and never leaked to spawned turbo/vite children.
+    const tag = `${app.name}/api`
+
+    const server = createBackendRunner(app, {
+      sink: this.sink,
       onRequestLog: ({ method, path: reqPath, status, ms }) => {
         // Keep the runner's own `/__health` liveness probes out of the live tail — they are internal
         // noise, not app traffic. Real handler routes still stream.
         if (reqPath === '/__health') return
 
-        const tag = `${app.name}/api`
         const text = `${method} ${reqPath} ${status} ${ms}ms`
 
         // The level is DECLARED, not sniffed: fastify already knows the status it returned. A 5xx is an
@@ -1134,8 +1138,26 @@ export class DevServerRunner {
         this.sink.write(tag, text, { level: status >= 500 ? 'error' : 'info' })
         this.rows.recordRequest(tag, Date.now())
       },
+      // No respawn: a crash loop would only repeat. Under watch the app keeps its slot, so the next dist
+      // change restarts it.
+      onUnexpectedExit: (detail) => {
+        this.health.markDown(tag, 'api')
+        this.refreshStatus()
+        this.renderer.log(`❌ ${app.name} exited (${detail}) — save a file to restart it`, 'error')
+      },
     })
 
+    if (!server.reloadsInPlace) this.bootingRunners.add(server)
+
+    try {
+      return await this.bindRunner(app, server)
+    } finally {
+      this.bootingRunners.delete(server)
+    }
+  }
+
+  /** Start `server`, point its alias at the bound port, and record its fragment. */
+  private async bindRunner(app: IApiAppConfig, server: BackendRunner): Promise<StartedApp> {
     // `start()` binds an ephemeral (or preferred-then-ephemeral) port and RETURNS the actual
     // one — consume THAT, never the static preferred hint, so the log/table/health agree.
     const boundPort = await server.start()
@@ -1330,7 +1352,13 @@ export class DevServerRunner {
     // changed file's directory in it, and the runner would print a green `Restarted` over code that was
     // never re-imported. Returning here means no bump, no `server.close()`, no re-import: the process
     // keeps serving its current, correct modules right up to teardown.
-    const budget = this.moduleGeneration?.budgetState() ?? 'ok'
+    // Only an in-place reload grows this process. A target with no runner yet (boot-failed) is judged by the
+    // runner it will get.
+    const reloadsHere = targets.some(({ idx, app }) => {
+      return this.appServers[idx]?.server.reloadsInPlace ?? reloadsInPlaceFor(app)
+    })
+
+    const budget = reloadsHere ? (this.moduleGeneration?.budgetState() ?? 'ok') : 'ok'
 
     if (budget === 'stop') {
       this.reportGenerationBudgetStop(resolveStopBudget(process.env.INFRA_KIT_DEV_STOP_BYTES).stopBytes)
@@ -1356,7 +1384,7 @@ export class DevServerRunner {
 
     // Start a new generation BEFORE anything re-imports: every local module the restart touches now
     // resolves to a fresh URL, so the whole graph re-evaluates rather than just the handler entries.
-    this.moduleGeneration?.bump()
+    if (reloadsHere) this.moduleGeneration?.bump()
 
     this.renderer.log(`🔄 Restarting ${label}...`)
     await Promise.all(
@@ -1483,7 +1511,12 @@ export class DevServerRunner {
       return o.entry !== null
     })
 
-    const stale = anyRestarted ? this.resolveStaleFiles(staleFiles, targets) : []
+    // Judged by the runner each target got back, so a recovering boot-failed target counts as what it now is.
+    const scopes = outcomes.map(({ app, entry }) => {
+      return { appPath: app.path, reloadsInPlace: entry?.server.reloadsInPlace ?? reloadsInPlaceFor(app) }
+    })
+
+    const stale = anyRestarted ? this.resolveStaleFiles(filesServedInPlace(staleFiles, scopes), targets) : []
 
     // NOT `✅ Restarted`. The fastify server really was replaced — but the changed module was not
     // re-evaluated, so Node's registry still holds the version first loaded and this app is serving the
@@ -2139,6 +2172,16 @@ export class DevServerRunner {
    */
   private async endsBeforeBoot(apps: IApiAppConfig[], uiApps: DiscoveredUiApp[]): Promise<boolean> {
     if (apps.length === 0 && uiApps.length === 0) {
+      // Every selected app was refused: that is a failure to report, not an empty plan to exit 0 on.
+      const [first] = this.failedApps
+
+      if (first) {
+        throw new Error(
+          `infra-kit dev: no app started (${this.failedApps.length} of ${this.failedApps.length} failed). ` +
+            `First failure: ${first.reason}`,
+        )
+      }
+
       this.renderer.log('⚠️  No API or UI apps to run', 'warn')
 
       return true
@@ -2419,6 +2462,11 @@ export class DevServerRunner {
 
     this.renderer.log('🗺️  Registered routes:')
     for (const { app, server } of this.appServers) {
+      if (!server.reloadsInPlace) {
+        this.renderer.log(`   ${app.name} (the Web Function owns its routes)`)
+        continue
+      }
+
       const routes = server.getRegisteredRoutes()
 
       this.renderer.log(`   ${app.name} (${routes.length}): ${routes.length > 0 ? routes.join(', ') : '(none)'}`)
@@ -2509,6 +2557,14 @@ export class DevServerRunner {
     this.teardown.catch(() => {})
 
     return this.teardown
+  }
+
+  /** A Ctrl-C during a Web Function boot: its child is not in `appServers` yet and would outlive us. */
+  private async closeBootingRunners(): Promise<void> {
+    for (const server of this.bootingRunners) {
+      this.stage = 'server.close(booting)'
+      await server.close().catch(() => {})
+    }
   }
 
   private async doShutdown(): Promise<void> {
@@ -2626,6 +2682,8 @@ export class DevServerRunner {
       // helper's localSet (only its own — the directory model keeps runners independent).
       this.devContext.remove(app)
     }
+
+    await this.closeBootingRunners()
 
     // A backend still down at exit owns a HELD fragment (see `holdFailedBackendsLocal`) and no server.
     for (const { app } of this.failedApps) {

@@ -90,6 +90,44 @@ export function makeApiFixture(handlerVersion = 1): string {
   return apiDir
 }
 
+/**
+ * A compiled Web Function server (`dist/server_controllers/server.js`): a plain `node:http` server on
+ * `AWS_LAMBDA_HTTP_ENDPOINT`. `/__health` answers `{ buildId, pid, grandchild }`, where `grandchild` is the pid
+ * of one idle child it spawns, so a test can prove the whole process tree dies with the server.
+ */
+export function webServerSource(buildId = 'v1'): string {
+  return [
+    "import { spawn } from 'node:child_process'",
+    "import http from 'node:http'",
+    '',
+    "const [host, port] = process.env.AWS_LAMBDA_HTTP_ENDPOINT.split(':')",
+    "const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })",
+    '',
+    'const server = http.createServer((req, res) => {',
+    "  if (req.url === '/__health') {",
+    "    res.writeHead(200, { 'content-type': 'application/json' })",
+    `    res.end(JSON.stringify({ buildId: ${JSON.stringify(buildId)}, pid: process.pid, grandchild: grandchild.pid }))`,
+    '    return',
+    '  }',
+    '  res.writeHead(404)',
+    '  res.end()',
+    '})',
+    '',
+    'server.listen(Number(port), host, () => {',
+    "  console.log(JSON.stringify({ level: 'INFO', message: 'listening' }))",
+    '})',
+    '',
+  ].join('\n')
+}
+
+/** Write a Web Function package's source entry and its compiled `dist` entry into `apiDir`. */
+export function writeWebFunction(apiDir: string, buildId = 'v1'): void {
+  fs.mkdirSync(path.join(apiDir, 'src', 'server_controllers'), { recursive: true })
+  fs.writeFileSync(path.join(apiDir, 'src', 'server_controllers', 'server.ts'), 'export {}\n')
+  fs.mkdirSync(path.join(apiDir, 'dist', 'server_controllers'), { recursive: true })
+  fs.writeFileSync(path.join(apiDir, 'dist', 'server_controllers', 'server.js'), webServerSource(buildId))
+}
+
 /** One app inside a monorepo fixture. */
 export interface AppSpec {
   /** App folder name (e.g. client, backoffice). */
@@ -100,6 +138,10 @@ export interface AppSpec {
   api?: boolean
   /** Also write package.json (type:module) + a real dist/handler.js so the app can actually boot. */
   withHandler?: boolean
+  /** Also write the Web Function entry in `src/` and `dist/` (see {@link writeWebFunction}), plus package.json. */
+  web?: boolean
+  /** Set false to omit serverless.yml (default true), e.g. for a web-only package. */
+  serverless?: boolean
   /**
    * Also scaffold `apps/<name>/ui/package.json`. `dev` (default true) controls whether it declares a
    * `scripts.dev` — a UI without one must be ignored by {@link discoverUiApps}. `viteConfig` (default
@@ -150,10 +192,10 @@ function writeApi(root: string, app: AppSpec): void {
   const apiDir = path.join(root, 'apps', app.name, 'api')
 
   fs.mkdirSync(apiDir, { recursive: true })
-  if (app.api !== false) {
+  if (app.api !== false && app.serverless !== false) {
     fs.writeFileSync(path.join(apiDir, 'serverless.yml'), MONOREPO_SERVERLESS_YML)
   }
-  if (app.packageName != null || app.withHandler) {
+  if (app.packageName != null || app.withHandler || app.web) {
     fs.writeFileSync(
       path.join(apiDir, 'package.json'),
       JSON.stringify({ name: app.packageName ?? `${app.name}-api`, type: 'module' }),
@@ -163,6 +205,7 @@ function writeApi(root: string, app: AppSpec): void {
     fs.mkdirSync(path.join(apiDir, 'dist'), { recursive: true })
     fs.writeFileSync(path.join(apiDir, 'dist', 'handler.js'), handlerSource(1))
   }
+  if (app.web) writeWebFunction(apiDir)
 }
 
 /** Scaffold `apps/<app>/ui`: package.json, an optional vite config, and an optional `dev.proxy`. */

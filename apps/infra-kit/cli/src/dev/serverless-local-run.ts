@@ -10,6 +10,7 @@ import { parse as parseYaml } from 'yaml'
 import { createDevLogger } from './dev-logger.js'
 import type { ILogger } from './interfaces.js'
 import { enterAttribution, runAttributed } from './log-attribution.js'
+import type { BackendRunner } from './runner-types.js'
 
 export interface IServerConfig {
   controllersPath: string
@@ -81,7 +82,9 @@ const isRequestLogEnabled = (): boolean => {
   return process.env.DEV_SERVER_REQUEST_LOG === '1'
 }
 
-export class ServerlessLocalRun {
+export class ServerlessLocalRun implements BackendRunner {
+  /** A restart re-imports the handler modules into this same process. */
+  public readonly reloadsInPlace = true
   /** Busts Node ESM `import()` cache on each new server instance (watch restart). */
   private readonly importCacheBust: string
   private readonly logger: ILogger

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   describeStaleFiles,
+  filesServedInPlace,
   isHotReloadableChange,
   readHandlerEntries,
   resetHandlerEntryCache,
@@ -104,5 +105,29 @@ describe('describeStaleFiles', () => {
     expect(describeStaleFiles(['/a/dist/x.js'])).toBe('x.js')
     expect(describeStaleFiles(['/a/dist/x.js', '/a/dist/y.js'])).toBe('x.js, y.js')
     expect(describeStaleFiles(['/a/dist/x.js', '/a/dist/y.js', '/a/dist/z.js'])).toBe('x.js, y.js (+1 more)')
+  })
+})
+
+describe('filesServedInPlace', () => {
+  const web = { appPath: '/r/apps/web/api', reloadsInPlace: false }
+  const event = { appPath: '/r/apps/event/api', reloadsInPlace: true }
+  const webFile = '/r/apps/web/api/dist/server_controllers/server.js'
+  const eventFile = '/r/apps/event/api/dist/handler.js'
+  const packageFile = '/r/packages/shared/dist/index.js'
+
+  it('keeps nothing when no target reloads in place', () => {
+    expect(filesServedInPlace([webFile, packageFile], [web])).toEqual([])
+  })
+
+  it('drops a replaced target’s own files in a mixed batch and keeps the rest', () => {
+    expect(filesServedInPlace([webFile, eventFile, packageFile], [web, event])).toEqual([eventFile, packageFile])
+  })
+
+  it('keeps every file when every target reloads in place', () => {
+    expect(filesServedInPlace([eventFile, packageFile], [event])).toEqual([eventFile, packageFile])
+  })
+
+  it('does not treat a sibling path with the same prefix as inside the target', () => {
+    expect(filesServedInPlace(['/r/apps/web/api-2/dist/x.js'], [web, event])).toEqual(['/r/apps/web/api-2/dist/x.js'])
   })
 })

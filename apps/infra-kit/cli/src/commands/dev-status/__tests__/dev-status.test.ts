@@ -3,6 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { writeWebFunction } from 'src/dev/__tests__/fixtures'
+import { WebFunctionRun } from 'src/dev/web-function-run'
 import { readDevContext } from 'src/lib/dev-context'
 import { logger } from 'src/lib/logger'
 
@@ -375,4 +377,34 @@ describe('devStatus', () => {
       }),
     ).toEqual(['good'])
   })
+})
+
+describe('devStatus — a Web Function child', () => {
+  it('reports live: true while the child runs and live: false once it is stopped', async () => {
+    const appPath = path.join(tmpRoot, 'apps', 'weby', 'api')
+
+    fs.mkdirSync(appPath, { recursive: true })
+    fs.writeFileSync(path.join(appPath, 'package.json'), JSON.stringify({ name: 'weby-api', type: 'module' }))
+    writeWebFunction(appPath)
+
+    const run = new WebFunctionRun({ appPath, tag: 'weby/api', port: undefined, sink: { write: () => {} } })
+
+    try {
+      const port = await run.start()
+
+      writeFragment('weby', { package: 'weby-api', port })
+
+      const up = await devStatus({ cwd: tmpRoot })
+
+      expect(up.structuredContent.apps[0]).toMatchObject({ app: 'weby', port, live: true })
+
+      await run.close()
+
+      const down = await devStatus({ cwd: tmpRoot })
+
+      expect(down.structuredContent.apps[0]).toMatchObject({ app: 'weby', port, live: false })
+    } finally {
+      await run.close()
+    }
+  }, 20000)
 })

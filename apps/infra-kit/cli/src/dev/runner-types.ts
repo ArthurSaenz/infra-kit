@@ -1,8 +1,9 @@
+import type { BackendRuntime } from '@slip-stream-kit/config/package-type'
+
 import { planAppRun } from './app-plan.js'
 import type { DevPreset } from './presets.js'
 import type { ServiceInstallSeams } from './proxy/portless-link.js'
 import { DevRenderer } from './render.js'
-import type { ServerlessLocalRun } from './serverless-local-run.js'
 
 export type LogFn = (msg: string, level?: 'info' | 'warn' | 'error' | 'debug') => void
 
@@ -38,6 +39,25 @@ export interface IApiAppConfig {
    */
   appScopedPort: number | undefined
   prefixUrl: string
+  /** How the package runs, read from its files at discovery. Only the runner factory reads it. */
+  runtime: BackendRuntime
+}
+
+/**
+ * One running backend, whatever its runtime. The dev-server drives every app through this interface
+ * and never branches on the runtime itself.
+ */
+export interface BackendRunner {
+  /** Boot the backend and return the port it ACTUALLY listens on. */
+  start: () => Promise<number>
+  close: () => Promise<void>
+  /** `METHOD /path` keys the runner itself registered; empty when the backend owns its routes. */
+  getRegisteredRoutes: () => string[]
+  /**
+   * True when a restart re-imports modules inside THIS process, so a changed file can still be served
+   * from the old module. False when a restart replaces the whole process, which always loads new code.
+   */
+  readonly reloadsInPlace: boolean
 }
 
 /**
@@ -145,7 +165,7 @@ export interface DevServerOptions {
 
 /** What a successful `DevServerRunner.startOneApp` hands back: a bound server and the alias it took. */
 export interface StartedApp {
-  server: ServerlessLocalRun
+  server: BackendRunner
   /** The ACTUAL port bound at start (ephemeral or preferred), reported by `server.start()`. */
   boundPort: number
   /** Layer-B alias host (`<release>.<package>.<repo>.localhost`) — the app's only address. */
@@ -154,7 +174,7 @@ export interface StartedApp {
 
 export interface IAppServer {
   app: IApiAppConfig
-  server: ServerlessLocalRun
+  server: BackendRunner
   /** The ACTUAL port bound at start (ephemeral or preferred), reported by `server.start()`. */
   boundPort: number
   /** Layer-B alias host (`<release>.<package>.<repo>.localhost`) — the app's only address. */
