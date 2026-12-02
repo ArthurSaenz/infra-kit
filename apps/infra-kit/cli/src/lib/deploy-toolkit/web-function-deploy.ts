@@ -55,9 +55,7 @@ export const createDeployBackendWebFunction = (
   const bundle = deps.bundle ?? bundleWebFunction
 
   const steps: WebFunctionSteps = {
-    aws: (args) => {
-      return aws(args)
-    },
+    aws,
     awsCapture: async (args) => {
       deps.log(`COMMAND: aws ${args.join(' ')}`)
 
