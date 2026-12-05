@@ -17,7 +17,6 @@
     "clean-cache-root": "pnpm exec turbo run clean-cache",
     "build": "pnpm exec turbo build --env-mode=loose",
     "mobile-host-build": "pnpm exec turbo run build-mobile-host --filter mobile-app",
-    "docs": "pnpm --filter @wl/docs-ui dev",
     "storybook": "pnpm exec turbo run storybook --concurrency=24 --env-mode=loose",
     "storybook-build": "pnpm exec turbo run storybook-build --env-mode=loose",
     "qa": "pnpm run vendor:check && pnpm exec turbo run test ts-check prettier-check eslint-check infra-kit-check --continue --output-logs=errors-only && pnpm run test:claude && pnpm run infra-kit-check-root",
