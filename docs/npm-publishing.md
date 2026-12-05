@@ -1,7 +1,7 @@
 # Publishing the infra-kit packages
 
-The four packages (`@slip-stream-kit/config`, `infra-kit`, `@slip-stream-kit/eslint-plugin`,
-`@slip-stream-kit/vite`) are released by CI from `main`, with no npm token anywhere, following
+The five packages (`@slip-stream-kit/config`, `infra-kit`, `@slip-stream-kit/eslint-plugin`,
+`@slip-stream-kit/vite`, `@slip-stream-kit/docs`) are released by CI from `main`, with no npm token anywhere, following
 [The secure way to release an npm package in 2026](https://evilmartians.com/chronicles/the-secure-way-to-release-an-npm-package)
 (Evil Martians). This page is the runbook: the release flow, and the one-time settings that live
 on npmjs.com and github.com rather than in the repo.
@@ -9,11 +9,11 @@ on npmjs.com and github.com rather than in the repo.
 ## Release flow
 
 ```sh
-node scripts/release-bump.mjs minor    # or patch|major|0.12.0 — moves the six version fields, commits
+node scripts/release-bump.mjs minor    # or patch|major|0.12.0 — moves the seven version fields, commits
 git push origin main                   # .github/workflows/publish.yaml runs
 ```
 
-1. **build job** installs with `--frozen-lockfile --ignore-scripts`, builds, packs the four
+1. **build job** installs with `--frozen-lockfile --ignore-scripts`, builds, packs the five
    tarballs into `release-artifacts/` (`scripts/pack-release.mjs`) and checks the packed manifests:
    the versions agree and no `workspace:`/`catalog:`/`link:`/`file:` range ships.
 2. **publish job** installs nothing. It downloads the tarballs and runs `npm stage publish` for
@@ -24,12 +24,12 @@ git push origin main                   # .github/workflows/publish.yaml runs
 
    ```sh
    npm stage list
-   npm stage approve <stage-id>      # config first, then cli, eslint-plugin, vite
+   npm stage approve <stage-id>      # config first, then cli, eslint-plugin, vite, docs
    ```
 
    [drydock](https://drydock.org) can e-mail the diff of every staged package before you approve.
 
-4. **Laptop half**, once all four are live:
+4. **Laptop half**, once all five are live:
 
    ```sh
    node scripts/release-install.mjs   # pnpm add -g infra-kit@<version>; claude plugin update in every consumer
@@ -46,7 +46,7 @@ never become a second, unguarded trigger.
 
 ## One-time settings (outside the repo)
 
-### npmjs.com, for each of the four packages
+### npmjs.com, for each of the five packages
 
 Open the package's access settings, logged in as a maintainer:
 
@@ -54,6 +54,7 @@ Open the package's access settings, logged in as a maintainer:
 - <https://www.npmjs.com/package/infra-kit/access>
 - <https://www.npmjs.com/package/@slip-stream-kit/eslint-plugin/access>
 - <https://www.npmjs.com/package/@slip-stream-kit/vite/access>
+- <https://www.npmjs.com/package/@slip-stream-kit/docs/access>
 
 1. **Trusted Publisher** → GitHub Actions:
    - Organization or user: `ArthurSaenz`
@@ -93,5 +94,5 @@ secret was ever set on the repo.
 - `pnpm-workspace.yaml`: `minimumReleaseAge: 4320` (3-day dependency cooldown, pnpm's default is
   1 day); dependency install scripts stay blocked by pnpm 12, `allowBuilds` lists the exceptions.
 - `apps/infra-kit/{cli,vite}` depend on `@slip-stream-kit/config` as `workspace:^`, packed as
-  `^<version>`, so one commit carries all four packages and no re-pin commit sits between two
+  `^<version>`, so one commit carries all five packages and no re-pin commit sits between two
   publishes.

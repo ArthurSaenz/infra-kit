@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The laptop half that CI cannot do: once a release is approved and live, install the new CLI
 // globally and update the Claude Code plugin in every repo that has it installed. Both steps are
-// re-runnable; run it after `npm stage approve` has landed all four packages.
+// re-runnable; run it after `npm stage approve` has landed all five packages.
 //
 // Usage: node scripts/release-install.mjs [--skip-plugin-update]
 import { spawnSync } from 'node:child_process'

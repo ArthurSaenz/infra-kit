@@ -1,4 +1,4 @@
-// Shared by the release scripts: the four packages in publish order, the six version fields the
+// Shared by the release scripts: the five packages in publish order, the seven version fields the
 // bump commit must move together, and the registry probe every step gates on.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url'
 export const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APPS = path.join(REPO_ROOT, 'apps', 'infra-kit')
 
-// `config` first: the other three depend on it (`workspace:^`, packed as `^<version>`), so a
+// `config` first: the other packages depend on it (`workspace:^`, packed as `^<version>`), so a
 // consumer installing them must already find the same config on the registry.
 export const PACKAGES = [
   { name: '@slip-stream-kit/config', dir: path.join(APPS, 'config') },
   { name: 'infra-kit', dir: path.join(APPS, 'cli') },
   { name: '@slip-stream-kit/eslint-plugin', dir: path.join(APPS, 'eslint-plugin') },
   { name: '@slip-stream-kit/vite', dir: path.join(APPS, 'vite') },
+  { name: '@slip-stream-kit/docs', dir: path.join(APPS, 'docs') },
 ]
 
 const ESLINT_PLUGIN_META = path.join(APPS, 'eslint-plugin', 'src', 'index.ts')

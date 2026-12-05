@@ -1,4 +1,4 @@
-# Releases the four infra-kit packages from main. A push that moves a package version stages every
+# Releases the five infra-kit packages from main. A push that moves a package version stages every
 # version that is not on the registry yet; a human then approves each package on npmjs.com
 # (Staged Packages) or with `npm stage approve`. That 2FA step is what a hijacked CI cannot fake,
 # and the trusted publisher on npmjs.com allows only `npm stage publish` from this file.
@@ -11,6 +11,7 @@ on:
     paths:
       - 'apps/infra-kit/cli/package.json'
       - 'apps/infra-kit/config/package.json'
+      - 'apps/infra-kit/docs/package.json'
       - 'apps/infra-kit/eslint-plugin/package.json'
       - 'apps/infra-kit/vite/package.json'
   workflow_dispatch:

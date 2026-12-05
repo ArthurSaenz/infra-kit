@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The release trigger. Moves the six version fields together and commits them; pushing that
+// The release trigger. Moves the seven version fields together and commits them; pushing that
 // commit to main is what runs .github/workflows/publish.yaml. There is no tag to create and no
 // `pnpm publish` to run from a laptop — CI stages, the human approves on npmjs.com.
 //
@@ -30,7 +30,7 @@ const git = (cmdArgs) => {
   if (result.status !== 0) fail(`git ${cmdArgs.join(' ')} exited ${result.status}`)
 }
 
-// Only the six files matter: CI packs from the pushed commit, so unrelated local edits can stay.
+// Only the seven files matter: CI packs from the pushed commit, so unrelated local edits can stay.
 const versionPaths = VERSION_FIELDS.map((field) => {
   return path.relative(REPO_ROOT, field.file)
 })
@@ -60,5 +60,5 @@ git([
     return path.relative(REPO_ROOT, field.file)
   }),
 ])
-git(['commit', '-m', `[DO] release ${version}: bump the six version fields`])
-log(`committed — now: git push origin main   (CI stages the four packages; approve them on npmjs.com, config first)`)
+git(['commit', '-m', `[DO] release ${version}: bump the seven version fields`])
+log(`committed — now: git push origin main   (CI stages the five packages; approve them on npmjs.com, config first)`)
