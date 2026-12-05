@@ -21,11 +21,28 @@ const SERVER_ONLY = new Set([
 // Imported by generated files in the caller, not by `src`.
 const GENERATED_ONLY = new Set(['fumadocs-mdx/runtime/browser'])
 
-// Group 1 is everything between `import` and the specifier, to tell `import type` apart.
-const IMPORT_RE = /^import([^'"]*)'([^']+)'/gm
-
 const isBare = (id: string): boolean => {
   return !/^(?:[./#]|@\/|collections\/|node:)/.test(id)
+}
+
+// Group 2 is everything between the keyword and the specifier, to tell `import type` /
+// `export type` apart and to require `from` on an export (`export const x = 'y'` is no import).
+const STATIC_RE = /^(import|export)([^'";]*)'([^']+)'/gm
+const DYNAMIC_RE = /\bimport\(\s*'([^']+)'/g
+
+const bareImportsOf = (text: string): string[] => {
+  const ids: string[] = []
+
+  for (const [, keyword, clause, id] of text.matchAll(STATIC_RE)) {
+    const isType = /^\s+type\s/.test(clause)
+    const isReexport = keyword === 'export' && /\sfrom\s*$/.test(clause)
+
+    if (!isType && (keyword === 'import' || isReexport)) ids.push(id)
+  }
+
+  for (const [, id] of text.matchAll(DYNAMIC_RE)) ids.push(id)
+
+  return ids.filter(isBare)
 }
 
 const scanBareImports = async (): Promise<Set<string>> => {
@@ -40,13 +57,27 @@ const scanBareImports = async (): Promise<Set<string>> => {
   })) {
     const text = await readFile(path.join(SRC, rel), 'utf8')
 
-    for (const [, clause, id] of text.matchAll(IMPORT_RE)) {
-      if (!/^\s+type\s/.test(clause) && isBare(id)) ids.add(id)
-    }
+    for (const id of bareImportsOf(text)) ids.add(id)
   }
 
   return ids
 }
+
+describe('the import scanner', () => {
+  it('reads static imports, re-exports and dynamic imports, and skips types and string literals', () => {
+    const text = [
+      "import { a } from 'pkg-a'",
+      "import type { B } from 'pkg-b'",
+      "export { c } from 'pkg-c'",
+      "export type { D } from 'pkg-d'",
+      "export const e = 'not-a-package'",
+      "const f = await import('pkg-f')",
+      "import g from './local'",
+    ].join('\n')
+
+    expect(bareImportsOf(text)).toEqual(['pkg-a', 'pkg-c', 'pkg-f'])
+  })
+})
 
 describe('engine client deps', () => {
   it('lists every client-side bare import of the engine, and nothing else', async () => {

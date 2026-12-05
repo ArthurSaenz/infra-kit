@@ -5,7 +5,11 @@ import picomatch from 'picomatch'
 import { glob } from 'tinyglobby'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { createDocsAggregation } from '../docs-aggregation.ts'
+import { callerGuardGlobs, createDocsAggregation } from '../docs-aggregation.ts'
+
+// The options Vite's `import.meta.glob` passes to tinyglobby (vite/dist/node/chunks/node.js,
+// transformGlobImport): with `extglob: false`, a `!(content)` negation would match nothing.
+const VITE_GLOB_OPTIONS = { expandDirectories: false, extglob: false }
 
 // fumadocs-mdx reads the same `files` list two ways: tinyglobby at codegen, picomatch in the dev
 // watcher (`hasFile`). The caller's own README, CLAUDE.md and package files must stay out of both.
@@ -15,6 +19,9 @@ const FILES = [
   'packages/docs/package.json',
   'packages/docs/turbo.json',
   'packages/docs/notes/x.md',
+  'packages/docs/notes/docs/y.md',
+  'packages/docs/notes/docs/meta.json',
+  'packages/docs/content/guide/docs/z.md',
   'packages/docs/content/index.mdx',
   'packages/docs/content/guide/a.md',
   'packages/docs/content/guide/meta.json',
@@ -29,11 +36,83 @@ const FILES = [
 const KEPT_DOCS = [
   'apps/web/ui/docs/b.mdx',
   'packages/docs/content/guide/a.md',
+  'packages/docs/content/guide/docs/z.md',
   'packages/docs/content/index.mdx',
   'packages/lib/docs/use-x.md',
 ]
 
 const KEPT_META = ['packages/docs/content/guide/meta.json', 'packages/lib/docs/meta.json']
+
+describe('callerGuardGlobs', () => {
+  it('spells out every name but the content segment, without extglobs', () => {
+    expect(callerGuardGlobs('packages/docs', 'packages/docs/ab')).toEqual([
+      '!packages/docs/*.{md,mdx,json,yaml}',
+      '!packages/docs/[^a]*/**',
+      '!packages/docs/a[^b]*/**',
+      '!packages/docs/a/**',
+      '!packages/docs/ab?*/**',
+    ])
+  })
+
+  it('refuses a content segment with glob characters', () => {
+    expect(() => {
+      return callerGuardGlobs('packages/docs', 'packages/docs/[x]')
+    }).toThrow('--content path segment "[x]"')
+  })
+
+  it('keeps a two-level content root and drops its siblings, through tinyglobby and picomatch', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'docs-guard-nested-'))
+
+    const files = [
+      'packages/docs/src/pages/a.md',
+      'packages/docs/src/notes/docs/b.md',
+      'packages/docs/src/docs/c.md',
+      'packages/docs/src/pagesx/docs/d.md',
+      'packages/docs/s/docs/e.md',
+    ]
+
+    for (const rel of files) {
+      await mkdir(path.dirname(path.join(root, rel)), { recursive: true })
+      await writeFile(path.join(root, rel), '# doc\n', 'utf8')
+    }
+
+    const patterns = [
+      'packages/*/**/docs/**/*.md',
+      'packages/docs/src/pages/**/*.md',
+      ...callerGuardGlobs('packages/docs', 'packages/docs/src/pages'),
+    ]
+
+    const include = patterns.filter((p) => {
+      return !p.startsWith('!')
+    })
+
+    const ignore = patterns
+      .filter((p) => {
+        return p.startsWith('!')
+      })
+      .map((p) => {
+        return p.slice(1)
+      })
+
+    const matches = picomatch(include, { ignore })
+
+    expect(await glob(patterns, { cwd: root, ...VITE_GLOB_OPTIONS })).toEqual(['packages/docs/src/pages/a.md'])
+    expect(
+      files.filter((rel) => {
+        return matches(rel)
+      }),
+    ).toEqual(['packages/docs/src/pages/a.md'])
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('closes the whole caller dir when the content root lies outside it', () => {
+    expect(callerGuardGlobs('packages/docs', 'other/pages')).toEqual(['!packages/docs/**'])
+  })
+
+  it('adds nothing for a caller at the repo root', () => {
+    expect(callerGuardGlobs('', 'content')).toEqual([])
+  })
+})
 
 describe('caller-subtree guard', () => {
   let root: string
@@ -90,7 +169,7 @@ describe('caller-subtree guard', () => {
       KEPT_META,
     ],
   ])('keeps only content and convention %s files through tinyglobby', async (_kind, patterns, kept) => {
-    expect((await glob(patterns(), { cwd: root })).sort()).toEqual(kept)
+    expect((await glob(patterns(), { cwd: root, ...VITE_GLOB_OPTIONS })).sort()).toEqual(kept)
   })
 
   it.each([
@@ -122,18 +201,14 @@ describe('caller-subtree guard', () => {
     expect(await aggregation.getAllDocRelPaths()).toEqual(KEPT_DOCS)
   })
 
-  it('drops a docs dir nested in the caller outside its content root from prerender', async () => {
-    const nested = 'packages/docs/notes/docs/y.md'
-
-    await mkdir(path.dirname(path.join(root, nested)), { recursive: true })
-    await writeFile(path.join(root, nested), '# doc\n', 'utf8')
-
-    expect(await aggregation.getAllDocRelPaths()).not.toContain(nested)
-    await rm(path.join(root, 'packages/docs/notes/docs'), { recursive: true })
-  })
-
   it('maps the content root under /docs and resolves the repo root from the caller', async () => {
     expect(aggregation.repoRoot).toBe(root)
-    expect(await aggregation.getAllDocUrls()).toEqual(['/docs', '/docs/guide/a', '/docs/lib/use-x', '/docs/web-ui/b'])
+    expect(await aggregation.getAllDocUrls()).toEqual([
+      '/docs',
+      '/docs/guide/a',
+      '/docs/guide/docs/z',
+      '/docs/lib/use-x',
+      '/docs/web-ui/b',
+    ])
   })
 })

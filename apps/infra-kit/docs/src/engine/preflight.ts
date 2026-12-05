@@ -13,6 +13,20 @@ const majorOf = (versionOrRange: string): number | undefined => {
   return match ? Number(match[1]) : undefined
 }
 
+// An exact pin (`1.170.0`) is matched in full: the TanStack peers move in lockstep with the Start
+// plugin the engine itself loads.
+const isExactPin = (range: string): boolean => {
+  return /^v?\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(range.trim())
+}
+
+const matchesRange = (range: string, version: string): boolean => {
+  if (isExactPin(range)) return range.trim().replace(/^v/, '') === version
+
+  const wanted = majorOf(range)
+
+  return wanted === undefined || majorOf(version) === wanted
+}
+
 /**
  * Find the package dir Node would load `name` from for a file in `fromDir`: the nearest
  * `node_modules/<name>` walking up. Walked by hand on purpose — the pnpm bin shim exports a
@@ -36,7 +50,8 @@ const findInstalledPackage = (fromDir: string, name: string): string | undefined
 }
 
 /**
- * Check that the caller installs every engine peer at the engine's major. Vite resolves these
+ * Check that the caller installs every engine peer in the engine's range: the exact version for a
+ * pinned peer, the major for a caret or tilde range. Vite resolves these
  * from its root (the caller), not from the engine: TanStack Start puts them in `resolve.dedupe`
  * and `optimizeDeps.include`. Returns one message per problem; empty means ready.
  *
@@ -54,11 +69,9 @@ export const checkPeers = (callerDir: string, peers: Record<string, string>): st
       continue
     }
 
-    const wanted = majorOf(range)
     const version = readVersion(installed)
-    const actual = majorOf(version)
 
-    if (wanted !== undefined && actual !== wanted) {
+    if (!matchesRange(range, version)) {
       problems.push(`${name} ${version} does not match the engine's peer range ${range}`)
     }
   }

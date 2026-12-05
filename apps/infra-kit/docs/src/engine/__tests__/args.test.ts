@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { USAGE, parseEngineArgs } from '../args.ts'
 
@@ -52,5 +55,55 @@ describe('parseEngineArgs', () => {
     expect(() => {
       return parseEngineArgs(argv, CALLER)
     }).toThrow(`${flag} must be a directory inside ${CALLER}`)
+  })
+
+  it('accepts a dir whose name starts with two dots', () => {
+    expect(parseEngineArgs(['build', '--content', '..pages', '--out', '.output'], CALLER).contentDir).toBe(
+      '/repo/packages/docs/..pages',
+    )
+  })
+
+  it.each([
+    ['equal to', ['build', '--content', 'content', '--out', 'content']],
+    ['inside', ['build', '--content', 'content', '--out', 'content/keep']],
+    ['around', ['build', '--content', 'site/content', '--out', 'site']],
+  ])('refuses an --out %s --content', (_case, argv) => {
+    expect(() => {
+      return parseEngineArgs(argv, CALLER)
+    }).toThrow('must not overlap: the build empties --out')
+  })
+})
+
+describe('parseEngineArgs on an existing --out', () => {
+  let caller: string
+
+  beforeEach(async () => {
+    caller = await mkdtemp(path.join(tmpdir(), 'docs-args-'))
+    await mkdir(path.join(caller, '.output'))
+  })
+
+  afterEach(async () => {
+    await rm(caller, { recursive: true, force: true })
+  })
+
+  const parse = () => {
+    return parseEngineArgs(['build', '--content', 'content', '--out', '.output'], caller)
+  }
+
+  it('accepts an empty --out', () => {
+    expect(parse().outDir).toBe(path.join(caller, '.output'))
+  })
+
+  it('accepts an earlier engine build, which holds nitro.json', async () => {
+    await writeFile(path.join(caller, '.output/nitro.json'), '{}', 'utf8')
+    await mkdir(path.join(caller, '.output/public'))
+
+    expect(parse().outDir).toBe(path.join(caller, '.output'))
+  })
+
+  it('refuses a non-empty --out with no nitro.json', async () => {
+    await writeFile(path.join(caller, '.output/keep.md'), '# keep\n', 'utf8')
+
+    expect(parse).toThrow('holds files that are not an earlier docs-engine build')
   })
 })

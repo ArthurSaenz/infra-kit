@@ -80,6 +80,68 @@ const IGNORE_GLOBS = [
 const IGNORE_RE =
   /(?:^|\/)(?:node_modules|dist|build|\.turbo|\.source|\.output|\.nitro|\.tanstack|coverage|ios|android|Pods)(?:\/|$)/
 
+// Every top-level name in `dir` except `name`, as plain globs: a name differs from `name` at its
+// first differing character, or is a strict prefix of it, or is longer. `[^x]`, not `[!x]`:
+// picomatch reads a leading `[!x]` as the characters `!` and `x`.
+const allNamesExcept = (dir: string, name: string): string[] => {
+  const chars = [...name]
+
+  return [
+    ...chars.map((char, index) => {
+      return `${dir}/${name.slice(0, index)}[^${char}]*`
+    }),
+    ...chars.slice(1).map((_char, index) => {
+      return `${dir}/${name.slice(0, index + 1)}`
+    }),
+    `${dir}/${name}?*`,
+  ]
+}
+
+/**
+ * Negations that close every path in the caller dir except the content root, so a `docs/` dir in
+ * the caller's notes (which `packages/*`/**`/docs` matches) is never collected. fumadocs hands the
+ * `files` lists to Vite's `import.meta.glob` (tinyglobby with `extglob: false`) and to picomatch
+ * (dev watcher), so `!(content)` is not an option; the names other than each content path segment
+ * are spelled out instead. A plain `!<caller>/*` would make tinyglobby prune the content dir too.
+ *
+ * @example
+ *     callerGuardGlobs('packages/docs', 'packages/docs/content')
+ *     // => ['!packages/docs/*.{md,mdx,json,yaml}', '!packages/docs/[^c]*' + '/**', …]
+ */
+export const callerGuardGlobs = (callerRel: string, contentRel: string): string[] => {
+  if (callerRel === '') return []
+
+  const contentInCaller = path.posix.relative(callerRel, contentRel)
+
+  // The content root lies elsewhere, so nothing in the caller dir is a page.
+  if (contentInCaller === '' || contentInCaller === '..' || contentInCaller.startsWith('../')) {
+    return [`!${callerRel}/**`]
+  }
+
+  const globs: string[] = []
+  let dir = callerRel
+
+  for (const segment of contentInCaller.split('/')) {
+    // Bracket and glob characters would change what the generated patterns match; a leading dot
+    // hides the dir from the convention globs altogether.
+    if (!/^[\w-][\w.-]*$/.test(segment)) {
+      throw new Error(
+        `[@slip-stream-kit/docs] --content path segment "${segment}" must use only letters, digits, "-", "_" and "."`,
+      )
+    }
+
+    globs.push(
+      `!${dir}/*.{md,mdx,json,yaml}`,
+      ...allNamesExcept(dir, segment).map((glob) => {
+        return `!${glob}/**`
+      }),
+    )
+    dir = `${dir}/${segment}`
+  }
+
+  return globs
+}
+
 /**
  * Build the aggregation API bound to the caller package.
  *
@@ -129,11 +191,13 @@ export const createDocsAggregation = (params: { callerDir: string; contentRel: s
     `${appContentRel}/**/*.{json,yaml}`,
   ]
 
+  const ignoreGlobs = [...IGNORE_GLOBS, ...callerGuardGlobs(callerRel, appContentRel)]
+
   const pathToSlugs = makePathToSlugs({ appContentRel })
   const deriveTitle = makeDeriveTitle({ appContentRel })
 
-  // Only the content root of the caller is a page source; anything else in its tree (notes,
-  // a nested `docs/` dir) would get a prerendered URL nobody asked for.
+  // The prerender list applies the caller guard as a predicate: node's fs.glob does not take
+  // extglob negations.
   const isOutsideCallerContent = (rel: string): boolean => {
     return callerRel !== '' && rel.startsWith(`${callerRel}/`) && !rel.startsWith(`${appContentRel}/`)
   }
@@ -248,7 +312,7 @@ export const createDocsAggregation = (params: { callerDir: string; contentRel: s
     appContentRel,
     includeGlobs,
     metaGlobs,
-    ignoreGlobs: IGNORE_GLOBS,
+    ignoreGlobs,
     pathToSlugs,
     deriveTitle,
     getAllDocRelPaths,

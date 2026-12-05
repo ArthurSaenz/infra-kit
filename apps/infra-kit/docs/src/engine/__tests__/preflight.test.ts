@@ -47,6 +47,20 @@ describe('checkPeers', () => {
     ])
   })
 
+  it('names an exactly pinned peer on another patch version', async () => {
+    await install(caller, '@tanstack/react-start', '1.170.1')
+
+    expect(checkPeers(caller, { '@tanstack/react-start': '1.170.0' })).toEqual([
+      "@tanstack/react-start 1.170.1 does not match the engine's peer range 1.170.0",
+    ])
+  })
+
+  it('accepts any version in the major for a caret range', async () => {
+    await install(caller, 'react', '19.9.4')
+
+    expect(checkPeers(caller, { react: '^19.2.0' })).toEqual([])
+  })
+
   it('finds a peer installed further up, as Node does', async () => {
     await install(root, 'react', '19.3.1')
 

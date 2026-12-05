@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -10,9 +11,28 @@ export interface EngineArgs {
   port: number
 }
 
+// `..foo` is a legal dir name inside `parent`; only `..` itself or `../…` leaves it.
+const isInside = (parent: string, child: string): boolean => {
+  const rel = path.relative(parent, child)
+
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
+}
+
+const listDir = (dir: string): string[] => {
+  try {
+    return readdirSync(dir)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+
+    throw error
+  }
+}
+
 /**
  * Parse `docs-engine` argv. Paths resolve against the caller dir; every output path must stay
- * inside it, so a wrong `--out` can never write into the engine or the shared pnpm store.
+ * inside it, so a wrong `--out` can never write into the engine or the shared pnpm store. Nitro
+ * empties the output dir on every build, so `--out` must not overlap `--content` and must be
+ * absent, empty, or an earlier engine output (it has the `nitro.json` Nitro writes).
  *
  * @example
  *     parseEngineArgs(['build', '--content', 'content', '--out', '.output'], process.cwd())
@@ -45,11 +65,19 @@ export const parseEngineArgs = (argv: string[], callerDir: string): EngineArgs =
     ['--content', contentDir],
     ['--out', outDir],
   ]) {
-    const rel = path.relative(callerDir, dir)
+    if (!isInside(callerDir, dir)) throw new Error(`${flag} must be a directory inside ${callerDir}, got ${dir}`)
+  }
 
-    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) {
-      throw new Error(`${flag} must be a directory inside ${callerDir}, got ${dir}`)
-    }
+  if (outDir === contentDir || isInside(contentDir, outDir) || isInside(outDir, contentDir)) {
+    throw new Error(`--out ${outDir} and --content ${contentDir} must not overlap: the build empties --out`)
+  }
+
+  const existing = listDir(outDir)
+
+  if (existing.length > 0 && !existing.includes('nitro.json')) {
+    throw new Error(
+      `--out ${outDir} holds files that are not an earlier docs-engine build; the build would delete them`,
+    )
   }
 
   return { mode, contentDir, outDir, port }

@@ -12,6 +12,7 @@ import type { UserConfig } from 'vite'
 import { createDocsAggregation } from '../lib/docs-aggregation.ts'
 import { ENGINE_CLIENT_DEPS } from './client-deps.ts'
 import { resolveFromEngine } from './resolve-from-engine.ts'
+import { pnpmStoreRoot } from './store-root.ts'
 
 const requireEnv = (name: string): string => {
   const value = process.env[name]
@@ -53,10 +54,7 @@ export const createDocsViteConfig = async (): Promise<UserConfig> => {
   // TanStack Start's SSR dev runner serves nitro/react-start entries via /@fs/, which Vite
   // blocks unless the store root is on server.fs.allow. Derive it from a real dep's path.
   const nitroReal = realpathSync(path.dirname(engineRequire.resolve('nitro/package.json')))
-  const storeIdx = nitroReal.indexOf(`${path.sep}store${path.sep}`)
-
-  const pnpmStoreRoot =
-    storeIdx >= 0 ? nitroReal.slice(0, storeIdx + `${path.sep}store`.length) : path.dirname(nitroReal)
+  const storeRoot = pnpmStoreRoot(nitroReal)
 
   const tanstackDir = path.join(callerDir, '.tanstack')
   const generatedRouteTree = path.join(tanstackDir, 'route-tree.gen.ts')
@@ -88,7 +86,7 @@ export const createDocsViteConfig = async (): Promise<UserConfig> => {
     server: {
       port,
       strictPort: true,
-      fs: { allow: [repoRoot, engineDir, pnpmStoreRoot] },
+      fs: { allow: [repoRoot, engineDir, storeRoot] },
     },
     plugins: [
       resolveFromEngine({ repoRoot, engineEntry: path.join(appDir, 'router.tsx') }),
