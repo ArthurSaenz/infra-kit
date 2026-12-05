@@ -23,7 +23,7 @@ const eslint = new ESLint({ cwd: PROJECT })
 const restrictedFor = async (file: string): Promise<{ names: string[]; groups: string[] }> => {
   const config = await eslint.calculateConfigForFile(path.join(PROJECT, file))
 
-  const [, options] = (config.rules?.['no-restricted-imports'] ?? []) as [
+  const [, options] = (config?.rules?.['no-restricted-imports'] ?? []) as [
     unknown,
     { paths?: { name: string }[]; patterns?: { group: string[] }[] } | undefined,
   ]
@@ -98,7 +98,7 @@ describe('eslint layer boundary composes with the no-React boundary', () => {
     'resolves BOTH @ik/layer-imports and the src/tui ban on a command file',
     async () => {
       const config = await eslint.calculateConfigForFile(path.join(PROJECT, 'src/commands/setup/setup.ts'))
-      const [severity, options] = (config.rules?.['@ik/layer-imports'] ?? []) as [unknown, Record<string, unknown>]
+      const [severity, options] = (config?.rules?.['@ik/layer-imports'] ?? []) as [unknown, Record<string, unknown>]
 
       // Severity resolves to 2 (`error`); a `warn` here would let a cross-layer import ship.
       expect(severity).toBe(2)
@@ -120,7 +120,7 @@ describe('eslint layer boundary composes with the no-React boundary', () => {
     async () => {
       const config = await eslint.calculateConfigForFile(path.join(PROJECT, 'src/dev/dev-server.ts'))
 
-      expect(config.rules?.['@ik/layer-imports']?.[0]).toBe(2)
+      expect(config?.rules?.['@ik/layer-imports']?.[0]).toBe(2)
     },
     COLD_CONFIG_LOAD_BUDGET_MS,
   )

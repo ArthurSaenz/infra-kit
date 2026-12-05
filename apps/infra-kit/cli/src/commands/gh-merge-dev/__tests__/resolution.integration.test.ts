@@ -112,6 +112,13 @@ const makeFixture = async (spec: FixtureSpec): Promise<Fixture> => {
   await git(repo, 'config', 'user.name', 'Test')
   await git(repo, 'config', 'commit.gpgsign', 'false')
 
+  // Detached auto-maintenance creates and deletes `objects/maintenance.lock` while `copyFixture`
+  // walks the tree, and `fs.cp` then fails with ENOENT on it. The copies inherit this config.
+  for (const dir of [repo, origin]) {
+    await git(dir, 'config', 'maintenance.auto', 'false')
+    await git(dir, 'config', 'gc.auto', '0')
+  }
+
   for (const [file, content] of Object.entries(spec.base)) {
     await write(repo, file, content)
   }
