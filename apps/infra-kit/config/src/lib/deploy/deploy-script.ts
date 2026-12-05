@@ -36,7 +36,7 @@ export interface DeployRetryOptions {
 
 export interface DeployHookContext {
   stage: string
-  /** `<root>/out`, the pruned and built workspace. */
+  /** `<root>/out`, the pruned and built workspace; the checkout root after a `prune: false` build. */
   outDir: string
   /** The app inside it, e.g. `<root>/out/apps/client/api`. */
   appDir: string
@@ -123,12 +123,17 @@ export interface DeployFrontendUiOptions {
   stage: string
   /** Turbo workspace name, e.g. `website-ui`. Default: the script's app (its package.json name). */
   app?: string
-  /** App path inside the pruned workspace, e.g. `apps/client/ui`. Default: the script's directory. */
+  /** App path from the repo root, e.g. `apps/client/ui`. Default: the script's directory. */
   appPath?: string
   /** Turbo task, e.g. `build-mobile`; defaults to `TURBO_BUILD_TASK`, then `build`. */
   buildTask?: string
   /** Extra environment for the install and the build, e.g. `{ ROBOTS_FILE: 'disallow' }`. */
   buildEnv?: Record<string, string>
+  /**
+   * `false` builds on the full checkout instead of a `turbo prune`d copy: for an app whose build reads
+   * files outside its dependency graph, e.g. a docs site that gathers pages from every package. Default `true`.
+   */
+  prune?: boolean
   bucket: string
   cloudfrontId: string
   /** Relative to the app. Default `./dist`. */

@@ -320,6 +320,19 @@ export const createDeployToolkit = ({
     return out
   }
 
+  // For a build that reads files outside the app's dependency graph, which `turbo prune` would drop.
+  const buildFullCheckout = async (app: string, options: Pick<DeployBuildOptions, 'buildTask' | 'buildEnv'>) => {
+    const buildEnv = { ...env, ...options.buildEnv }
+    const task = options.buildTask ?? buildEnv.TURBO_BUILD_TASK ?? 'build'
+
+    await command('Install dependencies', 'pnpm', ['install', '--frozen-lockfile'], { env: buildEnv })
+    await command(`Build ${app}`, 'pnpm', ['exec', 'turbo', task, `--filter=${app}`, '--env-mode=loose'], {
+      env: buildEnv,
+    })
+
+    return root
+  }
+
   const hookContext = (stage: string, outDir: string, appDir: string): DeployHookContext => {
     return {
       stage,
@@ -383,15 +396,16 @@ export const createDeployToolkit = ({
   const deployFrontendUi: DeployToolkit['deployFrontendUi'] = async (options: DeployFrontendUiOptions) => {
     const { app, appPath } = await resolveApp(root, scriptDir, options)
 
-    await setupTools(false)
-
     const deployEnv = { ...env, ...options.buildEnv }
+    const build = { buildTask: options.buildTask, buildEnv: options.buildEnv }
 
-    const outDir = await pruneAndBuild(app, {
-      installProd: false,
-      buildTask: options.buildTask,
-      buildEnv: options.buildEnv,
-    })
+    // The global turbo exists only for `turbo prune`; the full-checkout build runs the workspace's own.
+    if (options.prune !== false) await setupTools(false)
+
+    const outDir =
+      options.prune === false
+        ? await buildFullCheckout(app, build)
+        : await pruneAndBuild(app, { installProd: false, ...build })
 
     const context = hookContext(options.stage, outDir, path.join(outDir, appPath))
     const destination = `s3://${options.bucket}${options.destPath ?? ''}`

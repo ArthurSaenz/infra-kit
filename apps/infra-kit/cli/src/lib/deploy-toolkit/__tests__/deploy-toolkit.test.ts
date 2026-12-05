@@ -353,6 +353,52 @@ describe('deployFrontendUi', () => {
     ])
     expect(calls.at(-2)?.cwd).toBe(path.join(root, 'out', 'apps', 'api'))
   })
+
+  it('builds on the full checkout and syncs from the app in place when prune is false', async () => {
+    const { toolkit, calls } = fake()
+
+    await toolkit.deployFrontendUi({
+      stage: 'dev',
+      app: '@pkg/docs',
+      appPath: 'packages/docs',
+      bucket: 'docs-bucket',
+      cloudfrontId: 'E123',
+      sourcePath: './.output/public',
+      syncFlags: ['--delete'],
+      prune: false,
+    })
+
+    expect(calls.map(line)).toEqual([
+      'pnpm install --frozen-lockfile',
+      'pnpm exec turbo build --filter=@pkg/docs --env-mode=loose',
+      'aws s3 sync ./.output/public s3://docs-bucket --delete --only-show-errors',
+      'aws cloudfront create-invalidation --distribution-id E123 --paths /*',
+    ])
+    expect(calls[0]?.cwd).toBe(root)
+    expect(calls[1]?.cwd).toBe(root)
+    expect(calls[2]?.cwd).toBe(path.join(root, 'packages', 'docs'))
+  })
+
+  it('gives the post-deploy hook the checkout root as outDir when prune is false', async () => {
+    const { toolkit } = fake()
+    const seen: { outDir: string; appDir: string }[] = []
+
+    await toolkit.deployFrontendUi({
+      stage: 'dev',
+      app: '@pkg/docs',
+      appPath: 'packages/docs',
+      bucket: 'docs-bucket',
+      cloudfrontId: 'E123',
+      prune: false,
+      postDeploy: ({ outDir, appDir }) => {
+        seen.push({ outDir, appDir })
+
+        return Promise.resolve()
+      },
+    })
+
+    expect(seen).toEqual([{ outDir: root, appDir: path.join(root, 'packages', 'docs') }])
+  })
 })
 
 describe('build options', () => {
