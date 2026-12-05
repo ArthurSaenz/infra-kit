@@ -148,7 +148,7 @@ const endpointOf = (call: SpawnCall): string | undefined => {
 }
 
 describe('webFunctionRun — spawn contract', () => {
-  it('spawns node on dist/server_controllers/server.js, detached, with AWS_LAMBDA_HTTP_ENDPOINT on a free port', async () => {
+  it('spawns node on dist/controllers_server/server.js, detached, with AWS_LAMBDA_HTTP_ENDPOINT on a free port', async () => {
     const h = harness((_child, index, listen) => {
       listen(Number(endpointOf(h.spawns[index]!)!.split(':')[1]))
     })
@@ -162,7 +162,7 @@ describe('webFunctionRun — spawn contract', () => {
 
     expect(call!.command).toBe(process.execPath)
     expect(call!.args).toHaveLength(1)
-    expect(call!.args[0]).toMatch(/[/\\]dist[/\\]server_controllers[/\\]server\.js$/)
+    expect(call!.args[0]).toMatch(/[/\\]dist[/\\]controllers_server[/\\]server\.js$/)
     expect(path.isAbsolute(call!.args[0]!)).toBe(true)
     expect(call!.options.detached).toBe(true)
     expect(call!.options.stdio).toEqual(['ignore', 'pipe', 'pipe'])
@@ -193,7 +193,7 @@ describe('webFunctionRun — spawn contract', () => {
       sink: { write: () => {} },
     })
 
-    await expect(run.start()).rejects.toThrow('run the package build; expected `dist/server_controllers/server.js`')
+    await expect(run.start()).rejects.toThrow('run the package build; expected `dist/controllers_server/server.js`')
   })
 })
 
@@ -588,7 +588,7 @@ describe('webFunctionRun — close() during boot', () => {
     const appPath = makeWebApp()
     const pids: number[] = []
 
-    fs.writeFileSync(path.join(appPath, 'dist', 'server_controllers', 'server.js'), 'setInterval(() => {}, 1000)\n')
+    fs.writeFileSync(path.join(appPath, 'dist', 'controllers_server', 'server.js'), 'setInterval(() => {}, 1000)\n')
 
     const run = new WebFunctionRun(
       { appPath, tag: 'weby/api', port: undefined, sink: { write: () => {} } },

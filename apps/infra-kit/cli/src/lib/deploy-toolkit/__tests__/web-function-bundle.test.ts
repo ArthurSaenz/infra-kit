@@ -34,9 +34,9 @@ const writeFixture = async () => {
     JSON.stringify({ name: 'cjs-dep', version: '1.0.0', main: 'index.js' }),
   )
   await write('node_modules/cjs-dep/index.js', "const os = require('node:os')\nmodule.exports = { eol: os.EOL }\n")
-  await write('src/server_controllers/greet.ts', "export const greet = (): string => 'hello'\n")
+  await write('src/controllers_server/greet.ts', "export const greet = (): string => 'hello'\n")
   await write(
-    'src/server_controllers/server.ts',
+    'src/controllers_server/server.ts',
     [
       "import cjs from 'cjs-dep'",
       "import { greet } from './greet'",
@@ -76,6 +76,6 @@ describe('bundleWebFunction', () => {
   it('names the entry when the bundle fails', async () => {
     await expect(
       bundleWebFunction({ appDir, buildId: 'abcdef123456', outDir: path.join(appDir, 'out') }),
-    ).rejects.toThrow(`Bundle ${path.join(appDir, 'src', 'server_controllers', 'server.ts')} failed`)
+    ).rejects.toThrow(`Bundle ${path.join(appDir, 'src', 'controllers_server', 'server.ts')} failed`)
   })
 })

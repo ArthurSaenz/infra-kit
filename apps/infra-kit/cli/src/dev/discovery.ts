@@ -55,7 +55,7 @@ export function getPackageName(apiPath: string, appName: string): string {
 
 /**
  * Discover every `apps/<app>/api` that is a backend — it has `serverless.yml`, the Web Function entry
- * `src/server_controllers/server.ts`, or both (bare metadata only).
+ * `src/controllers_server/server.ts`, or both (bare metadata only).
  */
 export function discoverApiApps(root: string): DiscoveredApiApp[] {
   const appsDir = path.join(root, 'apps')

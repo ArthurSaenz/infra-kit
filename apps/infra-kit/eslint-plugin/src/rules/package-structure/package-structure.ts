@@ -49,7 +49,7 @@ export const DEFAULT_ENTRIES: Partial<Record<PackageType, LayerEntry>> = {
     skill: '/infra-kit:fe-architect',
   },
   backend: {
-    layers: ['lambda_controllers', 'server_controllers', 'services', 'lib', 'config', '__tests__'],
+    layers: ['controllers_lambda', 'controllers_server', 'services', 'lib', 'config', '__tests__'],
     segments: {
       'services/*': ['__tests__', 'lib'],
     },
@@ -69,12 +69,12 @@ export const DEFAULT_ENTRIES: Partial<Record<PackageType, LayerEntry>> = {
 
 /**
  * Controller layers a backend package must have, by the runtime its files declare (see
- * `detectBackendRuntime`). `server_controllers` stays an allowed layer for an event-only package.
+ * `detectBackendRuntime`). `controllers_server` stays an allowed layer for an event-only package.
  */
 const REQUIRED_BY_RUNTIME: Record<BackendRuntime, string[]> = {
-  event: ['lambda_controllers'],
-  web: ['server_controllers'],
-  mixed: ['lambda_controllers', 'server_controllers'],
+  event: ['controllers_lambda'],
+  web: ['controllers_server'],
+  mixed: ['controllers_lambda', 'controllers_server'],
 }
 
 export const resolveEntry = (type: PackageType, options: Options): LayerEntry | undefined => {
@@ -310,7 +310,7 @@ export const packageStructure: Rule.RuleModule = {
       unknownSegment:
         '`{{name}}` is not an allowed segment of `{{scope}}` for package type `{{type}}` (allowed: {{allowed}}).{{seeSkill}}',
       missingRuntime:
-        'The `{{type}}` package `{{packageRoot}}` declares no runtime, so no controller layer can be required. Add `serverless.yml` with the handlers in `src/lambda_controllers/` (Event Functions), or `src/server_controllers/server.ts` (a Web Function).{{seeSkill}}',
+        'The `{{type}}` package `{{packageRoot}}` declares no runtime, so no controller layer can be required. Add `serverless.yml` with the handlers in `src/controllers_lambda/` (Event Functions), or `src/controllers_server/server.ts` (a Web Function).{{seeSkill}}',
       missingRequired:
         '`src/{{name}}/` is missing: every `{{type}}` package must have {{required}}. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`.{{seeSkill}}',
     },

@@ -22,14 +22,14 @@ const SOURCE = 'export const a = 1\n'
 // Packages that a case mutates (a config written, rewritten or stat-counted) are dedicated to that
 // case, so the mtime-keyed type cache of one case can never leak into another.
 // Every package that is (or becomes) a backend gets both controller layers and the event runtime
-// manifest, so the runtime rule requires `lambda_controllers` and the layers stay allowed.
-const CONTROLLER_DIRS = ['lambda_controllers', 'server_controllers']
+// manifest, so the runtime rule requires `controllers_lambda` and the layers stay allowed.
+const CONTROLLER_DIRS = ['controllers_lambda', 'controllers_server']
 const EVENT_FILES = ['serverless.yml']
 
 const PACKAGES: Record<string, { pkgJson?: object; config?: string; srcDirs?: string[]; files?: string[] }> = {
   'apps/client/ui': {},
   'apps/client/api': { srcDirs: CONTROLLER_DIRS, files: EVENT_FILES },
-  'apps/web/api': { srcDirs: ['server_controllers'], files: ['src/server_controllers/server.ts'] },
+  'apps/web/api': { srcDirs: ['controllers_server'], files: ['src/controllers_server/server.ts'] },
   'apps/bare/api': { srcDirs: ['services'] },
   'apps/client/tests': {},
   'packages/lib-x': { pkgJson: { devDependencies: { '@playwright/test': '^1' } } },
@@ -110,7 +110,7 @@ describe('package-structure (real fs)', () => {
   it('declared-beats-directory', () => {
     // `apps/<app>/ui` infers frontend, but the config declares backend: the backend list applies.
     expect(messagesOf('apps/declared/ui/src/features/a.ts')[0]).toContain('package type `backend`')
-    expect(messagesOf('apps/declared/ui/src/server_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/declared/ui/src/controllers_server/a.ts')).toEqual([])
   })
 
   it('inferred-from-directory', () => {
@@ -173,19 +173,19 @@ describe('package-structure (real fs)', () => {
 
   it('layers-without-segments-are-not-inspected', () => {
     expect(messagesOf('apps/client/ui/src/lib/anything/at/all.ts')).toEqual([])
-    expect(messagesOf('apps/client/api/src/server_controllers/anything/at/all.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/controllers_server/anything/at/all.ts')).toEqual([])
   })
 
   it('backend-controller-layers', () => {
-    expect(messagesOf('apps/client/api/src/server_controllers/a.ts')).toEqual([])
-    expect(messagesOf('apps/client/api/src/lambda_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/controllers_server/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/controllers_lambda/a.ts')).toEqual([])
     expect(messagesOf('apps/client/api/src/controllers/a.ts')).toEqual([
-      '`controllers` is not an allowed `src/` layer for package type `backend` (allowed: lambda_controllers, server_controllers, services, lib, config, __tests__). See /infra-kit:be-architect for the backend layout.',
+      '`controllers` is not an allowed `src/` layer for package type `backend` (allowed: controllers_lambda, controllers_server, services, lib, config, __tests__). See /infra-kit:be-architect for the backend layout.',
     ])
   })
 
-  it('web-only-backend-needs-no-lambda-controllers', () => {
-    expect(messagesOf('apps/web/api/src/server_controllers/server.ts')).toEqual([])
+  it('web-only-backend-needs-no-controllers-lambda', () => {
+    expect(messagesOf('apps/web/api/src/controllers_server/server.ts')).toEqual([])
     expect(messagesOf('apps/web/api/src/services/a.ts')).toEqual([])
   })
 
@@ -194,7 +194,7 @@ describe('package-structure (real fs)', () => {
 
     expect(messages).toHaveLength(1)
     expect(messages[0]).toContain('`serverless.yml`')
-    expect(messages[0]).toContain('`src/server_controllers/server.ts`')
+    expect(messages[0]).toContain('`src/controllers_server/server.ts`')
   })
 
   it('root-file-silent', () => {
@@ -225,7 +225,7 @@ describe('package-structure (real fs)', () => {
       }),
     ).toEqual([])
     expect(messages[0]?.message).toContain('/infra-kit:be-architect')
-    expect(messagesOf('apps/client/api/src/server_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/client/api/src/controllers_server/a.ts')).toEqual([])
   })
 
   it('config-rewrite-seen-on-next-lint', () => {
@@ -241,7 +241,7 @@ describe('package-structure (real fs)', () => {
 
     fs.utimesSync(configPath, bumped, bumped)
 
-    expect(messagesOf('apps/rewrite/ui/src/server_controllers/a.ts')).toEqual([])
+    expect(messagesOf('apps/rewrite/ui/src/controllers_server/a.ts')).toEqual([])
     expect(messagesOf('apps/rewrite/ui/src/features/a.ts')[0]).toContain('package type `backend`')
   })
 

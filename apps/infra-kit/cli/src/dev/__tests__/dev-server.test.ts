@@ -4944,7 +4944,7 @@ describe('devServerRunner — Web Function backends', () => {
     }
   }, 30000)
 
-  it('watch: rewriting dist/server_controllers/server.js restarts the child onto the new code, with no stale warning', async () => {
+  it('watch: rewriting dist/controllers_server/server.js restarts the child onto the new code, with no stale warning', async () => {
     const root = fs.realpathSync(
       temp.register(makeMonorepo([{ name: 'weby', packageName: 'weby-api', web: true, serverless: false }])),
     )
@@ -5065,7 +5065,7 @@ describe('devServerRunner — Web Function backends', () => {
         return s.app
       })
 
-      const webFile = path.join(root, 'apps', 'weby', 'api', 'dist', 'server_controllers', 'server.js')
+      const webFile = path.join(root, 'apps', 'weby', 'api', 'dist', 'controllers_server', 'server.js')
       const eventEntry = path.join(root, 'apps', 'classic', 'api', 'dist', 'handler.js')
 
       await internals.restart(apps, [webFile, eventEntry])
@@ -5122,7 +5122,7 @@ describe('devServerRunner — Web Function backends', () => {
 
     // Never listens, so `start()` stays in its boot wait until shutdown lands.
     fs.writeFileSync(
-      path.join(apiDir, 'dist', 'server_controllers', 'server.js'),
+      path.join(apiDir, 'dist', 'controllers_server', 'server.js'),
       "import fs from 'node:fs'\nfs.writeFileSync('child.pid', String(process.pid))\nsetInterval(() => {}, 1000)\n",
     )
     process.chdir(root)
@@ -5175,7 +5175,7 @@ describe('devServerRunner — Web Function backends', () => {
     )
 
     const apiDir = path.join(root, 'apps', 'weby', 'api')
-    const entry = path.join(apiDir, 'dist', 'server_controllers', 'server.js')
+    const entry = path.join(apiDir, 'dist', 'controllers_server', 'server.js')
 
     fs.writeFileSync(entry, "console.error('boot failed')\nprocess.exit(1)\n")
     process.env.DEV_SERVER_CHOKIDAR_POLL = '1'

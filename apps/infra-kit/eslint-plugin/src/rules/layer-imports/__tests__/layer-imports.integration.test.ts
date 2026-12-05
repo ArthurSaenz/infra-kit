@@ -51,12 +51,12 @@ describe('layer-imports by package type', () => {
   })
 
   it.each([
-    ['services/orders/order.service.ts', "import { handler } from '#root/server_controllers/orders.js'"],
-    ['services/orders/order.service.ts', "import { handler } from '../../server_controllers/orders.js'"],
-    ['lib/a.ts', "import { handler } from '../server_controllers/orders.js'"],
-    ['config/a.ts', "const orders = await import('../server_controllers/orders.js')"],
-    ['services/orders/order.service.ts', "import { handler } from '#root/lambda_controllers/orders.js'"],
-    ['lib/a.ts', "import { handler } from '../lambda_controllers/orders.js'"],
+    ['services/orders/order.service.ts', "import { handler } from '#root/controllers_server/orders.js'"],
+    ['services/orders/order.service.ts', "import { handler } from '../../controllers_server/orders.js'"],
+    ['lib/a.ts', "import { handler } from '../controllers_server/orders.js'"],
+    ['config/a.ts', "const orders = await import('../controllers_server/orders.js')"],
+    ['services/orders/order.service.ts', "import { handler } from '#root/controllers_lambda/orders.js'"],
+    ['lib/a.ts', "import { handler } from '../controllers_lambda/orders.js'"],
   ])('reports a backend %s importing a controller', (relPath, code) => {
     expect(
       lint(relPath, code).map((message) => {
@@ -66,23 +66,23 @@ describe('layer-imports by package type', () => {
   })
 
   it('spells out the backend order', () => {
-    expect(lint('lib/a.ts', "import { handler } from '../server_controllers/orders.js'")[0]?.message).toBe(
-      '`lib` cannot import `../server_controllers/orders.js` from the higher layer `server_controllers`. Layers import only their own level or below: lib, config, services → lambda_controllers, server_controllers. Move the shared code down into a lower layer, or pass it in from above.',
+    expect(lint('lib/a.ts', "import { handler } from '../controllers_server/orders.js'")[0]?.message).toBe(
+      '`lib` cannot import `../controllers_server/orders.js` from the higher layer `controllers_server`. Layers import only their own level or below: lib, config, services → controllers_lambda, controllers_server. Move the shared code down into a lower layer, or pass it in from above.',
     )
   })
 
   it.each([
-    ['server_controllers/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
-    ['lambda_controllers/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
+    ['controllers_server/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
+    ['controllers_lambda/orders.ts', "import { OrderService } from '../services/orders/index.js'"],
     // The two controller layers share the top level, so value imports cross it both ways.
-    ['lambda_controllers/orders.ts', "import { shared } from '../server_controllers/shared.js'"],
-    ['server_controllers/orders.ts', "import { shared } from '../lambda_controllers/shared.js'"],
-    ['server_controllers/orders.ts', "import { compose } from './composition/orders.js'"],
+    ['controllers_lambda/orders.ts', "import { shared } from '../controllers_server/shared.js'"],
+    ['controllers_server/orders.ts', "import { shared } from '../controllers_lambda/shared.js'"],
+    ['controllers_server/orders.ts', "import { compose } from './composition/orders.js'"],
     ['services/orders/order.service.ts', "import { BaseService } from '../../lib/base-service.js'"],
-    ['services/orders/order.service.ts', "import type { Handler } from '../../server_controllers/orders.js'"],
+    ['services/orders/order.service.ts', "import type { Handler } from '../../controllers_server/orders.js'"],
     // `service-public-api` owns this edge, with its `libRuntimeAllow` escape.
     ['lib/container/bootstrap.ts', "import { OrderService } from '../../services/orders/index.js'"],
-    ['__tests__/integration/orders.test.ts', "import { handler } from '../../server_controllers/orders.js'"],
+    ['__tests__/integration/orders.test.ts', "import { handler } from '../../controllers_server/orders.js'"],
   ])('accepts a backend %s: %s', (relPath, code) => {
     expect(lint(relPath, code)).toEqual([])
   })
@@ -90,7 +90,7 @@ describe('layer-imports by package type', () => {
   it('does not treat `controllers` as a backend level', () => {
     // An unlisted folder is not judged; `package-structure` reports it as an unknown layer instead.
     expect(lint('lib/a.ts', "import { handler } from '../controllers/x.js'")).toEqual([])
-    expect(lint('controllers/a.ts', "import { handler } from '../server_controllers/x.js'")).toEqual([])
+    expect(lint('controllers/a.ts', "import { handler } from '../controllers_server/x.js'")).toEqual([])
   })
 
   it('lets `layers` replace the backend levels', () => {

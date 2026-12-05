@@ -59,10 +59,10 @@ test('a directory entry rekeys every path under it', () => {
   setup({
     files: ['src/controllers/a.ts', 'src/controllers/nested/b.ts'],
     suppressions: {
-      'src/lambda_controllers/a.ts': { 'no-console': count(1) },
-      'src/lambda_controllers/nested/b.ts': { 'no-console': count(1) },
+      'src/controllers_lambda/a.ts': { 'no-console': count(1) },
+      'src/controllers_lambda/nested/b.ts': { 'no-console': count(1) },
     },
-    map: [['src/lambda_controllers/', 'src/controllers/']],
+    map: [['src/controllers_lambda/', 'src/controllers/']],
   })
 
   assert.equal(run().status, 0)

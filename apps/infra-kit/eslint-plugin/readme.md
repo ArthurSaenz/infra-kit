@@ -589,12 +589,12 @@ Two levels are checked:
   without a key is not inspected below its first level.
 
 On top of the allowlist, an entry's **`required`** layers must exist as directories under `src/`. A
-`backend` package requires `lambda_controllers/` and `server_controllers/` by default; while one is
+`backend` package requires `controllers_lambda/` and `controllers_server/` by default; while one is
 missing, every file under `src/` (files directly in `src/` and `__tests__/` included) reports it, one
 message per missing folder, after any layer or segment message:
 
 ```
-`src/server_controllers/` is missing: every `backend` package must have `src/lambda_controllers/` and `src/server_controllers/`. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`. See /infra-kit:be-architect for the backend layout.
+`src/controllers_server/` is missing: every `backend` package must have `src/controllers_lambda/` and `src/controllers_server/`. Create the folder (a `.gitkeep` keeps it in git while empty); if this persists after creating it, re-run ESLint without `--cache`. See /infra-kit:be-architect for the backend layout.
 ```
 
 A folder holding only a `.gitkeep` satisfies the check; a _file_ with the folder's name does not.
@@ -636,15 +636,15 @@ silent, which is why `mobile` and `lib` report nothing by default: their layouts
 | Type       | Default `layers`                                                                        | Default `segments`                                                                | Default `skill`            |
 | ---------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------- |
 | `frontend` | `app`, `features`, `lib`, `components`, `pages`, `routes`, `__tests__`                  | `features/*` → `containers`, `components`, `services`, `__stories__`, `__tests__` | `/infra-kit:fe-architect`  |
-| `backend`  | `lambda_controllers`, `server_controllers`, `services`, `lib`, `config`, `__tests__`    | `services/*` → `__tests__`, `lib`                                                 | `/infra-kit:be-architect`  |
+| `backend`  | `controllers_lambda`, `controllers_server`, `services`, `lib`, `config`, `__tests__`    | `services/*` → `__tests__`, `lib`                                                 | `/infra-kit:be-architect`  |
 | `e2e`      | `tests`, `visual`, `setup`, `pages`, `config`, `lib`, `components`, `mocks`, `fixtures` | `tests/*`, `visual/*` → `pages`, `fixtures`, `mocks`, `data`, `lib`               | `/infra-kit:e2e-architect` |
 | `mobile`   | — (silent)                                                                              | —                                                                                 | —                          |
 | `lib`      | — (silent)                                                                              | —                                                                                 | —                          |
 
 Default `required`: only `backend` requires layers, and which ones follows the runtime files the
-package ships: `serverless.yml` (Event Functions) → `lambda_controllers`;
-`src/server_controllers/server.ts` (a Web Function) → `server_controllers`; both → both. A backend
-with neither file gets the `missingRuntime` message, which names the two fixes. `server_controllers`
+package ships: `serverless.yml` (Event Functions) → `controllers_lambda`;
+`src/controllers_server/server.ts` (a Web Function) → `controllers_server`; both → both. A backend
+with neither file gets the `missingRuntime` message, which names the two fixes. `controllers_server`
 stays an allowed layer for an event-only package. A consumer `backend` option replaces this rule and
 owns its `required` list. No other type requires a layer.
 
@@ -691,8 +691,8 @@ override restates every type it wants to change — and only those.
   linted files, so a cached result can go stale in either direction until those files change — a
   `missingRequired` that persists after the folder exists is a cache replay. Run without `--cache` in
   CI if you rely on this rule as a gate.
-- **Case-insensitive disks.** On macOS's default filesystem `src/Server_Controllers/` satisfies the
-  `server_controllers` check locally, while Linux CI reports it missing; `wl-config/folder-case` flags the
+- **Case-insensitive disks.** On macOS's default filesystem `src/Controllers_Server/` satisfies the
+  `controllers_server` check locally, while Linux CI reports it missing; `wl-config/folder-case` flags the
   mis-cased name either way.
 
 ### `test-location`
@@ -756,7 +756,7 @@ environment (global styles, providers) like an entry point and is not part of th
 A **backend** package (type resolved as `package-structure` resolves it) gets its own default levels:
 
 ```
-lib, config, services → lambda_controllers, server_controllers
+lib, config, services → controllers_lambda, controllers_server
 ```
 
 Nothing imports a controller at runtime: controllers compose services, never the reverse. The two

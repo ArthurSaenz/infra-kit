@@ -4,7 +4,7 @@
  * Unified Development Server Runner
  *
  * Discovers and runs API apps under each `apps/<app>/api` folder that contains `serverless.yml`, the Web
- * Function entry `src/server_controllers/server.ts`, or both.
+ * Function entry `src/controllers_server/server.ts`, or both.
  *
  * Ports: `{APP}_PORT`, then `process.env.PORT`. An app that pins neither binds an OS-assigned
  * ephemeral port — there is no static default.

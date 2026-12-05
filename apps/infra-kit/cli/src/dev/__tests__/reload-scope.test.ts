@@ -111,7 +111,7 @@ describe('describeStaleFiles', () => {
 describe('filesServedInPlace', () => {
   const web = { appPath: '/r/apps/web/api', reloadsInPlace: false }
   const event = { appPath: '/r/apps/event/api', reloadsInPlace: true }
-  const webFile = '/r/apps/web/api/dist/server_controllers/server.js'
+  const webFile = '/r/apps/web/api/dist/controllers_server/server.js'
   const eventFile = '/r/apps/event/api/dist/handler.js'
   const packageFile = '/r/packages/shared/dist/index.js'
 

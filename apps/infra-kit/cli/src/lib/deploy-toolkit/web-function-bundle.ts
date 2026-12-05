@@ -13,7 +13,7 @@ export interface BundleWebFunctionInput {
 }
 
 /**
- * Bundles `src/server_controllers/server.ts` into one ESM `index.js` for node24, with the options of the
+ * Bundles `src/controllers_server/server.ts` into one ESM `index.js` for node24, with the options of the
  * hand-written `bundle-web.mjs` it replaces.
  *
  * @example

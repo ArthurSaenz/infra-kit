@@ -11,10 +11,10 @@ export type BackendRuntime = 'event' | 'web' | 'mixed'
 export const EVENT_FUNCTIONS_MANIFEST = 'serverless.yml'
 
 /** Its presence makes a backend package carry a Web Function. Deploy bundles this file. */
-export const WEB_FUNCTION_SOURCE_ENTRY = 'src/server_controllers/server.ts'
+export const WEB_FUNCTION_SOURCE_ENTRY = 'src/controllers_server/server.ts'
 
 /** The compiled {@link WEB_FUNCTION_SOURCE_ENTRY}; local dev runs this file. */
-export const WEB_FUNCTION_DIST_ENTRY = 'dist/server_controllers/server.js'
+export const WEB_FUNCTION_DIST_ENTRY = 'dist/controllers_server/server.js'
 
 /**
  * The runtime of the backend package at `packageDir`, read from the two marker files alone, or

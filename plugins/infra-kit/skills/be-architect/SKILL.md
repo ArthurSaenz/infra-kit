@@ -1,6 +1,6 @@
 ---
 name: be-architect
-description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, lambda_controllers/ (Event Functions) and server_controllers/ (a Web Function) that compose
+description: Build, review and migrate backend api packages — services/<domain>/ folders, public API via index.ts, type-only cross-domain imports, controllers_lambda/ (Event Functions) and controllers_server/ (a Web Function) that compose
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}"/skills/be-architect/scripts/rekey-suppressions.mjs *)
 ---
 
@@ -26,7 +26,7 @@ Lint messages from `@wl/package-structure`, `@wl/service-files`, `@wl/service-pu
 2. Pick the domain: an existing folder if the business area matches, else a new kebab-case folder.
 3. Put the code in an allowed file ([allowlist](#domain-allowlist)); export what callers need from `index.ts`.
 4. Need another domain at runtime? Do not import it. Take it as a constructor/function argument typed with
-   `import type`, and wire it in the controller (or in `src/lambda_controllers/composition/` when several
+   `import type`, and wire it in the controller (or in `src/controllers_lambda/composition/` when several
    controllers share the wiring).
 5. Run the package's `eslint-check` and its unit tests (`pnpm --filter <api-package> run test`).
 
@@ -46,9 +46,9 @@ Follow [Migration recipe](#migration-recipe) — four commits per app. Details, 
 
 ```
 src/
-├── lambda_controllers/   # One file per Lambda/route handler; composes services
+├── controllers_lambda/   # One file per Lambda/route handler; composes services
 │   └── composition/      # Shared factories that wire several domains together
-├── server_controllers/   # Web Function: server.ts is the entry, its routes sit beside it
+├── controllers_server/   # Web Function: server.ts is the entry, its routes sit beside it
 ├── services/
 │   └── <domain>/         # kebab-case, one business area
 ├── lib/                  # Domain-free helpers and base classes (see the lib test)
@@ -61,19 +61,19 @@ A backend package is one of three kinds, and its files declare which — there i
 
 | Kind  | Marker files                       | Mandatory folder      |
 | ----- | ---------------------------------- | --------------------- |
-| event | `serverless.yml`                   | `lambda_controllers/` |
-| web   | `src/server_controllers/server.ts` | `server_controllers/` |
+| event | `serverless.yml`                   | `controllers_lambda/` |
+| web   | `src/controllers_server/server.ts` | `controllers_server/` |
 | mixed | both                               | both                  |
 
 While a mandatory folder is missing, every file under `src/` reports `@wl/package-structure` →
 `missingRequired`; a package with neither marker file reports `missingRuntime`. An event package may keep an
-empty `server_controllers/`. There is no `controllers/` layer.
+empty `controllers_server/`. There is no `controllers/` layer.
 
 ### Web Function contract
 
 A Web Function is one long-running HTTP server per package (AWS Lambda Web Functions), not a handler.
 
-- `src/server_controllers/server.ts` is the entry. It listens on the `host:port` in `AWS_LAMBDA_HTTP_ENDPOINT`
+- `src/controllers_server/server.ts` is the entry. It listens on the `host:port` in `AWS_LAMBDA_HTTP_ENDPOINT`
   and closes the server on `SIGTERM`.
 - It serves `GET /__health` → 2xx JSON with `buildId`, outside any API prefix. `infra-kit dev` probes this
   path, and the deploy compares `buildId` with the revision it just published before it routes traffic.
@@ -81,7 +81,7 @@ A Web Function is one long-running HTTP server per package (AWS Lambda Web Funct
   `build-info.ts` with a fallback for local runs.
 - `/__health` shows the git sha. It is reachable through the public endpoint when the CDN forwards that
   path; a package that must hide it restricts the path at the CDN, outside infra-kit.
-- `infra-kit dev` runs `dist/server_controllers/server.js` as a child process with
+- `infra-kit dev` runs `dist/controllers_server/server.js` as a child process with
   `AWS_LAMBDA_HTTP_ENDPOINT=127.0.0.1:<port>`, under the Node that runs infra-kit — not the repo's
   `.node-version`. A dist change restarts it.
 - The package `build` is plain `tsc`. The deploy toolkit bundles the entry itself
@@ -126,7 +126,7 @@ Anything else (`client.ts`, `x.repository.ts`, `helpers.ts`) is either a `*.serv
    `__tests__/` may use the index.
 5. **`src/lib/` does not import `services/**` at runtime** (allowlisted composition roots aside, see
    `libRuntimeAllow` below).
-6. **Nothing imports `lambda_controllers/` or `server_controllers/` at runtime.** `lib/`, `config/` and
+6. **Nothing imports `controllers_lambda/` or `controllers_server/` at runtime.** `lib/`, `config/` and
    `services/` never reach up into a controller; `import type` is fine. The two controller layers may import
    each other.
 
@@ -135,7 +135,7 @@ Anything else (`client.ts`, `x.repository.ts`, `helpers.ts`) is either a `*.serv
 Controllers are the composition layer. They construct services, pass one domain's function or instance into
 another (typed via `import type` on the receiving side), and adapt the result to the transport. A factory that
 several controllers share (`new OrderService(new CouponService(), …)`) lives in
-`src/lambda_controllers/composition/<name>.ts` and imports each domain through its `index`. Composition never lives
+`src/controllers_lambda/composition/<name>.ts` and imports each domain through its `index`. Composition never lives
 in `src/lib/` or in a domain.
 
 ## What may live in `src/lib/`
@@ -165,7 +165,7 @@ need it.
 | `src/lib/**` value-imports a domain                                                           | `@wl/service-public-api` → `libRuntimeImport`   | —                                                            |
 | `export * from` in a domain's `index.ts`                                                      | `@wl/no-public-api-export-all`                  | —                                                            |
 | Domain file value-imports its own `index.ts`                                                  | `@wl/service-public-api` → `selfImport`         | —                                                            |
-| `lib/`, `config/` or `services/` value-imports `lambda_controllers/` or `server_controllers/` | `@wl/layer-imports` → `upward`                  | —                                                            |
+| `lib/`, `config/` or `services/` value-imports `controllers_lambda/` or `controllers_server/` | `@wl/layer-imports` → `upward`                  | —                                                            |
 
 One fix clears every report on a line. Suppressing any of them — bulk suppression, `eslint-disable`, or an
 `'off'` line — is banned for all of these rule ids.
@@ -206,7 +206,7 @@ package) from the approved grouping first; it drives both `git mv` and the suppr
    passes ts-check and silently mocks nothing). Re-key suppressions. Run the edge census
    ([migration.md](./references/migration.md#edge-census)) and get the grouping approved.
 2. **Fix edges while files are flat.** Remove every cross-domain runtime edge: inject instead of import, move
-   shared factories to `src/lambda_controllers/composition/`, move what passes the lib test to `src/lib/`. Behaviour
+   shared factories to `src/controllers_lambda/composition/`, move what passes the lib test to `src/lib/`. Behaviour
    changes only; no moves.
 3. **Pure moves + barrels.** `git mv` into `services/<domain>/` and `services/<domain>/__tests__/` per the
    map, add each `index.ts`, switch importers and `vi.mock` strings to `services/<domain>/index.js`. No logic

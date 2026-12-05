@@ -62,9 +62,9 @@ const writeApp = async (root: string) => {
   const app = path.join(root, 'apps', 'web', 'api')
 
   await writeFile(path.join(app, 'package.json'), JSON.stringify({ name: 'web-api' }))
-  await writeFile(path.join(app, 'src', 'server_controllers', 'routes.ts'), "export const routes = ['/__health']\n")
+  await writeFile(path.join(app, 'src', 'controllers_server', 'routes.ts'), "export const routes = ['/__health']\n")
   await writeFile(
-    path.join(app, 'src', 'server_controllers', 'server.ts'),
+    path.join(app, 'src', 'controllers_server', 'server.ts'),
     "import { routes } from './routes'\n\ndeclare const __BUILD_ID__: string\n\nconsole.log(__BUILD_ID__, routes)\n",
   )
 }

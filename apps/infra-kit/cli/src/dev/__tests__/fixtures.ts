@@ -91,7 +91,7 @@ export function makeApiFixture(handlerVersion = 1): string {
 }
 
 /**
- * A compiled Web Function server (`dist/server_controllers/server.js`): a plain `node:http` server on
+ * A compiled Web Function server (`dist/controllers_server/server.js`): a plain `node:http` server on
  * `AWS_LAMBDA_HTTP_ENDPOINT`. `/__health` answers `{ buildId, pid, grandchild }`, where `grandchild` is the pid
  * of one idle child it spawns, so a test can prove the whole process tree dies with the server.
  */
@@ -122,10 +122,10 @@ export function webServerSource(buildId = 'v1'): string {
 
 /** Write a Web Function package's source entry and its compiled `dist` entry into `apiDir`. */
 export function writeWebFunction(apiDir: string, buildId = 'v1'): void {
-  fs.mkdirSync(path.join(apiDir, 'src', 'server_controllers'), { recursive: true })
-  fs.writeFileSync(path.join(apiDir, 'src', 'server_controllers', 'server.ts'), 'export {}\n')
-  fs.mkdirSync(path.join(apiDir, 'dist', 'server_controllers'), { recursive: true })
-  fs.writeFileSync(path.join(apiDir, 'dist', 'server_controllers', 'server.js'), webServerSource(buildId))
+  fs.mkdirSync(path.join(apiDir, 'src', 'controllers_server'), { recursive: true })
+  fs.writeFileSync(path.join(apiDir, 'src', 'controllers_server', 'server.ts'), 'export {}\n')
+  fs.mkdirSync(path.join(apiDir, 'dist', 'controllers_server'), { recursive: true })
+  fs.writeFileSync(path.join(apiDir, 'dist', 'controllers_server', 'server.js'), webServerSource(buildId))
 }
 
 /** One app inside a monorepo fixture. */
