@@ -56,8 +56,10 @@ Node builtins only. A relative import would let a broken sibling file disarm it.
 3. It translates the line: `deny` → deny JSON, exit 0; `block` → stderr + exit 2; `allow` → no output.
 4. Anything else fails closed in the lane's own channel: no line, two lines, non-JSON, a wrong lane, a
    non-zero exit, a signal, a timeout, a spawn error. The reason names the lane and the exit or
-   signal, says "infra-kit may be updating; retry in a minute", and points to this runbook. It never
-   names a version: the launcher is static and cannot know a good one.
+   signal, says "infra-kit may be updating; retry in a minute", and points to this runbook. On
+   `spawn ENOENT` it says instead that `ik-hook` is not on `PATH` and that a human must run
+   `pnpm add -g infra-kit`: a retry cannot install the CLI. It never names a version: the launcher is
+   static and cannot know a good one.
 
 **The protocol is append-only forever, in both directions.** Synced launchers must work with every
 later bin. A newly synced launcher must work with the bins teammates still run.

@@ -57,12 +57,14 @@ const failureReason = (lane: ClosedLane, result: RunResult): string => {
   return result.stderr
 }
 
+const RETRY_RECOVERY = 'infra-kit may be updating; retry in a minute'
+
 /** The generic deny reason, after checking the parts every failure reason must carry. */
-const genericDenyReason = (lane: ClosedLane, result: RunResult): string => {
+const genericDenyReason = (lane: ClosedLane, result: RunResult, recovery = RETRY_RECOVERY): string => {
   const reason = failureReason(lane, result)
 
   expect(reason).toContain(lane)
-  expect(reason).toContain('infra-kit may be updating; retry in a minute')
+  expect(reason).toContain(recovery)
   expect(reason).toContain('.claude/hooks/README.md')
   expect(reason, 'a static launcher cannot know a last-good version, so it must never name one').not.toMatch(
     /\b\d{1,4}\.\d{1,4}\.\d{1,4}\b/,
@@ -135,7 +137,10 @@ describe.each(CLOSED_LANES)('launcher %s — every non-verdict outcome fails clo
   it('denies when ik-hook is absent from PATH (ENOENT)', () => {
     const result = runLauncher(launcher, lane, { input: EVENT, path: tempDir('empty') })
 
-    expect(genericDenyReason(lane, result)).toMatch(/spawn ENOENT/)
+    const reason = genericDenyReason(lane, result, 'A human must run "pnpm add -g infra-kit" in a terminal')
+
+    expect(reason).toMatch(/spawn ENOENT/)
+    expect(reason, 'a retry cannot install the CLI, so the reason must not suggest one').not.toContain(RETRY_RECOVERY)
   })
 
   it.each(BROKEN_BINS)('denies when ik-hook: $name', ({ script, mode, detail, fast }) => {
