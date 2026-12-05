@@ -51,12 +51,18 @@ const PACKAGES = publishablePackages()
 
 describe('publish lifecycle — a publish must never upload a stale dist', () => {
   // Guards the sweep itself: a bad glob that finds nothing would make every test below vacuous.
-  it('finds all four publishable infra-kit packages', () => {
+  it('finds all five publishable infra-kit packages', () => {
     expect(
       PACKAGES.map((p) => {
         return p.manifest.name
       }).sort(),
-    ).toEqual(['@slip-stream-kit/config', '@slip-stream-kit/eslint-plugin', '@slip-stream-kit/vite', 'infra-kit'])
+    ).toEqual([
+      '@slip-stream-kit/config',
+      '@slip-stream-kit/docs',
+      '@slip-stream-kit/eslint-plugin',
+      '@slip-stream-kit/vite',
+      'infra-kit',
+    ])
   })
 
   it.each(PACKAGES)('$manifest.name rebuilds exactly once on both publish entry points', ({ manifest }) => {
@@ -84,7 +90,7 @@ describe('publish lifecycle — a publish must never upload a stale dist', () =>
     expect(manifest.files, `${manifest.name} must restrict the tarball to dist`).toEqual(['dist'])
   })
 
-  // The four move in lockstep; a straggler is how `@slip-stream-kit/vite` sat two releases behind.
+  // The five move in lockstep; a straggler is how `@slip-stream-kit/vite` sat two releases behind.
   it('keeps every package on the same version', () => {
     const versions = [
       ...new Set(

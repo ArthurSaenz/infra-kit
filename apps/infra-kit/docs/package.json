@@ -1,0 +1,90 @@
+{
+  "name": "@slip-stream-kit/docs",
+  "type": "module",
+  "version": "0.54.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArthurSaenz/infra-kit.git",
+    "directory": "apps/infra-kit/docs"
+  },
+  "description": "The docs engine: renders a caller package's pages plus every docs/ dir in its pnpm monorepo as a static Fumadocs site on TanStack Start (docs-engine dev|build).",
+  "author": "Arthur Saenko <arthur.saenz7@gmail.com> (https://github.com/ArthurSaenz)",
+  "license": "MIT",
+  "keywords": [
+    "infra-kit",
+    "docs",
+    "fumadocs",
+    "tanstack-start",
+    "monorepo"
+  ],
+  "bin": {
+    "docs-engine": "./dist/engine/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.x"
+  },
+  "scripts": {
+    "build": "pnpm run clean-artifacts && node ./scripts/build.js",
+    "prepack": "pnpm run build",
+    "clean-artifacts": "rm -rf dist .output .nitro",
+    "clean-cache": "rm -rf node_modules/.cache node_modules/.vite .eslintcache .turbo .source .tanstack",
+    "prettier-fix": "pnpm exec prettier **/* --write --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
+    "prettier-check": "pnpm exec prettier **/* --check --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
+    "eslint-check": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src",
+    "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src --fix",
+    "ts-check": "fumadocs-mdx src/source.config.ts .source && tsc --noEmit",
+    "test": "pnpm exec vitest run --reporter=minimal",
+    "test-mutation": "wl-stryker run",
+    "test-mutation-check": "wl-stryker run --dryRunOnly",
+    "test-watch": "pnpm exec vitest --watch --silent passed-only",
+    "test-report": "pnpm exec vitest run --coverage --silent passed-only",
+    "infra-kit-check": "pnpm exec infra-kit audit",
+    "qa": "pnpm run prettier-check && pnpm run eslint-check && pnpm run ts-check && pnpm run test && echo ✅ Success",
+    "fix": "pnpm run prettier-fix && pnpm run eslint-fix && pnpm run qa"
+  },
+  "dependencies": {
+    "@orama/orama": "^3.1.6",
+    "@tailwindcss/vite": "^4.2.2",
+    "@tanstack/start-static-server-functions": "^1.167.44",
+    "@vitejs/plugin-react": "^6.0.2",
+    "fumadocs-core": "16.19.10",
+    "fumadocs-mdx": "15.6.5",
+    "fumadocs-ui": "16.19.10",
+    "lucide-react": "^1.17.0",
+    "nitro": "3.0.261103-rc",
+    "tailwindcss": "^4.2.2",
+    "tslib": "^2.9.1",
+    "vite": "^8.3.0",
+    "zod": "^4.3.6"
+  },
+  "peerDependencies": {
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.170.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@slip-stream-kit/config": "workspace:^",
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-start": "1.170.0",
+    "@types/mdx": "2.0.14",
+    "@types/node": "catalog:",
+    "@types/picomatch": "^4.0.2",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@wl/eslint-config": "workspace:*",
+    "@wl/vitest-config": "workspace:*",
+    "esbuild": "^0.28.2",
+    "picomatch": "^4.0.7",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tinyglobby": "^0.2.17",
+    "typescript": "^6.0.3"
+  }
+}

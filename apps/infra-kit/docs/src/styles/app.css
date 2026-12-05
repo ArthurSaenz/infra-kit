@@ -1,0 +1,15 @@
+/* source(none): the Vite root is the caller package, whose build output Tailwind would otherwise
+   scan mid-build, giving the SSR and client CSS different hashes (prerendered pages link a 404). */
+@import 'tailwindcss' source(none);
+@source '../';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
