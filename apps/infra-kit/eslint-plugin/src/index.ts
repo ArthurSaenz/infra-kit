@@ -152,7 +152,7 @@ plugin.configs.recommended = [
       [`${PLUGIN_NAME}/no-public-api-export-all`]: 'error',
     },
   },
-  // be-architect service rules. Both gate themselves on the package type, so every non-backend
+  // be-architect service rules. Each gates itself on the package type, so every non-backend
   // package is silent. An app with a composition root in `src/lib/` restates `service-public-api`
   // with `libRuntimeAllow` in a later block.
   {
@@ -163,6 +163,7 @@ plugin.configs.recommended = [
     rules: {
       [`${PLUGIN_NAME}/service-files`]: 'error',
       [`${PLUGIN_NAME}/service-public-api`]: 'error',
+      [`${PLUGIN_NAME}/no-inline-constructor-args`]: 'warn',
     },
   },
   // fe-architect naming and purity rules. Each gates itself on path and package type (backend and e2e

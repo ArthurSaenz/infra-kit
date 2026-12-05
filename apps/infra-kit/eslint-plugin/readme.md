@@ -1120,6 +1120,117 @@ restates the rule in a later, scoped block:
 | `libRuntimeAllow` | `string[]` | `[]`      | Globs of `src/lib/**` files allowed to import services at runtime. |
 | `ignore`          | `string[]` | `[]`      | Globs; the rule is skipped for matching files.                     |
 
+### `no-inline-constructor-args`
+
+A composition root builds a project class with `new X(dep1, dep2, …)`. Every argument must name its
+dependency. An inline call or an inline `new` hides a dependency inside the argument list.
+
+❌ Bad:
+
+```ts
+const service = new ServiceOrder(logger, repoOrders, new ServiceEvents(BOOKING_SOURCE.hulyo).forOrders())
+```
+
+✅ Good:
+
+```ts
+const orderEvents = new ServiceEvents(BOOKING_SOURCE.hulyo).forOrders()
+
+const service = new ServiceOrder(logger, repoOrders, orderEvents)
+```
+
+An argument is **refused** when a call node (`f()`, `a?.b()`, `new Y()`, a tagged template,
+`import()`) is reachable from it without entering a function. Wrappers do not hide a call: `as`,
+`satisfies`, `!`, `<T>`, `await`, parentheses, spreads, conditionals, logical and binary operators,
+template literals, member access (`getCtx().metrics`) and computed keys are all looked into. Function
+and arrow expressions are not entered: their bodies run later. Identifiers, member access
+(`ctx.obs.metrics`, `this.repo`), literals, `undefined` and any call-free expression
+(`process.env['X'] || ''`) pass.
+
+Four message ids:
+
+- `inlineCall` — the first call in the argument is a call.
+- `inlineNew` — the first call in the argument is a `new`; the message names the inner class.
+- `inlineProperty` — an object-literal argument; reported on the first property that holds a call
+  (spread properties too). One report per argument.
+- `inlineElement` — an array-literal argument; reported on the first element that holds a call.
+
+```
+Argument 3 of `new ServiceOrder(…)` is an inline call. Assign it to a named `const` and pass the name: a composition root lists every dependency by name.
+```
+
+#### Which `new` is checked
+
+Scope is decided by **binding**, not by the class name. A `new` is checked when the root identifier of
+its callee (`X`, `ns` in `ns.Foo`, `deps` in `deps['X']`) has a **value binding** in the module: a value
+import (named, default, namespace, `import x = require()`), a class, enum or namespace declaration, a
+`const`/`let`/destructured variable, or a function parameter.
+
+| Callee                                                                 | Result                                             |
+| ---------------------------------------------------------------------- | -------------------------------------------------- |
+| `new Set(a.map(f))`, `new Map(…)`, `new URL(…)`, `new Date(…)`         | skipped: a global                                  |
+| `new globalThis.Foo(f())`, `new window.Foo(f())`                       | skipped: the root has no value binding             |
+| `import { Map } from 'immutable'; new Map(a.map(f))`                   | checked: a local value shadows the global          |
+| `type Set = number; new Set(a.map(f))`, `import type { URL } from 'x'` | skipped: a type is not a value                     |
+| `declare class Foo {}`, `declare const Bar`, `declare global { … }`    | skipped: ambient, like a global                    |
+| `const { InvokeCommand } = await import(m)`                            | checked: destructured third-party classes too      |
+| `new this.Ctor(f())`, `new (pick())(f())`                              | skipped: no root identifier                        |
+| `new (X as any)(f())`, `new X!(f())`                                   | skipped: the callee is wrapped, no root identifier |
+
+A **value import of a Node builtin** is a binding like any other: `import { URL } from 'node:url';
+new URL(base())` is checked. Use the global `URL`, or add `'^URL$'` to `ignoreClasses`.
+
+A **thrown** `new` is skipped: `throw new ManagedError(format(e))` builds a value to throw, not a
+dependency. TS wrappers are looked through (`throw new E(f()) as never`). Only a direct `throw` counts:
+`const e = new ManagedError(format(e)); throw e` and `Promise.reject(new ManagedError(f()))` are checked.
+
+Only **backend** packages are judged, with the type resolved as `service-files` resolves it. Test and
+story files (`__tests__/`, `__stories__/`, `*.test|spec|stories.*`) and `.d.ts` files are skipped.
+
+#### Known gap
+
+A class expression is not entered, so its `extends f()`, computed keys, static blocks and decorators
+are not inspected, although they run when the argument is built.
+
+#### Why no autofix, and why not `no-restricted-syntax`
+
+A hoist needs a variable name the rule would have to invent. It also moves evaluation ahead of the
+callee and of the earlier arguments, and a member argument can be a getter. Fix each report by hand:
+hoist the value to a named `const` directly above the statement, in argument order.
+
+`no-restricted-syntax` matches selectors only. It cannot look through wrappers to the first call, and
+it cannot tell a global `Set` from an imported `Set`.
+
+The recommended preset enables it at `warn` for `**/*.{ts,js,mts,cts,mjs,cjs}`.
+
+#### Options
+
+| Option                     | Type       | Default                                     | Description                                                                           |
+| -------------------------- | ---------- | ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `ignoreClasses`            | `string[]` | `[]`                                        | Regex sources matched against the class name; a match skips the `new`.                |
+| `allowCalls`               | `string[]` | `['Number', 'String', 'Boolean', 'BigInt']` | Bare-identifier callees admitted when all their arguments pass. Replaces the default. |
+| `allowObjectPropertyCalls` | `boolean`  | `false`                                     | Exempts the property values of an object-literal argument.                            |
+| `ignore`                   | `string[]` | `[]`                                        | Globs; the rule is skipped for matching files.                                        |
+
+`ignoreClasses` holds regex sources: an exact name is `^Name$`, a suffix is `Command$`. The class name is
+the identifier (`X`), the member property (`Foo` in `ns.Foo`, `X` in `deps['X']`), or else the root
+name. No class name is in the default. An invalid regex throws when the rule starts.
+
+`allowCalls` admits a call only when its callee is a **bare identifier** in the list **and** every
+argument of that call passes on its own. `Number(redisCommandTimeout)` passes; `Number(getTimeout())`
+and `Number.parseInt(x)` are refused. Because the list replaces the default, restate the coercions when
+you add a pure wrap:
+
+```js
+'@wl/no-inline-constructor-args': [
+  'warn',
+  { allowCalls: ['Number', 'String', 'Boolean', 'BigInt', 'instrumentHttpClient'], ignoreClasses: ['Command$'] },
+]
+```
+
+`allowObjectPropertyCalls: true` accepts `new Manager({ campaigns: new Store(gateway) })`: the key
+already names the dependency. Spread properties (`{ ...makeDeps() }`) and computed keys stay checked.
+
 ### `no-public-api-export-all`
 
 Forbid `export * from` in a **public API file**: `src/features/<name>/index.*`, and
