@@ -1,10 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-const readVersion = (packageJsonPath: string): string => {
-  return (JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { version: string }).version
-}
-
 // A range like `^19.2.0` or `1.170.0`; a workspace protocol (`catalog:`) has no major until
 // pnpm rewrites it on pack, so it is not compared.
 const majorOf = (versionOrRange: string): number | undefined => {
@@ -69,7 +65,7 @@ export const checkPeers = (callerDir: string, peers: Record<string, string>): st
       continue
     }
 
-    const version = readVersion(installed)
+    const { version } = JSON.parse(readFileSync(installed, 'utf8')) as { version: string }
 
     if (!matchesRange(range, version)) {
       problems.push(`${name} ${version} does not match the engine's peer range ${range}`)

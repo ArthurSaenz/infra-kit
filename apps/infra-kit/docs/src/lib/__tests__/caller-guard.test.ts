@@ -43,6 +43,23 @@ const KEPT_DOCS = [
 
 const KEPT_META = ['packages/docs/content/guide/meta.json', 'packages/lib/docs/meta.json']
 
+// The dev watcher's view of a `files` list: picomatch with the `!` entries as its ignore list.
+const pick = (patterns: string[]) => {
+  const include = patterns.filter((p) => {
+    return !p.startsWith('!')
+  })
+
+  const ignore = patterns
+    .filter((p) => {
+      return p.startsWith('!')
+    })
+    .map((p) => {
+      return p.slice(1)
+    })
+
+  return picomatch(include, { ignore })
+}
+
 describe('callerGuardGlobs', () => {
   it('spells out every name but the content segment, without extglobs', () => {
     expect(callerGuardGlobs('packages/docs', 'packages/docs/ab')).toEqual([
@@ -82,19 +99,7 @@ describe('callerGuardGlobs', () => {
       ...callerGuardGlobs('packages/docs', 'packages/docs/src/pages'),
     ]
 
-    const include = patterns.filter((p) => {
-      return !p.startsWith('!')
-    })
-
-    const ignore = patterns
-      .filter((p) => {
-        return p.startsWith('!')
-      })
-      .map((p) => {
-        return p.slice(1)
-      })
-
-    const matches = picomatch(include, { ignore })
+    const matches = pick(patterns)
 
     expect(await glob(patterns, { cwd: root, ...VITE_GLOB_OPTIONS })).toEqual(['packages/docs/src/pages/a.md'])
     expect(
@@ -137,23 +142,7 @@ describe('caller-subtree guard', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const pick = (patterns: string[]) => {
-    const include = patterns.filter((p) => {
-      return !p.startsWith('!')
-    })
-
-    const ignore = patterns
-      .filter((p) => {
-        return p.startsWith('!')
-      })
-      .map((p) => {
-        return p.slice(1)
-      })
-
-    return picomatch(include, { ignore })
-  }
-
-  it.each([
+  const KINDS: [string, () => string[], string[]][] = [
     [
       'docs',
       () => {
@@ -168,26 +157,13 @@ describe('caller-subtree guard', () => {
       },
       KEPT_META,
     ],
-  ])('keeps only content and convention %s files through tinyglobby', async (_kind, patterns, kept) => {
+  ]
+
+  it.each(KINDS)('keeps only content and convention %s files through tinyglobby', async (_kind, patterns, kept) => {
     expect((await glob(patterns(), { cwd: root, ...VITE_GLOB_OPTIONS })).sort()).toEqual(kept)
   })
 
-  it.each([
-    [
-      'docs',
-      () => {
-        return [...aggregation.includeGlobs, ...aggregation.ignoreGlobs]
-      },
-      KEPT_DOCS,
-    ],
-    [
-      'meta',
-      () => {
-        return [...aggregation.metaGlobs, ...aggregation.ignoreGlobs]
-      },
-      KEPT_META,
-    ],
-  ])('keeps only content and convention %s files through picomatch', (_kind, patterns, kept) => {
+  it.each(KINDS)('keeps only content and convention %s files through picomatch', (_kind, patterns, kept) => {
     const matches = pick(patterns())
 
     expect(
