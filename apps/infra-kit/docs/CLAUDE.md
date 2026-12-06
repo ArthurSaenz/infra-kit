@@ -4,6 +4,7 @@
 - Paths inside the engine resolve from the running file (`import.meta.dirname`), so the same code runs from `src/` in tests and from `dist/` once packed. Never hard-code `src/`.
 - Never write into the engine dir. Every generated file (`.source`, `.tanstack`, `.nitro`, `node_modules/.vite`, the output) goes into the caller.
 - `src/lib/docs-aggregation.ts` uses `node:fs`. Import it only from Node-run files, never from a route or component.
+- `@tanstack/react-start` and `@tanstack/react-router` are exact peer pins, and `@tanstack/start-static-server-functions` is pinned to the version that resolves with that Start. Move the three together, and keep the devDependencies on the same versions.
 - A new bare import in client code must also go into `src/engine/client-deps.ts`; `client-deps.test.ts` fails until it does.
 
 <!-- infra-kit:package:begin -->

@@ -62,10 +62,15 @@ there; the engine dir is never written, so the engine can sit read-only in the p
 ### Peers
 
 Vite resolves `react`, `react-dom`, `@tanstack/react-start` and `@tanstack/react-router` from its
-root, so the caller must install them itself, within this package's `peerDependencies` ranges.
-Keep `react` and `react-dom` on the same exact version. `docs-engine` checks each peer before it
-starts (the exact version for a pinned peer, the major for a caret range) and exits 1 with the
-line to add when one is missing.
+root, so the caller must install them itself:
+
+- `@tanstack/react-start` `1.170.0` and `@tanstack/react-router` `1.170.46` — exact versions. The
+  engine relies on Start plugin internals (a root-relative `srcDirectory`, prerender re-reading
+  the config file) that another version can change.
+- `react` and `react-dom` `^19.2.0` — any 19.x from 19.2; keep the two on the same exact version.
+
+`docs-engine` checks each peer before it starts (the exact version for a pinned peer, the major
+for a caret range) and exits 1 naming the package, the installed version and the wanted one.
 
 ## How aggregation works
 
