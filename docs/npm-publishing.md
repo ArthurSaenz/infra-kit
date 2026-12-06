@@ -70,6 +70,27 @@ Open the package's access settings, logged in as a maintainer:
 Then revoke the laptop token itself at <https://www.npmjs.com/settings/~/tokens>. No `NPM_TOKEN`
 secret was ever set on the repo.
 
+### A new package name (first release of `@slip-stream-kit/docs`)
+
+The trusted publisher is set per package, on the package's access page. As far as we know (not
+verified), that page exists only once the name is on npm, so the first CI release of a new name has
+no trusted publisher and `npm stage publish` is refused. Before the first push that releases the new
+name:
+
+1. Claim the name once, by hand: from a laptop, pack the package (`node scripts/pack-release.mjs`)
+   and run `npm publish release-artifacts/<tarball> --access public` with your 2FA code. Or first
+   confirm that npm lets you add a trusted publisher to an unclaimed name, and skip the hand publish.
+2. On the new package's access page, set the **Trusted Publisher** (repository `infra-kit`, workflow
+   `publish.yaml`, only **Allow npm stage publish**) and **Require two-factor authentication and
+   disallow tokens**, as for the other packages above.
+3. Only then push the bump commit. A version published by hand is already on the registry, so
+   `scripts/publish-release.mjs` skips it and stages only the versions after it.
+
+Merge order for `@slip-stream-kit/docs`: starter-workspace's `feature/docs-engine-split` merges
+before any `ik vendor sync` reaches infra-kit. The engine left `vendor/` here when it became this
+package; a sync from a starter `main` that still vendors `packages/docs-ui` restores
+`vendor/packages/docs-ui` and its manifest entries.
+
 ### github.com
 
 - **2FA** on the personal account: <https://github.com/settings/security>. A hardware key or a

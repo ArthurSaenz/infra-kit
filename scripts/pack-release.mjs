@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The build half of the release: builds the four packages and packs them into release-artifacts/,
+// The build half of the release: builds the five packages and packs them into release-artifacts/,
 // in publish order, with the manifest npm will receive checked before anything leaves this job.
 // The publish job downloads that directory and never installs a dependency — every tool that runs
 // next to `id-token: write` could publish in our name, so the tarballs are finished here.

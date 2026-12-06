@@ -13,7 +13,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { REPO_ROOT, fail, isPublished, log } from './lib/release.mjs'
+import { REPO_ROOT, fail, isAlreadyStaged, isPublished, log } from './lib/release.mjs'
 
 const OUT_DIR = path.join(REPO_ROOT, 'release-artifacts')
 const dryRun = process.env.DRY_RUN === 'true'
@@ -54,8 +54,8 @@ for (const entry of manifest) {
   if (status === 0) continue
   // A version this run already staged (a re-run after a later package failed) is not a refusal;
   // anything else is, and the job stops so the registry never sees a partial release unnoticed.
-  if (/already|E409|staged/i.test(output)) {
-    console.log(`  ${entry.name}@${entry.version} looks already staged — leaving it for approval`)
+  if (isAlreadyStaged(output)) {
+    console.log(`  ${entry.name}@${entry.version} is already staged — leaving it for approval`)
     continue
   }
   fail(`npm stage publish failed for ${entry.name}@${entry.version}`)

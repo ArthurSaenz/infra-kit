@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 export const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APPS = path.join(REPO_ROOT, 'apps', 'infra-kit')
 
-// `config` first: the other packages depend on it (`workspace:^`, packed as `^<version>`), so a
-// consumer installing them must already find the same config on the registry.
+// `config` first: the CLI and the vite plugin depend on it at runtime (`workspace:^`, packed as
+// `^<version>`), so a consumer installing them must already find the same config on the registry.
 export const PACKAGES = [
   { name: '@slip-stream-kit/config', dir: path.join(APPS, 'config') },
   { name: 'infra-kit', dir: path.join(APPS, 'cli') },
@@ -82,4 +82,14 @@ export const isPublished = async (name, version) => {
   if (!response.ok) throw new Error(`registry answered ${response.status} for ${name}`)
   const body = await response.json()
   return Boolean(body.time?.[version])
+}
+
+/**
+ * Whether a failed `npm stage publish` only says this version is already staged (a re-run after a
+ * later package failed). npm answers that with `E409` and "Cannot publish over previously staged
+ * version"; both must be present, so an auth or permission error that merely mentions staging
+ * still fails the step.
+ */
+export const isAlreadyStaged = (npmOutput) => {
+  return /\bE409\b/.test(npmOutput) && /previously staged/i.test(npmOutput)
 }
