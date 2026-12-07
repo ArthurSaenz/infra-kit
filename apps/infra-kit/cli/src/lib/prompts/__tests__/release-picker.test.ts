@@ -73,6 +73,27 @@ describe('release-picker interactive guard', () => {
   })
 })
 
+describe('pickReleaseBranches for feature branches', () => {
+  it('names --feature, not --versions, in the non-TTY and agent refusals', async () => {
+    process.stdin.isTTY = false
+
+    const error = await pickReleaseBranches(items, { argument: 'feature' }).catch((caught: unknown) => {
+      return caught
+    })
+
+    expect(error).toBeInstanceOf(OperationError)
+    expect((error as OperationError).remediation).toContain('`--feature <names>`')
+    expect((error as OperationError).remediation).not.toContain('--versions')
+
+    agentMode.source = 'flag'
+
+    await expect(pickReleaseBranches(items, { argument: 'feature' })).rejects.toMatchObject({
+      structuredContent: { status: 'argument_required', argument: 'feature' },
+    })
+    expect(runBranchMultiPicker).not.toHaveBeenCalled()
+  })
+})
+
 describe('pickReleaseBranch', () => {
   it('throws PromptCancelledError when the picker is cancelled', async () => {
     process.stdin.isTTY = true

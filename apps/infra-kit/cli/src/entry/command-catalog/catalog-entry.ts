@@ -47,6 +47,7 @@ export interface CatalogMcpTool {
 export const MENU_GROUPS = [
   { key: 'develop', label: 'Develop' },
   { key: 'release', label: 'Release Management' },
+  { key: 'feature', label: 'Features' },
   { key: 'worktrees', label: 'Worktrees' },
   { key: 'environment', label: 'Environment' },
   { key: 'configuration', label: 'Configuration' },

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import { $ } from 'zx'
 
 import { buildCliBundle } from 'src/__tests__/helpers/build-cli-bundle'
 import { buildEnvClearLines } from 'src/commands/env-clear/env-clear'
@@ -357,6 +358,80 @@ describe('worktrees remove', () => {
     })
     expect(existsSync(join(fixture.releaseWorktreeDir, 'scratch.txt'))).toBe(true)
   }, 30_000)
+})
+
+describe('feature create', () => {
+  const gitIn = async (args: string[]): Promise<string> => {
+    return (await $({ cwd: fixture.repoDir, env: { ...process.env, ...fixture.env }, quiet: true })`git ${args}`).stdout
+  }
+
+  it('`feature create --agent --json` previews (exit 2), the --yes re-run creates and pushes the branch (exit 0)', async () => {
+    const argv = ['feature', 'create', 'ABC-7 agent smoke', '--agent', '--json']
+    const branch = 'feature/ABC-7-agent-smoke'
+
+    const preview = await runCli({ cliPath, fixture, args: argv, deadlineMs: 10_000 })
+    const previewJson = expectJson(preview)
+
+    expect(preview.code).toBe(2)
+    expect(previewJson.status).toBe('confirmation_required')
+    expect(previewJson.rerun).toStrictEqual([...argv, '--yes'])
+    expect((await gitIn(['branch', '--list', branch])).trim(), 'a preview must create nothing').toBe('')
+
+    const run = await runCli({ cliPath, fixture, args: [...argv, '--yes'], deadlineMs: 10_000 })
+    const json = expectJson(run)
+
+    expect(run.code).toBe(0)
+    expect(json).toStrictEqual({
+      schemaVersion: 1,
+      command: 'feature create',
+      branch,
+      base: 'dev',
+      state: 'new',
+      pushed: true,
+      next: ['worktrees', 'add', '--feature', branch],
+    })
+    expect(await gitIn(['ls-remote', '--heads', 'origin', branch])).toContain(`refs/heads/${branch}`)
+    expect((await gitIn(['branch', '--show-current'])).trim()).toBe('dev')
+  }, 30_000)
+
+  it('`worktrees add --feature <missing> --agent --json` → exit 2, feature_branch_missing, names the feature create argv', async () => {
+    const run = await runCli({
+      cliPath,
+      fixture,
+      args: ['worktrees', 'add', '--feature', 'nope', '--agent', '--json'],
+      deadlineMs: 10_000,
+    })
+
+    const json = expectJson(run)
+
+    expect(run.code).toBe(2)
+    expect(json).toMatchObject({
+      status: 'refused',
+      reason: 'feature_branch_missing',
+      missing: ['feature/nope'],
+      create: [['feature', 'create', 'nope']],
+    })
+    expect(existsSync(join(fixture.worktreesDir, 'feature', 'nope'))).toBe(false)
+  }, 20_000)
+
+  // Runs after the case above created feature/ABC-7-agent-smoke, so there is a branch to offer.
+  it('`worktrees add --feature --agent --json` (no value) → exit 2, argument_required feature, with choices', async () => {
+    const run = await runCli({
+      cliPath,
+      fixture,
+      args: ['worktrees', 'add', '--feature', '--agent', '--json'],
+      deadlineMs: 10_000,
+    })
+
+    const json = expectJson(run)
+
+    expect(run.code).toBe(2)
+    expect(json.status).toBe('argument_required')
+    expect(json.argument).toBe('feature')
+    expect(json.choices).toMatchObject({
+      properties: { feature: { enum: expect.arrayContaining(['feature/ABC-7-agent-smoke']) } },
+    })
+  }, 20_000)
 })
 
 describe('session-env overlay', () => {

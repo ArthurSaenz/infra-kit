@@ -119,7 +119,7 @@ export interface CorpusRow {
    * `bare-env-time`: the deploy lane allows a bare `env` / `time`. `deploy-workflow-run`: it denies a
    * `gh workflow run` that names a deploy workflow. The Bash deltas touch the deploy lane only.
    */
-  expectChange?: 'protected-base' | 'bare-env-time' | 'deploy-workflow-run'
+  expectChange?: 'protected-base' | 'bare-env-time' | 'deploy-workflow-run' | 'worktree-advice'
   /** With a Bash `expectChange`: the record that replaces the frozen one, per changed lane. */
   after?: Record<string, LaneRecord>
 }

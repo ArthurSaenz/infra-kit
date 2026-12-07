@@ -235,12 +235,12 @@ describe('buildRootBody', () => {
     expect(lines.indexOf('## Architecture')).toBeLessThan(lines.indexOf('## Writing code'))
   })
 
-  it('renders exactly 56 lines', () => {
+  it('renders exactly 57 lines', () => {
     // Same net as the per-type counts, extended to the two resources `PACKAGE_TYPES`
     // does not reach. The root body carries no placeholder today, so this count is the
     // ONLY net against the prettier-inserts-a-line class here — the alternative backstop
     // is a snapshot whose update path is `vitest -u`.
-    expect(rendered.split('\n')).toHaveLength(56)
+    expect(rendered.split('\n')).toHaveLength(57)
   })
 
   it('keeps the pre-existing command and convention text', () => {
@@ -268,7 +268,7 @@ describe('buildRootBody', () => {
     expect(rendered).toContain('`infra-kit <command> --agent --json`')
     expect(rendered).toContain('The `/infra-kit:*` skills are the entry points')
     expect(rendered).toContain(
-      'A confirm-gated command (`release create|remove|edit|rename|merge-dev|deploy-all|deploy-selected`, `release merge-dev --continue|--abort`, `worktrees add|remove|sync`, `vendor sync`) previews its plan',
+      'A confirm-gated command (`release create|remove|edit|rename|merge-dev|deploy-all|deploy-selected`, `release merge-dev --continue|--abort`, `feature create`, `worktrees add|remove|sync`, `vendor sync`) previews its plan',
     )
     expect(rendered).toContain('re-run the same argv with `--yes` to execute')
     expect(rendered).toContain('`env-load`, `env-clear` and `infra-kit setup` have no confirm step and run once')

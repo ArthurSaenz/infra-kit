@@ -1,3 +1,4 @@
+import { Option } from 'commander'
 import type { Command } from 'commander'
 
 import { worktreesAdd, worktreesAddMcpTool } from 'src/commands/worktrees-add'
@@ -19,34 +20,38 @@ const configureWorktreesSync = (cmd: Command): Command => {
 }
 
 const configureWorktreesAdd = (cmd: Command): Command => {
-  return cmd
-    .description('Add git worktrees for release branches or feature branches')
-    .option('-y, --yes', 'Skip confirmation prompt')
-    .option('-a, --all', 'Select all active release branches')
-    .option('-v, --versions <versions>', 'Specify versions by comma, e.g. 1.2.5, 1.2.6')
-    .option('-f, --feature <names>', 'Feature worktrees by comma, each on a feature/<name> branch, e.g. checkout-v2')
-    .option(
-      '-b, --base <branch>',
-      'Base for new feature branches: dev (default; the default branch without one), main, or a release, e.g. 1.4.0',
-    )
-    .option('-g, --github-desktop', 'Open created worktrees in GitHub Desktop')
-    .option('--no-github-desktop', 'Skip GitHub Desktop prompt')
-    .option('--orca', 'Open each created worktree in Orca as a Claude Code tab')
-    .option('--no-orca', 'Skip the Orca prompt')
-    .action(async (options) => {
-      const result = await worktreesAdd({
-        confirmedCommand: options.yes,
-        all: options.all,
-        versions: options.versions,
-        feature: options.feature,
-        base: options.base,
-        githubDesktop: options.githubDesktop,
-        orca: options.orca,
-      })
+  return (
+    cmd
+      .description('Add git worktrees for release branches or feature branches')
+      .option('-y, --yes', 'Skip confirmation prompt')
+      .option('-a, --all', 'Select all active release branches')
+      .option('-v, --versions <versions>', 'Specify versions by comma, e.g. 1.2.5, 1.2.6')
+      .option(
+        '-f, --feature [names]',
+        'Existing feature branches by comma, e.g. checkout-v2; without names, pick from the openable ones',
+      )
+      // Retired: kept only so the handler can refuse it with a pointer to `feature create`.
+      .addOption(new Option('-b, --base <branch>').hideHelp())
+      .option('-g, --github-desktop', 'Open created worktrees in GitHub Desktop')
+      .option('--no-github-desktop', 'Skip GitHub Desktop prompt')
+      .option('--orca', 'Open each created worktree in Orca as a Claude Code tab')
+      .option('--no-orca', 'Skip the Orca prompt')
+      .action(async (options) => {
+        const result = await worktreesAdd({
+          confirmedCommand: options.yes,
+          all: options.all,
+          versions: options.versions,
+          // Commander yields `true` for a bare `--feature`; `''` is the handler's "feature kind, no names".
+          feature: options.feature === true ? '' : options.feature,
+          base: options.base,
+          githubDesktop: options.githubDesktop,
+          orca: options.orca,
+        })
 
-      // A target that did not end as a usable worktree must not exit 0 with `count: 0` and no reason.
-      emitOutcome(result, result.structuredContent.failedWorktrees.length > 0)
-    })
+        // A target that did not end as a usable worktree must not exit 0 with `count: 0` and no reason.
+        emitOutcome(result, result.structuredContent.failedWorktrees.length > 0)
+      })
+  )
 }
 
 const configureWorktreesList = (cmd: Command): Command => {

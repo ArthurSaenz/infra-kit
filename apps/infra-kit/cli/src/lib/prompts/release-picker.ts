@@ -57,11 +57,13 @@ const branchPickers = (): Promise<BranchPickers> => {
 // flag this picker would have filled — no `choices`: the candidates are what `release list --json` /
 // `worktrees list --json` already return, and no picker invents a row shape of its own. A plain
 // non-TTY human run (a pipe, CI) keeps the `OperationError`: nothing is parsing its stdout.
-const assertInteractive = (argument: 'version' | 'versions') => {
+const assertInteractive = (argument: 'version' | 'versions' | 'feature') => {
   const context = {
     operation: 'interactive branch selection',
     remediation:
-      'pass the branch selection explicitly (`--version`/`--versions`/`--all`) for non-interactive, --json, or --agent runs',
+      argument === 'feature'
+        ? 'pass the feature branches explicitly (`--feature <names>`) for non-interactive, --json, or --agent runs'
+        : 'pass the branch selection explicitly (`--version`/`--versions`/`--all`) for non-interactive, --json, or --agent runs',
   }
 
   if (isHeadless()) {
@@ -95,9 +97,9 @@ export const pickReleaseBranch = async (items: BranchPickerItem[]): Promise<stri
  */
 export const pickReleaseBranches = async (
   items: BranchPickerItem[],
-  opts?: { required?: boolean; allowSelectAll?: boolean },
+  opts?: { required?: boolean; allowSelectAll?: boolean; argument?: 'versions' | 'feature' },
 ): Promise<string[]> => {
-  assertInteractive('versions')
+  assertInteractive(opts?.argument ?? 'versions')
   const { runBranchMultiPicker } = await branchPickers()
   const values = await runBranchMultiPicker(items, opts)
 

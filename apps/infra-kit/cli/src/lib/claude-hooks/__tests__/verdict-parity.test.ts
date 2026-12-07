@@ -72,7 +72,11 @@ describe('verdict parity with the legacy hooks (AC1)', () => {
   it('carries exactly the declared deploy-lane deltas, each with its replacement record', () => {
     const declared = CORPUS.rows
       .filter((row) => {
-        return row.expectChange !== undefined && row.expectChange !== 'protected-base'
+        return (
+          row.expectChange !== undefined &&
+          row.expectChange !== 'protected-base' &&
+          row.expectChange !== 'worktree-advice'
+        )
       })
       .map((row) => {
         return [row.expectChange, row.input.command, Object.keys(row.after ?? {}), row.after?.['bash-deploy']?.verdict]
@@ -85,6 +89,35 @@ describe('verdict parity with the legacy hooks (AC1)', () => {
       ['deploy-workflow-run', 'gh workflow run deploy.yml', ['bash-deploy'], 'deny'],
       ['bare-env-time', 'time', ['bash-deploy'], 'allow'],
     ])
+  })
+
+  // The raw-worktree advice now names `feature create` for a new branch and `worktrees add --feature` to
+  // open one. Every row whose frozen record quotes the old advice must carry the new one in `after`.
+  it('carries the worktree-advice delta on every row that quotes the old advice, and nowhere else', () => {
+    const quotesOldAdvice = CORPUS.rows
+      .filter((row) => {
+        return row.lanes['bash-advise']?.stderr.startsWith("Use infra-kit instead of raw 'git worktree add/remove'")
+      })
+      .map((row) => {
+        return row.input.command
+      })
+
+    const declared = CORPUS.rows.filter((row) => {
+      return row.expectChange === 'worktree-advice'
+    })
+
+    expect(
+      declared.map((row) => {
+        return row.input.command
+      }),
+    ).toEqual(quotesOldAdvice)
+    expect(declared).toHaveLength(13)
+
+    for (const row of declared) {
+      expect(Object.keys(row.after ?? {})).toEqual(['bash-advise'])
+      expect(row.after?.['bash-advise']?.stderr).toContain('infra-kit feature create <name>')
+      expect(row.after?.['bash-advise']?.stderr).toContain('infra-kit worktrees add --feature <name>')
+    }
   })
 
   // I2: the dispatch catch-all must stay unconditional, and deny on POLICY rather than on a load failure.

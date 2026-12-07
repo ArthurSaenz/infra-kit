@@ -13,6 +13,7 @@ import {
   registerSetupCommand,
 } from './register/diagnostics'
 import { registerEnvCommands } from './register/env'
+import { registerFeatureCommands } from './register/feature'
 import { registerReleaseCommands } from './register/release'
 import { registerVendorCommands } from './register/vendor'
 import { registerWorktreesCommands } from './register/worktrees'
@@ -49,6 +50,7 @@ export const buildProgram = (): Command => {
   // Registration order is the `--help` order. A new command goes into the `register/` module of its
   // domain (or a new module, added to this list) — nothing else in this file changes.
   registerReleaseCommands(program)
+  registerFeatureCommands(program)
   registerWorktreesCommands(program)
   registerConfigCommands(program)
   registerDeprecatedLocalCommands(program)

@@ -437,6 +437,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -532,6 +541,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -1365,6 +1383,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -2243,6 +2270,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -3328,6 +3364,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -3348,6 +3393,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -3396,6 +3450,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -3416,6 +3479,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -3816,6 +3888,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -3837,6 +3918,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -3857,6 +3947,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },
@@ -3905,6 +4004,15 @@
           "stdout": "",
           "stderr": ""
         }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
+        }
       }
     },
     {
@@ -3946,6 +4054,15 @@
           "verdict": "allow",
           "stdout": "",
           "stderr": ""
+        }
+      },
+      "expectChange": "worktree-advice",
+      "after": {
+        "bash-advise": {
+          "exit": 2,
+          "verdict": "block",
+          "stdout": "",
+          "stderr": "Use infra-kit instead of raw 'git worktree add/remove'. To start a feature, `infra-kit feature create <name> --json --agent` creates the branch and pushes it to origin, then `infra-kit worktrees add --feature <name> --json --agent` opens it (a bare `--feature` lists the branches that can be opened). Release worktrees: `infra-kit worktrees add --versions <v> --json --agent`. Removal: `infra-kit worktrees remove --json --agent`. All are confirm-gated — the first run previews the plan and exits; re-run the same argv with `--yes` to execute. Raw git skips infra-kit's setup (pnpm install, IDE open, release description), which is why the branch works but the worktree is half-configured. If you are inside a linked worktree, cd to the main checkout first. If you truly want an unmanaged throwaway worktree, ask the user to run the git command themselves.\n"
         }
       }
     },

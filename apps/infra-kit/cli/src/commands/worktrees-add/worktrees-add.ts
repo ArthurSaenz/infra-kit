@@ -29,6 +29,7 @@ import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import type { InfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { withEscape } from 'src/lib/prompts/escapable-context'
+import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, isReleaseBranch, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems, getJiraDescriptions, releaseBranchLabels } from 'src/lib/release-utils'
@@ -39,13 +40,13 @@ import type { RequiredConfirmedOptionArg } from 'src/types'
 import {
   FEATURE_BRANCH_SOURCES,
   addFeatureWorktree,
-  defaultFeatureBase,
+  createFeatureBranchForm,
   describeFeaturePlan,
+  featureNamesForEcho,
+  featurePickerLabel,
+  listOpenableFeatureBranches,
   planFeatureWorktrees,
-  promptFeatureBase,
-  promptFeatureName,
   promptWorktreeKind,
-  resolveFeatureBase,
 } from './feature-worktrees'
 import type { FeatureWorktreePlan, WorktreeKind } from './feature-worktrees'
 
@@ -79,9 +80,12 @@ const OPERATION = 'create worktrees'
 interface WorktreeManagementArgs extends RequiredConfirmedOptionArg {
   all?: boolean
   versions?: string
-  /** Comma-separated feature names; each becomes a `feature/<name>` worktree. */
+  /**
+   * Comma-separated names of EXISTING feature branches (`checkout-v2` or `feature/checkout-v2`, any
+   * case); `''` = the feature kind with no names, which lists the branches that can be opened.
+   */
   feature?: string
-  /** Base for new feature branches: `dev` (default; the default branch when there is no `dev`), `main` or a release ref. */
+  /** Retired: refused with `base_moved`; a base applies only when `feature create` cuts a branch. */
   base?: string
   githubDesktop?: boolean
   orca?: boolean
@@ -134,11 +138,13 @@ interface OrcaPreflight {
 }
 
 /**
- * Create git worktrees: release worktrees for open release branches, or feature worktrees on
- * `feature/<name>` branches cut from `dev` or a release branch.
+ * Create git worktrees: release worktrees for open release branches, or feature worktrees for
+ * `feature/*` branches that already exist locally or on origin (`feature create` cuts new ones).
  */
 export const worktreesAdd = async (options: WorktreeManagementArgs) => {
   const { confirmedCommand, githubDesktop, orca } = options
+
+  refuseRetiredBase(options.base)
 
   // Branch-agnostic: `git worktree add` addresses branches by name and never
   // reads HEAD, so only the worktree + clean-tree legs apply.
@@ -158,7 +164,11 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
     const selection = kind === 'feature' ? await selectFeatureTargets(options) : await selectReleaseTargets(options)
 
     if (selection === null) {
-      logger.info('ℹ️ No open release branches found')
+      logger.info(
+        kind === 'feature'
+          ? 'ℹ️ No feature branches to open — create one with `infra-kit feature create <name>`'
+          : 'ℹ️ No open release branches found',
+      )
 
       commandEcho.print()
 
@@ -251,7 +261,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
     logger.debug({ err: error }, 'Error managing worktrees')
     throw new OperationError(error, {
       operation: OPERATION,
-      // An inner OperationError (a missing base, a bad name) already knows the fix; this hint is the guess.
+      // An inner OperationError already knows the fix; this hint is the guess.
       remediation:
         (error instanceof OperationError && error.remediation) ||
         "verify branches don't already exist as worktrees: 'git worktree list'",
@@ -272,21 +282,31 @@ interface WorktreeSelection {
   previewLines: string[]
 }
 
+/** Hard cut: `worktrees add` no longer cuts branches, so a base has nothing to apply to. */
+const refuseRetiredBase = (base: string | undefined): void => {
+  if (base === undefined) return
+
+  throw new StructuredRefusalError({ status: 'refused', reason: 'base_moved', agentMode: agentMode.source }, 2, {
+    operation: OPERATION,
+    remediation: 'cut the branch with `infra-kit feature create <name> --base <b>`, then open it with --feature',
+    stderrExcerpt: '--base moved to feature create; worktrees add opens existing branches only',
+  })
+}
+
 const assertOneWorktreeKind = (options: WorktreeManagementArgs): void => {
   const release = options.all || options.versions !== undefined
-  const feature = options.feature !== undefined || options.base !== undefined
 
-  if (release && feature) {
+  if (release && options.feature !== undefined) {
     throw new OperationError(undefined, {
       operation: OPERATION,
-      remediation: 'pass either --versions/--all (release worktrees) or --feature [--base] (feature worktrees)',
-      stderrExcerpt: '--feature/--base cannot be combined with --versions/--all',
+      remediation: 'pass either --versions/--all (release worktrees) or --feature (feature worktrees)',
+      stderrExcerpt: '--feature cannot be combined with --versions/--all',
     })
   }
 }
 
 const resolveWorktreeKind = async (options: WorktreeManagementArgs): Promise<WorktreeKind> => {
-  if (options.feature !== undefined || options.base !== undefined) return 'feature'
+  if (options.feature !== undefined) return 'feature'
   if (options.all || options.versions !== undefined) return 'release'
 
   commandEcho.setInteractive()
@@ -355,39 +375,55 @@ const selectReleaseTargets = async (options: WorktreeManagementArgs): Promise<Wo
   return { targets, features: [], previewLines: [] }
 }
 
-const selectFeatureTargets = async (options: WorktreeManagementArgs): Promise<WorktreeSelection> => {
-  const names = options.feature?.split(',').filter((name) => {
+/**
+ * The names to open, from `--feature a,b`, or — for a bare `--feature` — from the openable list: a
+ * picker on a TTY, `argument_required` with that list as `choices` for an agent. `null` when there is
+ * nothing to open.
+ */
+const resolveFeatureNames = async (options: WorktreeManagementArgs): Promise<string[] | null> => {
+  const names = (options.feature ?? '').split(',').filter((name) => {
     return name.trim() !== ''
   })
 
-  let featureNames = names ?? []
-  let base = options.base
+  if (names.length > 0) return names
 
-  if (featureNames.length === 0) {
-    commandEcho.setInteractive()
-    featureNames = [await promptFeatureName()]
+  const rows = await listOpenableFeatureBranches()
 
-    if (base === undefined) {
-      const releaseBranches = (await getReleasePRsWithInfo()).map((pr) => {
-        return pr.branch
-      })
+  // Before the refusal: an empty list cannot become a form, and "nothing to open" is not an error.
+  if (rows.length === 0) return null
 
-      base = await promptFeatureBase(releaseBranches, await defaultFeatureBase())
-    }
-  }
+  await refuseMissingArguments({
+    provider: createFeatureBranchForm(rows),
+    params: options,
+    operation: OPERATION,
+    argument: 'feature',
+  })
 
-  const resolvedBase = await resolveFeatureBase(base)
-  const plans = await planFeatureWorktrees({ names: featureNames, base: resolvedBase })
+  commandEcho.setInteractive()
+
+  return pickReleaseBranches(
+    rows.map((row) => {
+      return { value: row.branch, label: featurePickerLabel(row), type: 'feature' }
+    }),
+    { required: true, argument: 'feature' },
+  )
+}
+
+const selectFeatureTargets = async (options: WorktreeManagementArgs): Promise<WorktreeSelection | null> => {
+  const names = await resolveFeatureNames(options)
+
+  if (names === null) return null
+
+  const plans = await planFeatureWorktrees(names)
 
   commandEcho.addOption(
     '--feature',
-    plans
-      .map((plan) => {
-        return plan.branch.replace(/^feature\//, '')
-      })
-      .join(','),
+    featureNamesForEcho(
+      plans.map((plan) => {
+        return plan.branch
+      }),
+    ),
   )
-  commandEcho.addOption('--base', resolvedBase)
 
   const currentWorktrees = await getCurrentWorktrees('feature')
 
@@ -736,19 +772,19 @@ const logResults = (created: string[]): void => {
 export const worktreesAddMcpTool = defineMcpTool({
   name: 'worktrees-add',
   description:
-    'Create local git worktrees under the worktrees directory and run "pnpm install" in each: release worktrees for open release branches ("versions" / all=true), or feature worktrees ("feature", optional "base") — each name becomes a feature/<name> branch at <root>-worktrees/feature/<name>, cut from origin/<base> (default dev, or the default branch of a repo without dev; main; or any release branch) with no upstream, or checked out as-is when the branch already exists locally or on origin. Mutates the local filesystem. When invoked via MCP, pass "versions" (comma-separated), all=true, or "feature" — the branch picker and "open in Cursor / GitHub Desktop / Orca" follow-up prompts are unreachable without a TTY, and the CLI confirmation is auto-skipped for MCP calls. With "orca" true each created worktree gets one Orca tab running a Claude Code session; the result reports orcaOpened, orcaSkipped (with a reason) and orcaHidden (a worktree Orca\'s sidebar hides, with the UI steps to reveal it). An unregistered repo is registered in Orca first (orca repo add).',
+    'Create local git worktrees under the worktrees directory and run "pnpm install" in each: release worktrees for open release branches ("versions" / all=true), or feature worktrees ("feature") for feature/* branches that ALREADY exist locally or on origin, at <root>-worktrees/feature/<name>. It never creates a branch: a name with no branch refuses the whole run (feature_branch_missing, exit 2) and names the feature-create call for each; "feature": "" lists the openable branches as choices (argument_required). Mutates the local filesystem. When invoked via MCP, pass "versions" (comma-separated), all=true, or "feature" — the branch picker and "open in Cursor / GitHub Desktop / Orca" follow-up prompts are unreachable without a TTY, and the CLI confirmation is auto-skipped for MCP calls. With "orca" true each created worktree gets one Orca tab running a Claude Code session; the result reports orcaOpened, orcaSkipped (with a reason) and orcaHidden (a worktree Orca\'s sidebar hides, with the UI steps to reveal it). An unregistered repo is registered in Orca first (orca repo add).',
   inputSchema: {
     feature: z
       .string()
       .optional()
       .describe(
-        'Comma-separated feature names (e.g. "checkout-v2" or "feature/checkout-v2"); each becomes a feature/<name> worktree. Cannot be combined with "versions" or "all".',
+        'Comma-separated names of existing feature branches (e.g. "checkout-v2" or "feature/checkout-v2", matched case-insensitively); each is opened in a feature/<name> worktree. Pass an empty string to list openable branches. A name with no branch refuses the whole run. Cannot be combined with "versions" or "all".',
       ),
     base: z
       .string()
       .optional()
       .describe(
-        'Base for NEW feature branches: "dev" (default; the repo\'s default branch when it has no dev), "main", or a release ref ("1.4.0", "release/v1.4.0", "release/<name>"). Not applied to a feature branch that already exists. Implies a feature run.',
+        'Retired: always refused with base_moved (exit 2). A base applies only when a branch is cut — pass it to feature-create instead.',
       ),
     all: z
       .boolean()
@@ -781,13 +817,13 @@ export const worktreesAddMcpTool = defineMcpTool({
       .array(
         z.object({
           branch: z.string(),
-          base: z.string(),
-          source: z.enum(FEATURE_BRANCH_SOURCES),
+          base: z.string().describe("The existing branch's upstream ref, or '' when it has none"),
+          source: z
+            .enum(FEATURE_BRANCH_SOURCES)
+            .describe("'local' or 'remote'; 'new' is kept in the enum for schema stability and is not emitted"),
         }),
       )
-      .describe(
-        'Created feature worktrees: source "new" = cut from origin/<base>; "local" / "remote" = an existing branch checked out as-is (base not applied)',
-      ),
+      .describe('Created feature worktrees, each an existing branch checked out as-is'),
     createdWorktrees: z.array(z.string()).describe('List of created git worktree branches'),
     count: z.number().describe('Number of git worktrees created'),
     failedWorktrees: z

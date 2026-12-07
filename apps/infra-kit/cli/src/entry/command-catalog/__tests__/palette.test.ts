@@ -37,7 +37,7 @@ describe('command palette', () => {
   // Every row is labelled with the command's GROUPED path — the exact argv the pick dispatches. The
   // palette used to label these `release-create` / `vendor-check` while running `release create`, i.e. it
   // taught a name the CLI now does not accept. A regression to the flat labels fails right here.
-  it('renders seven honest groups, labelled with the grouped path it actually runs', () => {
+  it('renders eight honest groups, labelled with the grouped path it actually runs', () => {
     expect(groupedNames()).toEqual([
       ['Develop', ['dev', 'dev-status', 'e2e']],
       [
@@ -54,6 +54,7 @@ describe('command palette', () => {
           'release remove',
         ],
       ],
+      ['Features', ['feature create']],
       ['Worktrees', ['worktrees add', 'worktrees list', 'worktrees remove', 'worktrees sync']],
       ['Environment', ['env-status', 'env-list', 'env-load', 'env-clear', 'env-token-list', 'env-token-set']],
       ['Configuration', ['config-get', 'config path', 'config edit']],

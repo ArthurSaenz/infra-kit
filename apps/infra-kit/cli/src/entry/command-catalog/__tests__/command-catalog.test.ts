@@ -55,6 +55,7 @@ const EXPECTED_EXPOSED_TOOLS = [
   'audit',
   'vendor-check',
   'version',
+  'feature-create',
   'worktrees-add',
   'worktrees-list',
   'worktrees-remove',
@@ -89,14 +90,14 @@ const exposedToolNames = (): string[] => {
 }
 
 describe('command catalog — mcpExposed values (historical, pinned)', () => {
-  it('flags exactly the expected 26 rows mcpExposed (set-equal, order-independent)', () => {
+  it('flags exactly the expected 27 rows mcpExposed (set-equal, order-independent)', () => {
     const exposedNames = exposedToolNames().sort()
 
     expect(exposedNames).toEqual([...EXPECTED_EXPOSED_TOOLS].sort())
     // 25: `setup-dependency` and `setup-dependency-status` folded into the single `setup` tool
     // (26 → 25), then `doctor` was exposed (25 → 26), then `reopen` was removed (26 → 25),
-    // then `release-rename` was added (25 → 26).
-    expect(exposedNames).toHaveLength(26)
+    // then `release-rename` was added (25 → 26), then `feature-create` (26 → 27).
+    expect(exposedNames).toHaveLength(27)
   })
 
   it('keeps env-token-set / env-token-remove without a tool entirely (no tool object to flip on)', () => {
@@ -256,6 +257,8 @@ describe('command catalog — destructive-op confirm gate (default-deny)', () =>
     // Moves the Jira fix version, both branches, the PR and the worktree, with no rollback: a failed
     // run is resumable, not undoable, so a human approves the plan first.
     'release-rename',
+    // Creates a branch and pushes it to origin by default: a human approves the name and base first.
+    'feature-create',
   ]
 
   it('gates exactly the expected high-risk destructive tools with requiresHumanConfirm', () => {
@@ -399,6 +402,7 @@ describe('command catalog — CLI/MCP name parity', () => {
     'release-create': 'release-create',
     'release-edit': 'release-edit',
     'release-rename': 'release-rename',
+    'feature-create': 'feature-create',
     'release-deploy-all': 'gh-release-deploy-all',
     'release-deploy-selected': 'gh-release-deploy-selected',
     'release-deliver': 'gh-release-deliver',
@@ -459,6 +463,8 @@ describe('command catalog — menu grouping', () => {
       // `release deploy-* --from local`, carrying `menuGroup: null` so the palette offers only
       // the merged commands. They remain in the catalog (and as MCP tools) and still resolve if typed.
     ])
+
+    expect(groupPaths('feature')).toEqual(['feature create'])
 
     expect(groupPaths('worktrees')).toEqual(['worktrees add', 'worktrees list', 'worktrees remove', 'worktrees sync'])
 

@@ -93,22 +93,21 @@ const POLICY_SITES: Record<
     tools: ['worktrees-add'],
     fields: ['orca'],
   },
-  // The feature leg: with no kind flag a headless run answers "release", which then refuses on the
-  // release picker exactly as before; the name prompt only opens after that "feature" pick, and the
-  // base prompt only after the name prompt.
+  // With no kind flag a headless run answers "release", which then refuses on the release picker
+  // exactly as before; the feature leg has no prompt of its own (an agent passes `--feature`).
   'commands/worktrees-add/feature-worktrees.ts#promptWorktreeKind': {
     policy: 'value',
     tools: ['worktrees-add'],
     fields: ['versions', 'feature'],
   },
-  'commands/worktrees-add/feature-worktrees.ts#promptFeatureName': {
+  'commands/feature-create/prompts.ts#promptFeatureName': {
     policy: 'argument',
-    tools: ['worktrees-add'],
-    fields: ['feature'],
+    tools: ['feature-create'],
+    fields: ['name'],
   },
-  'commands/worktrees-add/feature-worktrees.ts#promptFeatureBase': {
+  'commands/feature-create/prompts.ts#promptFeatureBase': {
     policy: 'value',
-    tools: ['worktrees-add'],
+    tools: ['feature-create'],
     fields: ['base'],
   },
 }

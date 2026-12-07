@@ -1950,6 +1950,61 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
         },
       ],
     },
+    "feature create": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "description": "The base the new branch was cut from, or '' when an existing local branch was pushed",
+          "type": "string",
+        },
+        "branch": {
+          "description": "The feature branch, e.g. feature/ABC-123-checkout-v2",
+          "type": "string",
+        },
+        "command": {
+          "description": "The grouped command path that ran, e.g. \`release create\`",
+          "type": "string",
+        },
+        "next": {
+          "description": "The infra-kit argv that opens the branch in a worktree",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "pushError": {
+          "description": "Why the push failed; present only then",
+          "type": "string",
+        },
+        "pushed": {
+          "description": "Whether the branch is now on origin with an upstream",
+          "type": "boolean",
+        },
+        "schemaVersion": {
+          "const": 1,
+          "type": "number",
+        },
+        "state": {
+          "description": "'new' = cut from origin/<base>; 'exists_local' = an existing local branch, only pushed",
+          "enum": [
+            "new",
+            "exists_local",
+          ],
+          "type": "string",
+        },
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "branch",
+        "base",
+        "state",
+        "pushed",
+        "next",
+      ],
+      "type": "object",
+    },
     "local deploy-all": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -3599,17 +3654,19 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           "type": "array",
         },
         "features": {
-          "description": "Created feature worktrees: source "new" = cut from origin/<base>; "local" / "remote" = an existing branch checked out as-is (base not applied)",
+          "description": "Created feature worktrees, each an existing branch checked out as-is",
           "items": {
             "additionalProperties": false,
             "properties": {
               "base": {
+                "description": "The existing branch's upstream ref, or '' when it has none",
                 "type": "string",
               },
               "branch": {
                 "type": "string",
               },
               "source": {
+                "description": "'local' or 'remote'; 'new' is kept in the enum for schema stability and is not emitted",
                 "enum": [
                   "new",
                   "local",

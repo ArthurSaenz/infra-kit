@@ -17,7 +17,13 @@ import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems, getJiraDescriptions, releaseBranchLabels } from 'src/lib/release-utils'
 import type { ReleaseType } from 'src/lib/release-utils'
-import { logRemovalResults, removeWorktrees, toFeatureBranch, toRemovalToolResult } from 'src/lib/worktrees'
+import {
+  logRemovalResults,
+  removeWorktrees,
+  resolveExistingFeatureBranch,
+  toFeatureBranch,
+  toRemovalToolResult,
+} from 'src/lib/worktrees'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
@@ -122,7 +128,8 @@ const parseVersionTargets = (versions: string | undefined): string[] => {
   })
 }
 
-const parseFeatureTargets = (feature: string | undefined): string[] => {
+/** Matched case-insensitively against the open worktrees, so `Checkout V2` finds `feature/checkout-v2`. */
+const parseFeatureTargets = (feature: string | undefined, featureWorktrees: string[]): string[] => {
   if (!feature) return []
 
   return feature
@@ -130,7 +137,9 @@ const parseFeatureTargets = (feature: string | undefined): string[] => {
     .filter((name) => {
       return name.trim() !== ''
     })
-    .map(toFeatureBranch)
+    .map((name) => {
+      return resolveExistingFeatureBranch(name, featureWorktrees) ?? toFeatureBranch(name)
+    })
 }
 
 const addTargetOptions = (branches: string[]): void => {
@@ -218,7 +227,7 @@ export const worktreesRemove = async (options: WorktreeManagementArgs) => {
     if (all) {
       selectedReleaseBranches = currentWorktrees
     } else if (versions || feature) {
-      selectedReleaseBranches = [...parseVersionTargets(versions), ...parseFeatureTargets(feature)]
+      selectedReleaseBranches = [...parseVersionTargets(versions), ...parseFeatureTargets(feature, featureWorktrees)]
     } else {
       commandEcho.setInteractive()
 

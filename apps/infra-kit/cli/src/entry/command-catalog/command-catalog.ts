@@ -3,6 +3,7 @@ import { deployCatalog, deprecatedLocalCatalog } from 'src/entry/program/registe
 import { devCatalog } from 'src/entry/program/register/dev'
 import { diagnosticsCatalog } from 'src/entry/program/register/diagnostics'
 import { envCatalog } from 'src/entry/program/register/env'
+import { featureCatalog } from 'src/entry/program/register/feature'
 import { releaseCatalog } from 'src/entry/program/register/release'
 import { vendorCatalog } from 'src/entry/program/register/vendor'
 import { worktreesCatalog } from 'src/entry/program/register/worktrees'
@@ -22,6 +23,7 @@ export const commandCatalog: CommandCatalogEntry[] = [
   ...devCatalog,
   ...releaseCatalog,
   ...deprecatedLocalCatalog,
+  ...featureCatalog,
   ...worktreesCatalog,
   ...envCatalog,
   ...configCatalog,
@@ -44,7 +46,7 @@ export const LOW_RISK_MUTATING_ALLOWLIST: readonly string[] = [
   // Overwrites the Jira fix-version description and the release PR body — reversible by re-editing;
   // no git/branch/deploy side effect.
   'release-edit',
-  // Purely additive: creates worktrees for existing release branches; removing them is a separate op.
+  // Opens worktrees for EXISTING release and feature branches; creates no branch.
   'worktrees-add',
   // Reconciles the worktree set to the live release branches; recreatable via worktrees-add.
   'worktrees-sync',
