@@ -20,7 +20,7 @@ import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveGitFlow } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { getProjectRoot } from 'src/lib/git-utils/git-utils'
-import { getInfraKitConfig, resolveOrcaLayout } from 'src/lib/infra-kit-config'
+import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import type { InfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { withEscape } from 'src/lib/prompts/escapable-context'
@@ -385,7 +385,6 @@ const renameRelease = async (options: ReleaseRenameArgs, config: InfraKitConfig)
     prMetadata: preflight.prMetadata,
     prType: preflight.prType,
     openInOrca,
-    orcaPanes: resolveOrcaLayout(config),
   }
 
   const run = await executeRename(ctx)

@@ -14,13 +14,12 @@ import type { JiraConfig } from 'src/integrations/jira/types'
 import {
   buildOrcaTerminalTitle,
   closeOrcaWorktreeTerminals,
-  openOrcaWorktreeTerminals,
+  openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { moveWorktree, renameLocalBranch, setUpstream } from 'src/lib/git-utils/git-utils'
 import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/lib/git-utils/merge-refs'
-import type { OrcaLayout } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { formatPrTitle } from 'src/lib/release-id'
 import type { ReleaseType } from 'src/lib/release-utils/release-utils'
@@ -42,7 +41,6 @@ export interface StepContext {
   prMetadata: PRMetadata | null
   prType: ReleaseType | null
   openInOrca: boolean
-  orcaPanes: OrcaLayout
 }
 
 export interface RunState {
@@ -243,12 +241,10 @@ const sweepOldPath = async (oldPath: string): Promise<void> => {
 
 const reopenOrca = async (ctx: StepContext): Promise<boolean> => {
   try {
-    await openOrcaWorktreeTerminals({
+    await openOrcaWorktreeTerminal({
       cwd: ctx.target.newPath,
       title: buildOrcaTerminalTitle({ branch: ctx.target.newBranch }),
       focus: false,
-      layout: 'full',
-      panes: ctx.orcaPanes,
     })
 
     return true

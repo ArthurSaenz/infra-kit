@@ -191,24 +191,12 @@ const addTerminal = (context: Context, worktree: string, title: string): string 
 }
 
 const terminalCreate = (context: Context): Envelope => {
-  const flags = flagsOf(context, 2, ['--worktree', '--title', '--focus'])
+  const flags = flagsOf(context, 2, ['--worktree', '--title', '--command', '--focus'])
   const worktree = pathSelector(flags.get('--worktree'))
 
   if (!existsSync(worktree)) return refusal('selector_not_found', `no worktree at ${worktree}`)
 
   return success({ terminal: { handle: addTerminal(context, worktree, flags.get('--title') ?? '') } })
-}
-
-const terminalSplit = (context: Context): Envelope => {
-  const flags = flagsOf(context, 2, ['--terminal', '--direction'])
-
-  const parent = context.state.terminals.find((terminal) => {
-    return terminal.handle === flags.get('--terminal')
-  })
-
-  if (!parent) return refusal('terminal_not_found', `no terminal ${flags.get('--terminal')}`)
-
-  return success({ split: { handle: addTerminal(context, parent.worktree, parent.title) } })
 }
 
 const repoList = (context: Context): Envelope => {
@@ -257,7 +245,6 @@ const HANDLERS = new Map<string, (context: Context) => Envelope>([
   ['terminal list', terminalList],
   ['terminal close', terminalClose],
   ['terminal create', terminalCreate],
-  ['terminal split', terminalSplit],
   ['repo list', repoList],
   ['repo add', repoAdd],
   ['worktree list', worktreeList],

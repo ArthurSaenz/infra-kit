@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createOrcaOpenPoll, openOrcaWorktreeTerminals } from '../open-worktree-terminals'
+import { createOrcaOpenPoll, openOrcaWorktreeTerminal } from '../open-worktree-terminal'
 import { OrcaError } from '../run-orca'
 import { fail, ok, orcaCli, routes } from './orca-cli-mock'
 
@@ -9,78 +9,49 @@ vi.mock('zx', async () => {
 })
 
 const WORKTREE_CWD = '/home/dev/repo-worktrees/release/v1.0.0'
-const CREATE_ARGV = ['terminal', 'create', '--worktree', `path:${WORKTREE_CWD}`, '--title', '1.0.0']
+
+const CREATE_ARGV = [
+  'terminal',
+  'create',
+  '--worktree',
+  `path:${WORKTREE_CWD}`,
+  '--title',
+  '1.0.0',
+  '--command',
+  'claude',
+]
 
 const created = (handle: string) => {
   return ok({ terminal: { handle, tabId: 'tab-1', surface: 'visible' } })
 }
 
-let splitCounter = 0
-
-const layoutRoutes = () => {
-  return routes({
-    'terminal create': created('h0'),
-    'terminal split': () => {
-      splitCounter += 1
-
-      return ok({ split: { handle: `h${splitCounter}`, tabId: 'tab-1' } })
-    },
-  })
-}
-
-const open = (overrides: Partial<Parameters<typeof openOrcaWorktreeTerminals>[0]> = {}) => {
-  return openOrcaWorktreeTerminals({
+const open = (overrides: Partial<Parameters<typeof openOrcaWorktreeTerminal>[0]> = {}) => {
+  return openOrcaWorktreeTerminal({
     cwd: WORKTREE_CWD,
     title: '1.0.0',
     focus: true,
-    layout: 'full',
-    panes: 'two-columns',
     ...overrides,
   })
 }
 
-describe('openOrcaWorktreeTerminals', () => {
+describe('openOrcaWorktreeTerminal', () => {
   beforeEach(() => {
     orcaCli.reset()
-    splitCounter = 0
   })
 
-  it('two-columns: create with --focus, then one horizontal split on h0', async () => {
-    orcaCli.respond = layoutRoutes()
+  it('opens one focused tab that starts claude, and never splits', async () => {
+    orcaCli.respond = routes({ 'terminal create': created('h0') })
 
-    await expect(open()).resolves.toEqual({ handles: ['h0', 'h1'], layout: 'full' })
-    expect(orcaCli.calls).toEqual([
-      [...CREATE_ARGV, '--focus'],
-      ['terminal', 'split', '--terminal', 'h0', '--direction', 'horizontal'],
-    ])
-  })
-
-  it('three-pane: horizontal then vertical, both anchored on h0', async () => {
-    orcaCli.respond = layoutRoutes()
-
-    await expect(open({ panes: 'three-pane' })).resolves.toEqual({ handles: ['h0', 'h1', 'h2'], layout: 'full' })
-    expect(orcaCli.calls.slice(1)).toEqual([
-      ['terminal', 'split', '--terminal', 'h0', '--direction', 'horizontal'],
-      ['terminal', 'split', '--terminal', 'h0', '--direction', 'vertical'],
-    ])
-  })
-
-  it('single-pane: only the create, no splits', async () => {
-    orcaCli.respond = layoutRoutes()
-
-    await expect(open({ layout: 'single-pane', focus: false })).resolves.toEqual({
-      handles: ['h0'],
-      layout: 'single-pane',
-    })
-    expect(orcaCli.calls).toEqual([CREATE_ARGV])
+    await expect(open()).resolves.toBe('h0')
+    expect(orcaCli.calls).toEqual([[...CREATE_ARGV, '--focus']])
   })
 
   it('never passes --focus when focus is false', async () => {
-    orcaCli.respond = layoutRoutes()
+    orcaCli.respond = routes({ 'terminal create': created('h0') })
 
-    await open({ focus: false, panes: 'three-pane' })
+    await open({ focus: false })
 
-    expect(orcaCli.calls.flat()).not.toContain('--focus')
+    expect(orcaCli.calls).toEqual([CREATE_ARGV])
   })
 
   describe('fresh-worktree poll', () => {
@@ -93,17 +64,13 @@ describe('openOrcaWorktreeTerminals', () => {
 
           return creates <= refusals ? fail('selector_not_found') : created('h0')
         },
-        'terminal split': ok({ split: { handle: 'h1' } }),
       })
     }
 
     it('resolves on the second try', async () => {
       orcaCli.respond = notSelectableThenCreated(1)
 
-      await expect(open({ poll: createOrcaOpenPoll({ delayMs: 0 }) })).resolves.toEqual({
-        handles: ['h0', 'h1'],
-        layout: 'full',
-      })
+      await expect(open({ poll: createOrcaOpenPoll({ delayMs: 0 }) })).resolves.toBe('h0')
       expect(
         orcaCli.calls.filter(([, verb]) => {
           return verb === 'create'

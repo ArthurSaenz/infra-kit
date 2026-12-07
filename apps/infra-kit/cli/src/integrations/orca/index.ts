@@ -9,13 +9,7 @@ export { isOrcaWorktreeListed } from './is-worktree-listed'
 export { listOrcaTerminals } from './list-terminals-by-cwd'
 export type { OrcaTerminal } from './list-terminals-by-cwd'
 export { focusOrcaTerminal, openOrcaLogTerminal } from './open-log-terminal'
-export { createOrcaOpenPoll, openOrcaWorktreeTerminals } from './open-worktree-terminals'
-export type {
-  OrcaOpenedLayout,
-  OrcaOpenPoll,
-  OrcaPanes,
-  OrcaTerminalCreateResult,
-  OrcaTerminalSplitResult,
-} from './open-worktree-terminals'
+export { createOrcaOpenPoll, openOrcaWorktreeTerminal } from './open-worktree-terminal'
+export type { OrcaOpenPoll, OrcaTerminalCreateResult, OrcaTerminalSplitResult } from './open-worktree-terminal'
 export { OrcaAbsentError, OrcaError, OrcaMalformedError, runOrca } from './run-orca'
 export { buildOrcaTerminalTitle } from './terminal-title'

@@ -46,16 +46,6 @@
         },
         "openInOrca": {
           "type": "boolean"
-        },
-        "orca": {
-          "type": "object",
-          "properties": {
-            "layout": {
-              "type": "string",
-              "enum": ["two-columns", "three-pane"]
-            }
-          },
-          "additionalProperties": false
         }
       },
       "additionalProperties": false

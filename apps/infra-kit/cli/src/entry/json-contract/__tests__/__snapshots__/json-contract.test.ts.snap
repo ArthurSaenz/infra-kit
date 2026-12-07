@@ -3660,24 +3660,16 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           "type": "array",
         },
         "orcaOpened": {
-          "description": "Created worktrees that got an Orca terminal tab on a row the sidebar shows, with the layout applied",
+          "description": "Created worktrees that got an Orca Claude Code tab on a row the sidebar shows",
           "items": {
             "additionalProperties": false,
             "properties": {
               "branch": {
                 "type": "string",
               },
-              "layout": {
-                "enum": [
-                  "full",
-                  "single-pane",
-                ],
-                "type": "string",
-              },
             },
             "required": [
               "branch",
-              "layout",
             ],
             "type": "object",
           },

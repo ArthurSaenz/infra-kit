@@ -2,9 +2,6 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { OrcaError, runOrca } from './run-orca'
 
-export type OrcaPanes = 'two-columns' | 'three-pane'
-export type OrcaOpenedLayout = 'full' | 'single-pane'
-
 /**
  * Shared per batch (one `worktrees add --all`): a fresh worktree
  * that `git worktree add` created milliseconds ago may not be selectable yet, so
@@ -31,7 +28,7 @@ export const createOrcaOpenPoll = (
   }
 }
 
-interface OpenOrcaWorktreeTerminalsArgs {
+interface OpenOrcaWorktreeTerminalArgs {
   cwd: string
   title: string
   /**
@@ -40,9 +37,6 @@ interface OpenOrcaWorktreeTerminalsArgs {
    * there `--focus` times out after ~10 s (docs/orca-cli-findings.md, axis 1).
    */
   focus: boolean
-  layout: OrcaOpenedLayout
-  /** The configured pane preset; only consulted when `layout` is `full`. */
-  panes: OrcaPanes
   poll?: OrcaOpenPoll
 }
 
@@ -100,33 +94,12 @@ const createWithPoll = async (argv: string[], cwd: string, poll: OrcaOpenPoll): 
   })
 }
 
-const split = async (handle: string, direction: 'horizontal' | 'vertical'): Promise<string> => {
-  const result = await runOrca<OrcaTerminalSplitResult>([
-    'terminal',
-    'split',
-    '--terminal',
-    handle,
-    '--direction',
-    direction,
-  ])
-
-  return result.split.handle
-}
-
 /**
- * Opens terminals for the worktree at `cwd` in one Orca tab and returns their
- * handles (`handles[0]` is the tab's first pane). `full` lays out the preset:
- * `horizontal` on `h0` puts a pane to the RIGHT, and `three-pane` adds a
- * `vertical` split on the same `h0` for the pane BELOW it (measured tree:
- * `horizontal(vertical(h0, h2), h1)`).
- *
- * A background (non-`--focus`) handle is splittable in the same tab, so no
- * layout depends on focus.
+ * Opens one Orca tab for the worktree at `cwd` that starts a Claude Code session, and returns its
+ * terminal handle.
  */
-export const openOrcaWorktreeTerminals = async (
-  args: OpenOrcaWorktreeTerminalsArgs,
-): Promise<{ handles: string[]; layout: OrcaOpenedLayout }> => {
-  const { cwd, title, focus, layout, panes, poll = createOrcaOpenPoll() } = args
+export const openOrcaWorktreeTerminal = async (args: OpenOrcaWorktreeTerminalArgs): Promise<string> => {
+  const { cwd, title, focus, poll = createOrcaOpenPoll() } = args
 
   const createArgv = [
     'terminal',
@@ -135,19 +108,10 @@ export const openOrcaWorktreeTerminals = async (
     `path:${cwd}`,
     '--title',
     title,
+    '--command',
+    'claude',
     ...(focus ? ['--focus'] : []),
   ]
 
-  const first = await createWithPoll(createArgv, cwd, poll)
-  const handles = [first]
-
-  if (layout === 'full') {
-    handles.push(await split(first, 'horizontal'))
-
-    if (panes === 'three-pane') {
-      handles.push(await split(first, 'vertical'))
-    }
-  }
-
-  return { handles, layout }
+  return createWithPoll(createArgv, cwd, poll)
 }

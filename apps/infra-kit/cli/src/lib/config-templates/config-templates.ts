@@ -46,10 +46,7 @@ const CONFIG_KEY_DOCS = `  // // Editor tooling only — a JSON Schema URL for c
   //
   // "worktrees": {
   //   "openInGithubDesktop": false,
-  //   "openInOrca": true,
-  //   // Orca pane layout for opened worktrees: "two-columns" (default, left | right)
-  //   // or "three-pane" (left split top/bottom + full-height right).
-  //   "orca": { "layout": "two-columns" }
+  //   "openInOrca": true
   // },
   //
   // // May this project deploy to the delivery-shaped environments ("prod")? The LIST lives in code

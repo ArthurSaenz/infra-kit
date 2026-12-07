@@ -7,7 +7,7 @@ import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import type { FakeCommandResult } from 'src/lib/git-utils/__tests__/zx-command-mock'
-import { getInfraKitConfig, resolveOrcaLayout } from 'src/lib/infra-kit-config'
+import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { toFeatureBranch } from 'src/lib/worktrees'
 
 import { resolveFeatureBase } from '../feature-worktrees'
@@ -76,7 +76,7 @@ vi.mock('src/lib/git-utils', () => {
 })
 
 vi.mock('src/lib/infra-kit-config', () => {
-  return { getInfraKitConfig: vi.fn(), resolveOrcaLayout: vi.fn() }
+  return { getInfraKitConfig: vi.fn() }
 })
 
 vi.mock('src/integrations/gh', () => {
@@ -122,7 +122,6 @@ beforeEach(() => {
   vi.mocked(getInfraKitConfig).mockResolvedValue({
     envManagement: { provider: 'doppler', config: { name: 'test' } },
   })
-  vi.mocked(resolveOrcaLayout).mockReturnValue('two-columns')
 })
 
 describe('feature names and bases', () => {

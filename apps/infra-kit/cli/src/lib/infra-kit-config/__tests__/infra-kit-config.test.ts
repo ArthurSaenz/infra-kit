@@ -10,12 +10,11 @@ import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import {
   getInfraKitConfig,
   getInfraKitConfigPaths,
+  infraKitConfigSchema,
   resetInfraKitConfigCache,
-  resolveOrcaLayout,
   vendorSourceSchema,
   vendorTargetSchema,
 } from '../infra-kit-config'
-import type { InfraKitConfig } from '../infra-kit-config'
 
 vi.mock('src/lib/git-utils', () => {
   return {
@@ -525,63 +524,14 @@ describe('merged-config cache key (cwd/homedir collision safety)', () => {
   })
 })
 
-describe('resolveOrcaLayout', () => {
-  const base = {
-    envManagement: { provider: 'doppler', config: { name: 'p' } },
-  } as InfraKitConfig
-
-  it('defaults to two-columns when worktrees.orca is unset', () => {
-    expect(resolveOrcaLayout(base)).toBe('two-columns')
-  })
-
-  it('defaults to two-columns when worktrees is set but orca.layout is unset', () => {
-    const cfg = { ...base, worktrees: { openInOrca: true } } as InfraKitConfig
-
-    expect(resolveOrcaLayout(cfg)).toBe('two-columns')
-  })
-
-  it('returns the explicit two-columns layout', () => {
-    const cfg = { ...base, worktrees: { orca: { layout: 'two-columns' } } } as InfraKitConfig
-
-    expect(resolveOrcaLayout(cfg)).toBe('two-columns')
-  })
-
-  it('returns the explicit three-pane layout', () => {
-    const cfg = { ...base, worktrees: { orca: { layout: 'three-pane' } } } as InfraKitConfig
-
-    expect(resolveOrcaLayout(cfg)).toBe('three-pane')
-  })
-})
-
-describe('worktrees.orca schema validation', () => {
-  it('accepts a valid orca.layout and round-trips it through getInfraKitConfig', async () => {
-    await withTmpRepo(async (tmp) => {
-      fs.writeFileSync(
-        path.join(tmp, 'infra-kit.json'),
-        JSON.stringify({
-          envManagement: { provider: 'doppler', config: { name: 'p' } },
-          worktrees: { openInOrca: true, orca: { layout: 'three-pane' } },
-        }),
-      )
-
-      const cfg = await getInfraKitConfig()
-
-      expect(resolveOrcaLayout(cfg)).toBe('three-pane')
+describe('schema validation', () => {
+  it('refuses the retired worktrees.orca key, so the migration registry owns it', () => {
+    const result = infraKitConfigSchema.safeParse({
+      envManagement: { provider: 'doppler', config: { name: 'p' } },
+      worktrees: { openInOrca: true, orca: { layout: 'three-pane' } },
     })
-  })
 
-  it('rejects an unknown orca.layout value', async () => {
-    await withTmpRepo(async (tmp) => {
-      fs.writeFileSync(
-        path.join(tmp, 'infra-kit.json'),
-        JSON.stringify({
-          envManagement: { provider: 'doppler', config: { name: 'p' } },
-          worktrees: { orca: { layout: 'four-pane' } },
-        }),
-      )
-
-      await expect(getInfraKitConfig()).rejects.toThrow(/Invalid.*infra-kit/i)
-    })
+    expect(result.success).toBe(false)
   })
 
   describe('protectedEnvs', () => {

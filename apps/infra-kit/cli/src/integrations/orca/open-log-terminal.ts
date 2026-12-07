@@ -1,4 +1,4 @@
-import type { OrcaTerminalCreateResult } from './open-worktree-terminals'
+import type { OrcaTerminalCreateResult } from './open-worktree-terminal'
 import { OrcaError, runOrca } from './run-orca'
 
 interface OpenOrcaLogTerminalArgs {

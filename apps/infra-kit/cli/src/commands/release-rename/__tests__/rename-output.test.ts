@@ -161,7 +161,7 @@ describe('buildFollowUps', () => {
 
     expect(lines).toEqual([
       '➡️  reinstall dependencies in the moved worktree (pnpm bin shims hold the old path): cd /repo-worktrees/release/checkout-redesign && pnpm install',
-      '➡️  open an Orca terminal in the moved worktree: orca terminal create --worktree path:/repo-worktrees/release/checkout-redesign --focus',
+      '➡️  open a Claude Code tab in Orca for the moved worktree: orca terminal create --worktree path:/repo-worktrees/release/checkout-redesign --command claude --focus',
       '➡️  re-request reviews on #20: gh pr edit 20 --add-reviewer alice,bob',
       '➡️  teammates with a local release/v1.2.3: git fetch --prune && git branch -m release/v1.2.3 release/checkout-redesign',
     ])

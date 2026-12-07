@@ -32,26 +32,12 @@ const dopplerEnvManagementSchema = z.object({
 
 const envManagementSchema = z.discriminatedUnion('provider', [dopplerEnvManagementSchema])
 
-// Orca pane layout for opened worktree workspaces. Named presets keep the config
-// typo-proof (an enum, not a free string) and let the opener switch on a single
-// value; extend the enum + the opener's switch to add a layout.
-//   two-columns — left | right, both full-height (default)
-//   three-pane  — left split top/bottom + full-height right (legacy layout)
-const orcaLayouts = ['two-columns', 'three-pane'] as const
-
-const orcaConfigSchema = z
-  .object({
-    layout: z.enum(orcaLayouts).optional(),
-  })
-  .strict()
-
 // worktrees prompt defaults. `.strict()` like every other leaf: a non-strict object here let zod
 // SILENTLY drop a misspelt key, turning "open in Orca" off with no message.
 const worktreesConfigSchema = z
   .object({
     openInGithubDesktop: z.boolean().optional(),
     openInOrca: z.boolean().optional(),
-    orca: orcaConfigSchema.optional(),
   })
   .strict()
 
@@ -377,25 +363,6 @@ export type VendorTargetConfig = z.infer<typeof vendorTargetSchema>
 
 /** The root `audit` block: `audit --root` rules layered over the root baseline. */
 export type AuditRulesConfig = z.infer<typeof auditRulesSchema>
-
-/** An Orca pane layout preset (see {@link orcaLayouts}). */
-export type OrcaLayout = (typeof orcaLayouts)[number]
-
-/** The layout applied when `worktrees.orca.layout` is left unset. */
-export const DEFAULT_ORCA_LAYOUT: OrcaLayout = 'two-columns'
-
-/**
- * Resolve the Orca pane layout for opened worktree workspaces, falling back to
- * {@link DEFAULT_ORCA_LAYOUT} when unconfigured. The one source of truth for
- * "which layout should the Orca opener build."
- *
- * @example
- * resolveOrcaLayout({ worktrees: { orca: { layout: 'three-pane' } } }) // => 'three-pane'
- * resolveOrcaLayout({})                                                // => 'two-columns'
- */
-export const resolveOrcaLayout = (config: InfraKitConfig): OrcaLayout => {
-  return config.worktrees?.orca?.layout ?? DEFAULT_ORCA_LAYOUT
-}
 
 export interface InfraKitConfigPaths {
   /** Committed project config (required). */

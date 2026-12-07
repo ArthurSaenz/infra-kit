@@ -31,7 +31,7 @@ const configureWorktreesAdd = (cmd: Command): Command => {
     )
     .option('-g, --github-desktop', 'Open created worktrees in GitHub Desktop')
     .option('--no-github-desktop', 'Skip GitHub Desktop prompt')
-    .option('--orca', 'Open created worktrees in Orca (pane layout from worktrees.orca.layout)')
+    .option('--orca', 'Open each created worktree in Orca as a Claude Code tab')
     .option('--no-orca', 'Skip the Orca prompt')
     .action(async (options) => {
       const result = await worktreesAdd({

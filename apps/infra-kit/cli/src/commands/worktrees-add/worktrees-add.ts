@@ -12,10 +12,10 @@ import {
   createOrcaOpenPoll,
   findOrcaRepo,
   isOrcaWorktreeListed,
-  openOrcaWorktreeTerminals,
+  openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
-import type { OrcaOpenedLayout, OrcaProbe, OrcaRepoVisibility } from 'src/integrations/orca'
+import type { OrcaProbe, OrcaRepoVisibility } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
@@ -25,7 +25,7 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import { getInfraKitConfig, resolveOrcaLayout } from 'src/lib/infra-kit-config'
+import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import type { InfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { withEscape } from 'src/lib/prompts/escapable-context'
@@ -99,7 +99,6 @@ type OrcaSkipReason = (typeof ORCA_SKIP_REASONS)[number]
 
 interface OrcaOpenedEntry {
   branch: string
-  layout: OrcaOpenedLayout
 }
 
 interface OrcaSkippedEntry {
@@ -211,7 +210,6 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
           worktreeDir,
           mainRepoRoot,
           repoName,
-          config,
         })
       : emptyOrcaOutcomes()
 
@@ -551,7 +549,6 @@ interface OpenCreatedWorktreesInOrcaArgs {
   worktreeDir: string
   mainRepoRoot: string
   repoName: string
-  config: InfraKitConfig
 }
 
 const hiddenRowFix = (repoName: string): string => {
@@ -559,14 +556,14 @@ const hiddenRowFix = (repoName: string): string => {
 }
 
 /**
- * Lay out every created worktree — no already-open check, because `createWorktrees` only returns
+ * Open a Claude Code tab in every created worktree — no already-open check, because `createWorktrees` only returns
  * worktrees that did not exist a moment ago (a terminal Orca's own hooks might auto-start there is
  * additive). `--focus` only for a single target on a row the sidebar shows: on a hidden row it times
  * out (docs/orca-cli-findings.md, axis 1), so hidden repos open in the background and are reported
  * under `orcaHidden` with the UI steps.
  */
 const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs): Promise<OrcaOutcomes> => {
-  const { registration, createdWorktrees, worktreeDir, mainRepoRoot, repoName, config } = args
+  const { registration, createdWorktrees, worktreeDir, mainRepoRoot, repoName } = args
   const outcomes = emptyOrcaOutcomes()
 
   if (registration.kind === 'skip') {
@@ -577,7 +574,6 @@ const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs):
     return outcomes
   }
 
-  const panes = resolveOrcaLayout(config)
   const focus = createdWorktrees.length === 1 && registration.visibility !== 'hide'
   const poll = createOrcaOpenPoll()
 
@@ -585,17 +581,15 @@ const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs):
     const cwd = `${worktreeDir}/${branch}`
 
     try {
-      const { layout } = await openOrcaWorktreeTerminals({
+      await openOrcaWorktreeTerminal({
         cwd,
         title: buildOrcaTerminalTitle({ branch }),
         focus,
-        layout: 'full',
-        panes,
         poll,
       })
 
       if (await isOrcaWorktreeListed(mainRepoRoot, cwd)) {
-        outcomes.orcaOpened.push({ branch, layout })
+        outcomes.orcaOpened.push({ branch })
       } else {
         outcomes.orcaHidden.push({ branch, path: cwd, fix: hiddenRowFix(repoName) })
       }
@@ -619,7 +613,7 @@ const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs):
 
 const logOrcaOutcomes = (outcomes: OrcaOutcomes): void => {
   for (const entry of outcomes.orcaOpened) {
-    logger.info(`🪟 Opened ${entry.branch} in Orca (${entry.layout})`)
+    logger.info(`🪟 Opened ${entry.branch} in Orca`)
   }
 
   for (const entry of outcomes.orcaHidden) {
@@ -742,7 +736,7 @@ const logResults = (created: string[]): void => {
 export const worktreesAddMcpTool = defineMcpTool({
   name: 'worktrees-add',
   description:
-    'Create local git worktrees under the worktrees directory and run "pnpm install" in each: release worktrees for open release branches ("versions" / all=true), or feature worktrees ("feature", optional "base") — each name becomes a feature/<name> branch at <root>-worktrees/feature/<name>, cut from origin/<base> (default dev, or the default branch of a repo without dev; main; or any release branch) with no upstream, or checked out as-is when the branch already exists locally or on origin. Mutates the local filesystem. When invoked via MCP, pass "versions" (comma-separated), all=true, or "feature" — the branch picker and "open in Cursor / GitHub Desktop / Orca" follow-up prompts are unreachable without a TTY, and the CLI confirmation is auto-skipped for MCP calls. With "orca" true each created worktree gets an Orca terminal tab laid out per "worktrees.orca.layout"; the result reports orcaOpened, orcaSkipped (with a reason) and orcaHidden (a worktree Orca\'s sidebar hides, with the UI steps to reveal it). An unregistered repo is registered in Orca first (orca repo add).',
+    'Create local git worktrees under the worktrees directory and run "pnpm install" in each: release worktrees for open release branches ("versions" / all=true), or feature worktrees ("feature", optional "base") — each name becomes a feature/<name> branch at <root>-worktrees/feature/<name>, cut from origin/<base> (default dev, or the default branch of a repo without dev; main; or any release branch) with no upstream, or checked out as-is when the branch already exists locally or on origin. Mutates the local filesystem. When invoked via MCP, pass "versions" (comma-separated), all=true, or "feature" — the branch picker and "open in Cursor / GitHub Desktop / Orca" follow-up prompts are unreachable without a TTY, and the CLI confirmation is auto-skipped for MCP calls. With "orca" true each created worktree gets one Orca tab running a Claude Code session; the result reports orcaOpened, orcaSkipped (with a reason) and orcaHidden (a worktree Orca\'s sidebar hides, with the UI steps to reveal it). An unregistered repo is registered in Orca first (orca repo add).',
   inputSchema: {
     feature: z
       .string()
@@ -778,7 +772,7 @@ export const worktreesAddMcpTool = defineMcpTool({
       .boolean()
       .optional()
       .describe(
-        'Open each created worktree in Orca: one terminal tab per worktree, laid out per "worktrees.orca.layout" (default "two-columns": left | right; or "three-pane": left split top/bottom + full-height right). Resolution order: this flag → "worktrees.openInOrca" from infra-kit config → interactive prompt (CLI, default yes) / false (MCP, no TTY). Passed explicitly, an Orca that is absent or not running is refused before any worktree is created (orca_absent / orca_unreachable); resolved from config it degrades to orcaSkipped with that reason.',
+        'Open each created worktree in Orca: one tab per worktree, running a Claude Code session. Resolution order: this flag → "worktrees.openInOrca" from infra-kit config → interactive prompt (CLI, default yes) / false (MCP, no TTY). Passed explicitly, an Orca that is absent or not running is refused before any worktree is created (orca_absent / orca_unreachable); resolved from config it degrades to orcaSkipped with that reason.',
       ),
   },
   outputSchema: {
@@ -805,10 +799,9 @@ export const worktreesAddMcpTool = defineMcpTool({
       .array(
         z.object({
           branch: z.string(),
-          layout: z.enum(['full', 'single-pane']),
         }),
       )
-      .describe('Created worktrees that got an Orca terminal tab on a row the sidebar shows, with the layout applied'),
+      .describe('Created worktrees that got an Orca Claude Code tab on a row the sidebar shows'),
     orcaSkipped: z
       .array(
         z.object({

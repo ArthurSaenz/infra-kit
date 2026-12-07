@@ -6,7 +6,7 @@ import {
   addOrcaRepo,
   findOrcaRepo,
   isOrcaWorktreeListed,
-  openOrcaWorktreeTerminals,
+  openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
@@ -14,7 +14,7 @@ import { commandEcho } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import { getInfraKitConfig, resolveOrcaLayout } from 'src/lib/infra-kit-config'
+import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 
 import { worktreesAdd } from '../worktrees-add'
@@ -58,7 +58,7 @@ vi.mock('src/lib/git-utils', () => {
 })
 
 vi.mock('src/lib/infra-kit-config', () => {
-  return { getInfraKitConfig: vi.fn(), resolveOrcaLayout: vi.fn() }
+  return { getInfraKitConfig: vi.fn() }
 })
 
 vi.mock('src/integrations/gh', () => {
@@ -75,7 +75,7 @@ vi.mock('src/integrations/orca', async (importOriginal) => {
     probeOrca: vi.fn(),
     findOrcaRepo: vi.fn(),
     addOrcaRepo: vi.fn(),
-    openOrcaWorktreeTerminals: vi.fn(),
+    openOrcaWorktreeTerminal: vi.fn(),
     isOrcaWorktreeListed: vi.fn(),
   }
 })
@@ -116,28 +116,25 @@ beforeEach(() => {
     envManagement: { provider: 'doppler', config: { name: 'test' } },
     worktrees: { openInGithubDesktop: false },
   })
-  vi.mocked(resolveOrcaLayout).mockReturnValue('three-pane')
 
   vi.mocked(probeOrca).mockResolvedValue('ready')
   vi.mocked(findOrcaRepo).mockResolvedValue({ registered: true, visibility: 'show' })
   vi.mocked(addOrcaRepo).mockResolvedValue({ visibility: 'hide' })
-  vi.mocked(openOrcaWorktreeTerminals).mockResolvedValue({ handles: ['h0', 'h1', 'h2'], layout: 'full' })
+  vi.mocked(openOrcaWorktreeTerminal).mockResolvedValue('h0')
   vi.mocked(isOrcaWorktreeListed).mockResolvedValue(true)
 })
 
 describe('worktrees add — the Orca leg on a shown, registered repo', () => {
-  it('lays out a single created worktree WITH focus and reports it under orcaOpened', async () => {
+  it('opens a single created worktree WITH focus and reports it under orcaOpened', async () => {
     const result = await run({ versions: '1.2.5', orca: true })
 
     expect(gitAdds()).toEqual([`git worktree add ${WORKTREE_DIR}/${BRANCH_A} ${BRANCH_A}`])
-    expect(openOrcaWorktreeTerminals).toHaveBeenCalledTimes(1)
-    expect(openOrcaWorktreeTerminals).toHaveBeenCalledWith(
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledTimes(1)
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledWith(
       expect.objectContaining({
         cwd: `${WORKTREE_DIR}/${BRANCH_A}`,
         title: '1.2.5',
         focus: true,
-        layout: 'full',
-        panes: 'three-pane',
       }),
     )
     expect(isOrcaWorktreeListed).toHaveBeenCalledWith(MAIN_REPO_ROOT, `${WORKTREE_DIR}/${BRANCH_A}`)
@@ -147,19 +144,19 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
       count: 1,
       failedWorktrees: [],
       features: [],
-      orcaOpened: [{ branch: BRANCH_A, layout: 'full' }],
+      orcaOpened: [{ branch: BRANCH_A }],
       orcaSkipped: [],
       orcaHidden: [],
     })
     expect(addOrcaRepo).not.toHaveBeenCalled()
   })
 
-  it('lays out a multi-branch batch WITHOUT focus, sharing one poll, with no already-open check', async () => {
+  it('opens a multi-branch batch WITHOUT focus, sharing one poll, with no already-open check', async () => {
     await run({ versions: '1.2.5, 1.2.6', orca: true })
 
-    expect(openOrcaWorktreeTerminals).toHaveBeenCalledTimes(2)
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledTimes(2)
 
-    const calls = vi.mocked(openOrcaWorktreeTerminals).mock.calls.map((call) => {
+    const calls = vi.mocked(openOrcaWorktreeTerminal).mock.calls.map((call) => {
       return call[0]
     })
 
@@ -170,7 +167,7 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
     ).toEqual([false, false])
     expect(calls[0]?.poll).toBeDefined()
     expect(calls[1]?.poll).toBe(calls[0]?.poll)
-    // Fresh worktrees always lay out — the driver's `terminal list` is never consulted here.
+    // Fresh worktrees always open — the driver's `terminal list` is never consulted here.
     expect(
       shellCommands.some((command) => {
         return command.includes('terminal list')
@@ -194,7 +191,7 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
   })
 
   it('reports a poll exhaustion as orca_worktree_not_selectable and any other OrcaError with its code, and keeps going', async () => {
-    vi.mocked(openOrcaWorktreeTerminals)
+    vi.mocked(openOrcaWorktreeTerminal)
       .mockRejectedValueOnce(new OrcaError({ code: 'orca_worktree_not_selectable', message: 'not yet' }))
       .mockRejectedValueOnce(new OrcaError({ code: 'runtime_error', message: 'boom' }))
 
@@ -216,13 +213,13 @@ describe('worktrees add — a hidden repo never gets --focus (axis 1 = no)', () 
 
     const result = await run({ versions: '1.2.5', orca: true })
 
-    expect(openOrcaWorktreeTerminals).toHaveBeenCalledWith(expect.objectContaining({ focus: false }))
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledWith(expect.objectContaining({ focus: false }))
     expect(result.structuredContent.orcaHidden).toHaveLength(1)
   })
 })
 
 describe('worktrees add — an unregistered repo is registered after the confirm, before git', () => {
-  it('runs orca repo add once, then lays out without focus (a fresh row is hidden)', async () => {
+  it('runs orca repo add once, then opens without focus (a fresh row is hidden)', async () => {
     vi.mocked(findOrcaRepo).mockResolvedValue({ registered: false })
     vi.mocked(isOrcaWorktreeListed).mockResolvedValue(false)
 
@@ -233,17 +230,17 @@ describe('worktrees add — an unregistered repo is registered after the confirm
 
       return { visibility: 'hide' }
     })
-    vi.mocked(openOrcaWorktreeTerminals).mockImplementation(async () => {
+    vi.mocked(openOrcaWorktreeTerminal).mockImplementation(async () => {
       order.push(`open after ${gitAdds().length} git add(s)`)
 
-      return { handles: ['h0'], layout: 'full' }
+      return 'h0'
     })
 
     const result = await run({ versions: '1.2.5', orca: true })
 
     expect(addOrcaRepo).toHaveBeenCalledWith(MAIN_REPO_ROOT)
     expect(order).toEqual(['repo add', 'open after 1 git add(s)'])
-    expect(openOrcaWorktreeTerminals).toHaveBeenCalledWith(expect.objectContaining({ focus: false }))
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledWith(expect.objectContaining({ focus: false }))
     expect(result.structuredContent.orcaHidden).toHaveLength(1)
   })
 
@@ -254,7 +251,7 @@ describe('worktrees add — an unregistered repo is registered after the confirm
     const result = await run({ versions: '1.2.5', orca: true })
 
     expect(gitAdds()).toHaveLength(1)
-    expect(openOrcaWorktreeTerminals).not.toHaveBeenCalled()
+    expect(openOrcaWorktreeTerminal).not.toHaveBeenCalled()
     expect(result.structuredContent.orcaSkipped).toEqual([
       { branch: BRANCH_A, reason: 'orca_error', code: 'repo_add_failed' },
     ])
@@ -273,7 +270,7 @@ describe('worktrees add — Orca not ready', () => {
 
     expect(gitAdds()).toHaveLength(2)
     expect(findOrcaRepo).not.toHaveBeenCalled()
-    expect(openOrcaWorktreeTerminals).not.toHaveBeenCalled()
+    expect(openOrcaWorktreeTerminal).not.toHaveBeenCalled()
     expect(result.structuredContent.orcaSkipped).toEqual([
       { branch: BRANCH_A, reason: 'orca_unreachable' },
       { branch: BRANCH_B, reason: 'orca_unreachable' },

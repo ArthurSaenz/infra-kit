@@ -5,6 +5,7 @@ import { dropEnvAutoLoadKeyMigration } from './migrations/drop-env-auto-load-key
 import { dropEnvironmentsKeyMigration } from './migrations/drop-environments-key'
 import { dropIdeKeyMigration } from './migrations/drop-ide-key'
 import { dropTaskManagerKeyMigration } from './migrations/drop-task-manager-key'
+import { dropWorktreesOrcaKeyMigration } from './migrations/drop-worktrees-orca-key'
 import type { ConfigMigration } from './types'
 
 /**
@@ -20,6 +21,7 @@ export const CONFIG_MIGRATIONS: readonly ConfigMigration[] = [
   dropTaskManagerKeyMigration,
   dropDevPresetsKeyMigration,
   dropDevKeyMigration,
+  dropWorktreesOrcaKeyMigration,
 ]
 
 /**

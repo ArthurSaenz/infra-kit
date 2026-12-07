@@ -25,6 +25,7 @@ describe('applyConfigMigrations', () => {
       'drop-task-manager-key',
       'drop-dev-presets-key',
       'drop-dev-key',
+      'drop-worktrees-orca-key',
     ])
   })
 

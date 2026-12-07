@@ -219,8 +219,8 @@ export const buildFollowUps = (input: FollowUpInput): FollowUp[] => {
     const selector = `path:${worktreePath}`
 
     followUps.push({
-      label: 'open an Orca terminal in the moved worktree',
-      command: `orca terminal create --worktree ${shellQuote(selector)} --focus`,
+      label: 'open a Claude Code tab in Orca for the moved worktree',
+      command: `orca terminal create --worktree ${shellQuote(selector)} --command claude --focus`,
     })
   }
 

@@ -94,8 +94,8 @@ describe('release rename: worktree move (AC 7)', () => {
         } else {
           expect(create).toBe(-1)
           expect(run.json?.followUps).toContainEqual({
-            label: 'open an Orca terminal in the moved worktree',
-            command: `orca terminal create --worktree path:${newPath} --focus`,
+            label: 'open a Claude Code tab in Orca for the moved worktree',
+            command: `orca terminal create --worktree path:${newPath} --command claude --focus`,
           })
         }
       })
