@@ -5,10 +5,9 @@ import {
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
-  applyNodeChanges,
-  useStore,
+  useViewportStore,
 } from '@xyflow/react'
-import type { EdgeTypes, NodeChange, NodeTypes, XYPosition } from '@xyflow/react'
+import type { EdgeTypes, NodeTypes, OnNodesChange, XYPosition } from '@xyflow/react'
 import { useCallback, useMemo, useState } from 'react'
 
 import type { AtlasSnapshot } from '../../../lib/atlas-contract'
@@ -73,11 +72,11 @@ const RouteMapCanvas = (props: RouteMapCanvasProps) => {
     return canvasExtent(layout.nodes, nodes)
   }, [layout, nodes])
 
-  const viewportWidth = useStore((store) => {
+  const viewportWidth = useViewportStore((store) => {
     return store.width / store.transform[2]
   })
 
-  const viewportHeight = useStore((store) => {
+  const viewportHeight = useViewportStore((store) => {
     return store.height / store.transform[2]
   })
 
@@ -85,13 +84,13 @@ const RouteMapCanvas = (props: RouteMapCanvasProps) => {
     return panExtent(extent, { width: viewportWidth, height: viewportHeight })
   }, [extent, viewportWidth, viewportHeight])
 
-  const onNodesChange = useCallback((changes: NodeChange<AtlasFlowNode>[]) => {
+  const onNodesChange = useCallback<OnNodesChange<AtlasFlowNode>>((changes) => {
     setNodes((previous) => {
-      return applyNodeChanges(changes, previous)
+      return changes.applyTo(previous)
     })
 
-    const moves = changes.flatMap((change) => {
-      return change.type === 'position' && change.position !== undefined ? [[change.id, change.position] as const] : []
+    const moves = changes.getByType('position').flatMap((change) => {
+      return change.position === undefined ? [] : [[change.id, change.position] as const]
     })
 
     if (moves.length === 0) return

@@ -62,12 +62,12 @@
   "devDependencies": {
     "@slip-stream-kit/config": "workspace:*",
     "@types/node": "catalog:",
-    "@typescript-eslint/parser": "^8.70.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@wl/eslint-config": "workspace:*",
     "@wl/vitest-config": "workspace:*",
     "esbuild": "^0.28.2",
     "eslint": "^10.10.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.2"
   }
 }
