@@ -60,5 +60,7 @@ git([
     return path.relative(REPO_ROOT, field.file)
   }),
 ])
-git(['commit', '-m', `[DO] release ${version}: bump the seven version fields`])
+// The pathspec limits the commit to the seven files: a bare `git commit` takes the whole index,
+// so files another session had staged would ship inside the release commit.
+git(['commit', '-m', `[DO] release ${version}: bump the seven version fields`, '--', ...versionPaths])
 log(`committed — now: git push origin main   (CI stages the five packages; approve them on npmjs.com, config first)`)
