@@ -14,14 +14,20 @@ import { agentMode, isAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { resolveGitFlow } from 'src/lib/git-flow'
+import { integrationBranchOf, resolveGitFlow } from 'src/lib/git-flow'
 import { assertBaseBranchSwitchable, assertCleanCheckout, assertManagementContext } from 'src/lib/git-guard'
 import { logger } from 'src/lib/logger'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'
 import { isoDateSchema, validateOptionalIsoDate } from 'src/lib/release-date'
 import { InvalidReleaseNameError, displayLabel, validateName } from 'src/lib/release-id'
-import { createSingleRelease, getBaseBranch, prepareGitForRelease, releaseTypesOf } from 'src/lib/release-utils'
+import {
+  createSingleRelease,
+  getBaseBranch,
+  prepareGitForRelease,
+  releaseTypesOf,
+  returnToIntegrationBranch,
+} from 'src/lib/release-utils'
 import type { ReleaseCreationResult, ReleaseType } from 'src/lib/release-utils'
 import {
   NoPriorVersionsError,
@@ -484,21 +490,34 @@ export const releaseCreate = async (args: ReleaseCreateArgs) => {
   // prompt and of every mutation, which is the property that matters — a base branch held by
   // a linked worktree would otherwise surface as a raw `git switch` failure in the middle of
   // a batch, relabelled with advice about version uniqueness.
-  await assertBaseBranchSwitchable({
-    operation: 'create release',
-    base: getBaseBranch((entries[0] as ReleaseEntry).type, await resolveGitFlow()),
-  })
+  const flow = await resolveGitFlow()
+  const base = getBaseBranch((entries[0] as ReleaseEntry).type, flow)
+  const integrationBranch = integrationBranchOf(flow)
+
+  await assertBaseBranchSwitchable({ operation: 'create release', base })
+
+  // A hotfix run ends on the integration branch, not on its `main` base, so that branch has to be
+  // reachable too — checked here, before the confirm, rather than found out after the releases exist.
+  if (integrationBranch !== base) {
+    await assertBaseBranchSwitchable({ operation: 'create release', base: integrationBranch })
+  }
 
   await confirmReleases(entries, Boolean(confirmedCommand))
 
   const created: ReleaseCreationResult[] = []
   const failed: FailedRelease[] = []
 
-  for (const entry of entries) {
-    const { result, failure } = await executeOne({ entry, jiraConfig })
+  // Once for the whole run and in a `finally`: an entry that fails before its branch is cut (a
+  // refused pull, an existing branch, a Jira error) still leaves the checkout on its base branch.
+  try {
+    for (const entry of entries) {
+      const { result, failure } = await executeOne({ entry, jiraConfig })
 
-    if (result) created.push(result)
-    if (failure) failed.push(failure)
+      if (result) created.push(result)
+      if (failure) failed.push(failure)
+    }
+  } finally {
+    await returnToIntegrationBranch()
   }
 
   logFinalSummary(entries.length, created.length, failed.length)
@@ -527,7 +546,7 @@ export const releaseCreateMcpTool = defineMcpTool({
   requiresHumanConfirm: true,
   formProvider: releaseForm,
   description:
-    'Create one or more releases in a single call. Each entry in "releases" carries EITHER a "version" (semver or the literal token "next") OR a "name" (free-form kebab-case identifier) — exactly one is required and they are mutually exclusive. Each entry also has its own type (regular|hotfix, default regular) and optional description; all entries in one call must share the same type — mixed regular+hotfix batches are rejected (create them in separate invocations). For each release this tool switches to the appropriate base branch (dev for regular, main for hotfix; main for every release in a repo with "gitFlow": "main", which has no hotfix type), cuts the release branch (release/v<semver> for versions, release/<name> for names), opens a GitHub release PR, and creates the matching Jira fix version (v<semver> for versions, <name> for names). The literal token "next" auto-increments from the union of remote release branches and Jira fix versions (regular bumps minor + resets patch; hotfix bumps patch on the highest minor); multiple "next" tokens advance sequentially. Named releases never auto-bump and "next" is version-only. Must be run from the main repository checkout (not a linked worktree) on the matching base branch with a clean working tree. Omit "releases" and this server offers the human a form for ONE release (type, version/next/name, description); the accepted form feeds the confirm gate. A client that cannot render a form gets a gate with no releases — confirming it is refused, never guessed. Pass "releases" explicitly for a batch or when the human already named the release. Continues on per-release failure and reports successes/failures.',
+    'Create one or more releases in a single call. Each entry in "releases" carries EITHER a "version" (semver or the literal token "next") OR a "name" (free-form kebab-case identifier) — exactly one is required and they are mutually exclusive. Each entry also has its own type (regular|hotfix, default regular) and optional description; all entries in one call must share the same type — mixed regular+hotfix batches are rejected (create them in separate invocations). For each release this tool switches to the appropriate base branch (dev for regular, main for hotfix; main for every release in a repo with "gitFlow": "main", which has no hotfix type), cuts the release branch (release/v<semver> for versions, release/<name> for names), opens a GitHub release PR, and creates the matching Jira fix version (v<semver> for versions, <name> for names). When the run ends — any release type, success or failure — the checkout is switched to the integration branch (dev, or main under \"gitFlow\": \"main\"). The literal token "next" auto-increments from the union of remote release branches and Jira fix versions (regular bumps minor + resets patch; hotfix bumps patch on the highest minor); multiple "next" tokens advance sequentially. Named releases never auto-bump and "next" is version-only. Must be run from the main repository checkout (not a linked worktree) on the matching base branch with a clean working tree. Omit "releases" and this server offers the human a form for ONE release (type, version/next/name, description); the accepted form feeds the confirm gate. A client that cannot render a form gets a gate with no releases — confirming it is refused, never guessed. Pass "releases" explicitly for a batch or when the human already named the release. Continues on per-release failure and reports successes/failures.',
   inputSchema: {
     releases: z
       .array(

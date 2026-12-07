@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     assertCleanCheckout: vi.fn(),
     prepareGitForRelease: vi.fn(),
     createSingleRelease: vi.fn(),
+    returnToIntegrationBranch: vi.fn(),
   }
 })
 
@@ -43,6 +44,7 @@ vi.mock('src/lib/release-utils', async (importOriginal) => {
     ...actual,
     prepareGitForRelease: mocks.prepareGitForRelease,
     createSingleRelease: mocks.createSingleRelease,
+    returnToIntegrationBranch: mocks.returnToIntegrationBranch,
   }
 })
 

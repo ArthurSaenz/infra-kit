@@ -17,4 +17,5 @@ export {
   releaseTypeFromBase,
   releaseTypesOf,
   resolveReleaseBranch,
+  returnToIntegrationBranch,
 } from './release-utils'

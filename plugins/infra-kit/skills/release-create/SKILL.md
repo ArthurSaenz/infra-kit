@@ -35,7 +35,7 @@ work around.
 - **A clean working tree.** Uncommitted changes are refused; the human commits or stashes.
 - **No other worktree holding the base branch.** Regular releases branch off `dev`, hotfixes off
   `main` — or every release off `main` when `infra-kit.json` sets `"gitFlow": "main"`, which has no
-  hotfix type (`--hotfix` is refused there). If a linked worktree has that branch checked out, the command refuses and names the path.
+  hotfix type (`--hotfix` is refused there). If a linked worktree has that branch checked out, the command refuses and names the path. A hotfix run checks `dev` the same way, because the run ends there.
 - **Jira configured.** Every release gets a matching fix version, so `JIRA_BASE_URL`,
   `JIRA_EMAIL`, `JIRA_PROJECT_ID` and `JIRA_TOKEN` (or `JIRA_API_TOKEN`) must be loaded for this
   session (`/infra-kit:session <env>` or `ik env-load` in the terminal that launched Claude Code);
@@ -43,7 +43,9 @@ work around.
   before anything is cut.
 
 **You do not have to already be on the base branch.** The command runs `git fetch origin`,
-`git switch <base>` and `git pull --ff-only` itself. That is a real side effect on the human's
+`git switch <base>` and `git pull --ff-only` itself. When the run is over — every release type,
+success or failure — it switches the checkout to the integration branch (`dev`, or `main` under
+`"gitFlow": "main"`), so a hotfix run also ends on `dev`. That is a real side effect on the human's
 checkout: say so before the approved run.
 
 ## 2. Preview, approve, re-run

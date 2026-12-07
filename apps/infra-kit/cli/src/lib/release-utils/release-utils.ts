@@ -12,7 +12,7 @@ import {
 } from 'src/integrations/jira'
 import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { PRODUCTION_BRANCH, resolveGitFlow } from 'src/lib/git-flow'
+import { PRODUCTION_BRANCH, integrationBranchOf, resolveGitFlow } from 'src/lib/git-flow'
 import type { GitFlow } from 'src/lib/git-flow'
 import { lsRemoteHead } from 'src/lib/git-utils/merge-refs'
 import { logger } from 'src/lib/logger'
@@ -163,6 +163,32 @@ export const prepareGitForRelease = async (type: ReleaseType = 'regular'): Promi
   }
 
   return (await git`git rev-parse HEAD`).stdout.trim()
+}
+
+/**
+ * Put the operator's checkout on the integration branch (`dev`, or `main` under `"gitFlow": "main"`)
+ * once a `release create` run is over, whatever the release type and whether it succeeded.
+ *
+ * A hotfix is cut from `main`, but day-to-day work continues on the integration branch. Never
+ * throws: it runs from a `finally`, where a throw would replace the run's own error, so a refused
+ * switch is reported as a warning carrying git's reason.
+ */
+export const returnToIntegrationBranch = async (): Promise<void> => {
+  let branch: string
+
+  try {
+    branch = integrationBranchOf(await resolveGitFlow())
+  } catch (error) {
+    logger.warn(`Could not resolve the integration branch after the release: ${String(error)}`)
+
+    return
+  }
+
+  const switched = await $({ quiet: true, nothrow: true })`git switch ${branch}`
+
+  if (switched.exitCode !== 0) {
+    logger.warn(`Could not switch back to ${branch} after the release: ${switched.stderr.trim()}`)
+  }
 }
 
 interface CreateSingleReleaseArgs {

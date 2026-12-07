@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
     assertCleanCheckout: vi.fn(),
     prepareGitForRelease: vi.fn(),
     createSingleRelease: vi.fn(),
+    returnToIntegrationBranch: vi.fn(),
+    resolveGitFlow: vi.fn(),
   }
 })
 
@@ -31,6 +33,12 @@ vi.mock('src/lib/git-guard', () => {
   }
 })
 
+vi.mock('src/lib/git-flow', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/lib/git-flow')>()
+
+  return { ...actual, resolveGitFlow: mocks.resolveGitFlow }
+})
+
 vi.mock('src/lib/release-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('src/lib/release-utils')>()
 
@@ -38,6 +46,7 @@ vi.mock('src/lib/release-utils', async (importOriginal) => {
     ...actual,
     prepareGitForRelease: mocks.prepareGitForRelease,
     createSingleRelease: mocks.createSingleRelease,
+    returnToIntegrationBranch: mocks.returnToIntegrationBranch,
   }
 })
 
@@ -78,6 +87,7 @@ beforeEach(() => {
   mocks.assertManagementContext.mockResolvedValue(undefined)
   mocks.assertBaseBranchSwitchable.mockResolvedValue(undefined)
   mocks.assertCleanCheckout.mockResolvedValue(undefined)
+  mocks.resolveGitFlow.mockResolvedValue('dev')
   confirmMock.mockResolvedValue(undefined)
 })
 
@@ -185,6 +195,55 @@ describe('releaseCreate — batch behaviour around the per-entry guard', () => {
     await releaseCreate({ releases: [parseReleaseSpec('1.2.5')], confirmedCommand: true })
 
     expect(mocks.createSingleRelease.mock.calls[0]?.[0]).not.toHaveProperty('releaseDate')
+  })
+
+  it('returns to the integration branch once, after every entry has run', async () => {
+    await releaseCreate({ releases, confirmedCommand: true })
+
+    const returnOrder = mocks.returnToIntegrationBranch.mock.invocationCallOrder[0] as number
+    const lastCreateOrder = mocks.createSingleRelease.mock.invocationCallOrder.at(-1) as number
+
+    expect(mocks.returnToIntegrationBranch).toHaveBeenCalledTimes(1)
+    expect(lastCreateOrder).toBeLessThan(returnOrder)
+  })
+
+  // An entry that fails before its branch is cut (a refused pull, a Jira error) never reaches the
+  // branch cut's own cleanup, so only the run-level `finally` brings the checkout back.
+  it('returns to the integration branch when every entry fails before its branch is cut', async () => {
+    mocks.prepareGitForRelease.mockRejectedValue(new Error('local main has diverged'))
+
+    const result = await releaseCreate({ releases, confirmedCommand: true })
+
+    expect(result.structuredContent.failureCount).toBe(2)
+    expect(mocks.returnToIntegrationBranch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not move the checkout when the operator declines the confirm', async () => {
+    confirmMock.mockRejectedValue(new Error('declined'))
+
+    await expect(releaseCreate({ releases, confirmedCommand: true })).rejects.toThrow(/declined/)
+    expect(mocks.returnToIntegrationBranch).not.toHaveBeenCalled()
+  })
+
+  // A hotfix is cut from `main` but ends on `dev`, so both must be free of linked worktrees before
+  // the operator approves anything.
+  it('checks both main and dev are switchable before a hotfix run', async () => {
+    await releaseCreate({ releases: [{ version: '1.2.4', type: 'hotfix' as const }], confirmedCommand: true })
+
+    const bases = mocks.assertBaseBranchSwitchable.mock.calls.map((call) => {
+      return (call[0] as { base: string }).base
+    })
+
+    expect(bases).toEqual(['main', 'dev'])
+  })
+
+  it('checks the base branch only once when it is the integration branch', async () => {
+    mocks.resolveGitFlow.mockResolvedValue('main')
+
+    await releaseCreate({ releases, confirmedCommand: true })
+
+    expect(mocks.assertBaseBranchSwitchable).toHaveBeenCalledTimes(1)
+    expect(mocks.assertBaseBranchSwitchable).toHaveBeenCalledWith(expect.objectContaining({ base: 'main' }))
   })
 })
 
