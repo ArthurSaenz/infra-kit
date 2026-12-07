@@ -26,9 +26,9 @@ import { commitMerge, handOffBranches } from '../resolution'
 // Each test drives ~130 real git spawns through the code under test (counted with a PATH shim on the AC 13
 // test, 2026-11-03) — that is the product's own work, not fixture cost. Measured per test: max 2.2s
 // alone, 2.5s inside a full cli run, and past the 5s default whenever other packages' qa (or another
-// session's) shares the machine, which reddened every full qa on 2026-09-27, 10-13 and 11-03. 15s is
-// ~6x the alone maximum: room for contention, still a hang detector.
-vi.setConfig({ testTimeout: 15_000 })
+// session's) shares the machine, which reddened every full qa on 2026-09-27, 10-13 and 11-03. A 15s
+// override here then timed out five tests at load 48 (2026-12-07), so the file takes the suite-wide
+// 30s `testTimeout` from vitest.config.ts: room for contention, still a hang detector.
 
 vi.mock('src/integrations/gh', () => {
   return { getReleasePRsWithInfo: vi.fn() }

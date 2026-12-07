@@ -56,7 +56,11 @@ const readLog = <T>(file: string): T[] => {
     })
 }
 
-const build = (extraEnv: NodeJS.ProcessEnv = {}, readyTimeoutMs = 5000): Upstream => {
+// Headroom for the handshake only: the tests that exercise the ready deadline pass 300 ms. Under a
+// loaded full suite the fake server's own node boot has missed 5 s.
+const READY_MS = 30_000
+
+const build = (extraEnv: NodeJS.ProcessEnv = {}, readyTimeoutMs = READY_MS): Upstream => {
   const upstream = createUpstream(spec(), {
     readyTimeoutMs,
     extraEnv: {
@@ -200,7 +204,7 @@ describe('id namespace (N1)', () => {
     const relayed: unknown[] = []
 
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       extraEnv: { FAKE_SPAWN_LOG: path.join(dir, 'spawns.jsonl'), FAKE_METHOD_LOG: path.join(dir, 'methods.jsonl') },
       onServerMessage: (message) => {
         relayed.push(message)
@@ -219,7 +223,7 @@ describe('id namespace (N1)', () => {
     const relayed: { method?: string }[] = []
 
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       extraEnv: { FAKE_TAG: 'srv' },
       onServerMessage: (message) => {
         relayed.push(message)
@@ -297,7 +301,7 @@ describe('swap safety (D6)', () => {
 describe('per-request deadline', () => {
   it('errors a request the child accepts and then never answers, instead of hanging forever', async () => {
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       // The handshake succeeds; only the later call is swallowed. Before this deadline
       // existed the caller waited for the rest of the session with nothing to rescue it.
       requestTimeoutMs: 300,
@@ -318,7 +322,7 @@ describe('per-request deadline', () => {
 describe('child environment', () => {
   it('deletes the env file’s non-Grafana names from the inherited environment', async () => {
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       extraEnv: {
         FAKE_SPAWN_LOG: path.join(dir, 'spawns.jsonl'),
         FAKE_LEAK_PROBE: 'HULYO_MONGODB_CONNECTION',
@@ -346,7 +350,7 @@ describe('server-initiated requests', () => {
     const relayed: { method?: string }[] = []
 
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       onServerMessage: (message) => {
         relayed.push(message)
       },
@@ -369,7 +373,7 @@ describe('server-initiated requests', () => {
 describe('child environment — what must survive redaction', () => {
   it('keeps PATH even when the env file names it, or the spawn would ENOENT', async () => {
     const upstream = createUpstream(spec(), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       extraEnv: { FAKE_SPAWN_LOG: path.join(dir, 'spawns.jsonl') },
       // PATH is set by the shim itself immediately before the redaction loop; without
       // the never-strip set this deletes it again and the child cannot start.
@@ -409,7 +413,7 @@ describe('the respawn key is every listed variable', () => {
 describe('unset', () => {
   it('forces the named variables EMPTY in the child even when the parent has them', async () => {
     const upstream = createUpstream(spec({ unset: ['GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE'] }), {
-      readyTimeoutMs: 5000,
+      readyTimeoutMs: READY_MS,
       extraEnv: {
         FAKE_SPAWN_LOG: path.join(dir, 'spawns.jsonl'),
         FAKE_LEAK_PROBE: 'GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE',
