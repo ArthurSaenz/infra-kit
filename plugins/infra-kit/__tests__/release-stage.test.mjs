@@ -16,6 +16,16 @@ test('S1: a 409 for a version this release already staged passes the step', () =
   assert.equal(isAlreadyStaged(output), true)
 })
 
+test('S1b: the 409 npm actually sends for a version that awaits approval passes the step', () => {
+  // Verbatim from Release run 47788949075, a re-run after the first run had staged config.
+  const output = [
+    'npm error code E409',
+    'npm error 409 Conflict - POST https://registry.npmjs.org/-/stage/package/@slip-stream-kit%2fconfig - Cannot stage previously published version "0.55.0".',
+  ].join('\n')
+
+  assert.equal(isAlreadyStaged(output), true)
+})
+
 test('S2: an auth error that mentions staged packages fails the step', () => {
   const output = [
     'npm error code E403',

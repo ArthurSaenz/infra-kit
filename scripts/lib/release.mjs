@@ -86,10 +86,10 @@ export const isPublished = async (name, version) => {
 
 /**
  * Whether a failed `npm stage publish` only says this version is already staged (a re-run after a
- * later package failed). npm answers that with `E409` and "Cannot publish over previously staged
- * version"; both must be present, so an auth or permission error that merely mentions staging
- * still fails the step.
+ * later package failed). npm answers that with `E409` and, for a version still awaiting approval,
+ * "Cannot stage previously published version" (run 47788949075; the registry had no 0.55.0 yet).
+ * Both must be present, so an auth or permission error that merely mentions staging still fails.
  */
 export const isAlreadyStaged = (npmOutput) => {
-  return /\bE409\b/.test(npmOutput) && /previously staged/i.test(npmOutput)
+  return /\bE409\b/.test(npmOutput) && /previously (staged|published) version/i.test(npmOutput)
 }
