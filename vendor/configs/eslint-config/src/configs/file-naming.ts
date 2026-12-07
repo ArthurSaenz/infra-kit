@@ -8,13 +8,13 @@ import type { ConfigRules } from '../types.js'
 const KEBAB_PART = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const LOCALE_FOLDER = /^[a-z]{2}[-_][A-Z]{2}$/
 // The backend handler layers: the names are fixed by `serverless.yml` handler paths and the be-architect tree.
-const FIXED_FOLDERS = new Set(['lambda_controllers', 'server_controllers'])
+const FIXED_FOLDERS = new Set(['controllers_lambda', 'controllers_server'])
 
 /**
  * Whether a folder name is kebab-case, or a name a tool or framework fixes: dotfolders, `__tests__`-style
  * tooling folders, `$param` / `@param` route segments and scoped-package mocks (`__mocks__/@aws-sdk`).
  * Route syntax around a name is stripped before the check: `_pathless`, `-ignored`, `(group)`, `[id]`,
- * `{-$optional}`, `posts_`, and the `[_]` escape. `lambda_controllers` and `server_controllers` are exempt by name. Dot-separated parts (`popup.legacy`) are checked one by
+ * `{-$optional}`, `posts_`, and the `[_]` escape. `controllers_lambda` and `controllers_server` are exempt by name. Dot-separated parts (`popup.legacy`) are checked one by
  * one, except `$param` parts (`posts.$postId`). Locale folders (`pt-BR`, `en_US`) are exempt.
  *
  * @example

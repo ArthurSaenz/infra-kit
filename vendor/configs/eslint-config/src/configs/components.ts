@@ -25,4 +25,10 @@ export const wlComponentsRecommended: TypedFlatConfigItem[] = [
     ignores: GLOB_TS_DOC_EXCLUDE,
     rules: { '@wl/max-jsdoc-lines': 'error' } as ConfigRules,
   },
+  // The preset ships it at `warn`, and consumers lint with `--quiet`, so a warning never reaches CI.
+  {
+    name: 'wl/no-inline-constructor-args-error',
+    files: ['**/*.{ts,js,mts,cts,mjs,cjs}'],
+    rules: { '@wl/no-inline-constructor-args': 'error' } as ConfigRules,
+  },
 ]

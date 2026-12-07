@@ -6,7 +6,7 @@ import type { ConfigRules } from '../types.js'
 import { publicApiPatterns } from './base.js'
 import { isE2eSourceFile } from './e2e-boundaries.js'
 
-/** Frontend-only code. Backends keep `services/` + `lambda_controllers/` + `server_controllers/`, so none of these folders occur there. */
+/** Frontend-only code. Backends keep `services/` + `controllers_lambda/` + `controllers_server/`, so none of these folders occur there. */
 const GLOB_FE = ['**/*.tsx', '**/{features,components,containers,pages,routes,entities}/**/*.ts']
 
 /** Where the app is allowed to touch the platform directly: its http layer, env module and bootstrap. */

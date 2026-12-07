@@ -32,7 +32,7 @@ describe('file naming: kebab-case is required', () => {
     expectFlagged(await naming('src/fastify_controllers/get.ts'), 'wl-config/folder-case', '`fastify_controllers`')
   })
 
-  it.each(['lambda_controllers', 'server_controllers'])(
+  it.each(['controllers_lambda', 'controllers_server'])(
     'accepts the backend handler layer %s by name',
     async (folder) => {
       const ruleIds = (await naming(`src/${folder}/get.ts`)).map((message) => {
@@ -97,8 +97,8 @@ describe('file naming: folder classification', () => {
     ['pt-BR', true],
     ['en_US', true],
     ['pt-br-BR', false],
-    ['lambda_controllers', true],
-    ['server_controllers', true],
+    ['controllers_lambda', true],
+    ['controllers_server', true],
     ['fastify_controllers', false],
   ])('%s -> %s', (name, expected) => {
     expect(isKebabFolder(name)).toBe(expected)
