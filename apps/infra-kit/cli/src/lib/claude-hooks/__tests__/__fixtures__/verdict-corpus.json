@@ -2346,6 +2346,15 @@
           },
           "stderr": ""
         }
+      },
+      "expectChange": "bare-env-time",
+      "after": {
+        "bash-deploy": {
+          "exit": 0,
+          "verdict": "allow",
+          "stdout": "",
+          "stderr": ""
+        }
       }
     },
     {
@@ -2606,6 +2615,15 @@
           },
           "stderr": ""
         }
+      },
+      "expectChange": "bare-env-time",
+      "after": {
+        "bash-deploy": {
+          "exit": 0,
+          "verdict": "allow",
+          "stdout": "",
+          "stderr": ""
+        }
       }
     },
     {
@@ -2631,6 +2649,15 @@
               "permissionDecisionReason": "block-deploy: command consumed entirely by prefix stripping — failing closed."
             }
           },
+          "stderr": ""
+        }
+      },
+      "expectChange": "bare-env-time",
+      "after": {
+        "bash-deploy": {
+          "exit": 0,
+          "verdict": "allow",
+          "stdout": "",
           "stderr": ""
         }
       }
@@ -3242,6 +3269,21 @@
           "exit": 0,
           "verdict": "allow",
           "stdout": "",
+          "stderr": ""
+        }
+      },
+      "expectChange": "deploy-workflow-run",
+      "after": {
+        "bash-deploy": {
+          "exit": 0,
+          "verdict": "deny",
+          "stdout": {
+            "hookSpecificOutput": {
+              "hookEventName": "PreToolUse",
+              "permissionDecision": "deny",
+              "permissionDecisionReason": "BLOCKED by deploy guard: `gh workflow run` names a deploy workflow, or one by numeric id — a raw dispatch skips the deploy rules infra-kit enforces (prod included).\n\nNo `/infra-kit:*` skills in this session? In a terminal: `infra-kit setup` (updates the plugin) or\n`claude plugin update infra-kit@infra-kit --scope project`, then restart Claude Code at the repo root.\n\nDeploying to a non-prod environment IS allowed — but it goes through infra-kit,\nwhich enforces the deploy rules:\n    ik release deploy-all --json --agent          # dev / stage / personal envs\n    ik release deploy-selected --json --agent     # a subset of services\nBoth preview the plan and exit; re-run the same argv with --yes to execute.\n\nprod is DELIVERED, never deployed ad-hoc — and delivery is a human's call:\n    ik release deliver                            # run by a human, in their terminal\n\nReading workflow state is allowed: gh run list / view / watch, gh workflow view."
+            }
+          },
           "stderr": ""
         }
       }
@@ -6683,6 +6725,15 @@
               "permissionDecisionReason": "block-deploy: command consumed entirely by prefix stripping — failing closed."
             }
           },
+          "stderr": ""
+        }
+      },
+      "expectChange": "bare-env-time",
+      "after": {
+        "bash-deploy": {
+          "exit": 0,
+          "verdict": "allow",
+          "stdout": "",
           "stderr": ""
         }
       }

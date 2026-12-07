@@ -67,13 +67,23 @@ describe('parseEvent', () => {
         tool_name: 'Edit',
         tool_input: { file_path: '/a', command: 'ls' },
         message: 'm',
-        task_subject: 't',
+        agent_type: 'executor',
+        agent_transcript_path: '/t.jsonl',
+        stop_hook_active: true,
       }),
     )
 
     expect(parsed).toMatchObject({
       ok: true,
-      event: { toolName: 'Edit', filePath: '/a', command: 'ls', message: 'm', taskSubject: 't' },
+      event: {
+        toolName: 'Edit',
+        filePath: '/a',
+        command: 'ls',
+        message: 'm',
+        agentType: 'executor',
+        agentTranscriptPath: '/t.jsonl',
+        stopHookActive: true,
+      },
     })
   })
 

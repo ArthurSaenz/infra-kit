@@ -64,7 +64,7 @@ describe('settings commands', () => {
     expect(laneCommand(laneSpec('edit-protect'))).toBe(EDIT_PROTECT_GUARD)
   })
 
-  it.each(['bash-advise', 'edit-check', 'task-qa'] as const)('spawns open lane %s directly', (lane) => {
+  it.each(['bash-advise', 'edit-check', 'subagent-qa'] as const)('spawns open lane %s directly', (lane) => {
     expect(laneCommand(laneSpec(lane))).toBe(`ik-hook ${lane}`)
   })
 })
@@ -85,7 +85,7 @@ describe('owned hooks block', () => {
       PostToolUse: [
         { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'ik-hook edit-check', timeout: 90 }] },
       ],
-      TaskCompleted: [{ hooks: [{ type: 'command', command: 'ik-hook task-qa', timeout: 600 }] }],
+      SubagentStop: [{ hooks: [{ type: 'command', command: 'ik-hook subagent-qa', timeout: 600 }] }],
     })
   })
 

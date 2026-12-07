@@ -213,7 +213,11 @@ describe.each(CLOSED_LANES)('launcher %s — protocol translation (S-4)', (lane)
 
     const allowLine = printLines([protocolLine(lane, 'allow')])
     const script = `cat > '${capture}'; ${allowLine}`
-    const result = runLauncher(launcher, lane, { input: EVENT, path: `${fakeBinDir(script)}:/usr/bin:/bin` })
+
+    const result = runLauncher(launcher, lane, {
+      input: EVENT,
+      path: `${fakeBinDir(script, { drainStdin: false })}:/usr/bin:/bin`,
+    })
 
     expect(result.status).toBe(0)
     expect(readFileSync(capture, 'utf8'), 'the bin saw an empty event — fd 0 was not forwarded via `input`').toBe(EVENT)

@@ -20,7 +20,7 @@ import {
   readWaits,
   startGate,
   waitFor,
-} from '../../task-qa/__tests__/helpers/qa-fixture'
+} from '../../subagent-qa/__tests__/helpers/qa-fixture'
 import { runEditPipeline } from '../pipeline'
 import { resolveBin, runStage } from '../run-stage'
 import { makeEditFixture } from './helpers/edit-fixture'
@@ -129,10 +129,10 @@ describe('process containment', () => {
     }
   })
 
-  // The harness spawns `ik-hook task-qa` through the pnpm global shim, a `/bin/sh` script that
+  // The harness spawns `ik-hook subagent-qa` through the pnpm global shim, a `/bin/sh` script that
   // `exec`s node. The signal lands on that pid, so the gate's forwarding must work from there.
   it(
-    'sIGTERM to a shim-started `ik-hook task-qa` kills qa’s group and logs "interrupted"',
+    'sIGTERM to a shim-started `ik-hook subagent-qa` kills qa’s group and logs "interrupted"',
     { timeout: 60_000 },
     async () => {
       const project = makeHangingProject({ withGrandchild: false })
@@ -142,7 +142,7 @@ describe('process containment', () => {
       try {
         const pending = startGate(
           shim,
-          ['task-qa'],
+          ['subagent-qa'],
           gateEnv({ CLAUDE_PROJECT_DIR: project.dir, CLAUDE_HOOK_LOG_DIR: logDir, CLAUDE_HOOK_QA_GRACE_MS: '500' }),
         )
 

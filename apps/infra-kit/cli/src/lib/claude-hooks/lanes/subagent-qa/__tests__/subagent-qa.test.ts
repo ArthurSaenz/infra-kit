@@ -1,5 +1,5 @@
 // The gate is the sole test signal, so what it SAYS when qa fails is load-bearing. The real
-// `pnpm run qa` is never invoked: each case points the built `ik-hook task-qa` at a scratch project
+// `pnpm run qa` is never invoked: each case points the built `ik-hook subagent-qa` at a scratch project
 // with a fake `qa` script. Serial (vitest.config.ts): the deadline and reaping cases own real
 // process groups.
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -45,7 +45,7 @@ const qaLockPath = (dir: string): string => {
   return join(dir, 'node_modules', '.cache', 'claude-qa.lock')
 }
 
-describe('task-qa verdicts', { timeout: 60_000 }, () => {
+describe('subagent-qa verdicts', { timeout: 60_000 }, () => {
   // The whole point of capturing qa's output instead of letting it stream.
   it("reports the failing check's own output, not a generic sentence", () => {
     const project = makeScratchProject('echo "src/x.ts(4,7): error TS2322: nope" && exit 1')
@@ -53,9 +53,9 @@ describe('task-qa verdicts', { timeout: 60_000 }, () => {
     try {
       const res = runGateSync(entryPath, gateEnv({ CLAUDE_PROJECT_DIR: project.dir }))
 
-      expect(res.status, 'a failing qa must block completion').toBe(2)
+      expect(res.status, 'a failing qa must keep the subagent from stopping').toBe(2)
       expect(res.stderr).toMatch(/TS2322/)
-      expect(res.stderr).toContain('QA failed. Fix before completing: the probe task')
+      expect(res.stderr).toContain('QA failed. Fix it before you stop (subagent: executor).')
       expect(res.stderr, 'and it must say how to re-run the whole thing').toMatch(/pnpm run qa/)
       expect(res.stdout).toBe('')
     } finally {
@@ -63,7 +63,7 @@ describe('task-qa verdicts', { timeout: 60_000 }, () => {
     }
   })
 
-  // As the legacy gate: an empty or malformed event only loses the task subject; qa still judges.
+  // As the legacy gate: an empty or malformed event only loses the subagent's type; qa still judges.
   it.each(['', '{bad'])('still runs qa on the event %j', (input) => {
     const project = makeScratchProject('echo QA_RAN_ON_A_BAD_EVENT && exit 1')
 
@@ -71,7 +71,7 @@ describe('task-qa verdicts', { timeout: 60_000 }, () => {
       const res = runGateSync(entryPath, gateEnv({ CLAUDE_PROJECT_DIR: project.dir }), input)
 
       expect(res.status).toBe(2)
-      expect(res.stderr).toContain('QA failed. Fix before completing: \n')
+      expect(res.stderr).toContain('QA failed. Fix it before you stop.\n')
       expect(res.stderr).toMatch(/QA_RAN_ON_A_BAD_EVENT/)
     } finally {
       project.cleanup()
@@ -128,7 +128,105 @@ describe('task-qa verdicts', { timeout: 60_000 }, () => {
     }
   })
 
-  // A leaked lock would refuse every subsequent completion until staleMs (fifteen minutes) elapsed.
+  // A transcript is one JSON object per line; a tool call is a `tool_use` block of an assistant message.
+  const transcriptOf = (dir: string, tools: readonly string[], tail = ''): string => {
+    const lines = tools.map((name) => {
+      return JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 'toolu_1', name }] } })
+    })
+
+    const path = join(dir, 'agent.jsonl')
+
+    // The result line names an edit tool in plain text: only a `tool_use` block may count.
+    writeFileSync(
+      path,
+      [...lines, JSON.stringify({ type: 'user', message: { content: 'ran "name":"Edit"' } }), tail].join('\n'),
+    )
+
+    return path
+  }
+
+  const stopEvent = (fields: Record<string, unknown>): string => {
+    return JSON.stringify({ hook_event_name: 'SubagentStop', agent_type: 'Explore', ...fields })
+  }
+
+  // A read-only subagent cannot have broken qa, and a failure would hand it a fix it has no tool for.
+  it.each([[['Read', 'Grep', 'Bash']], [[]]])('skips qa for a subagent whose transcript calls only %j', (tools) => {
+    const project = makeScratchProject('echo QA_MUST_NOT_RUN && exit 1')
+    const logDir = freshLogDir()
+
+    try {
+      const input = stopEvent({ agent_transcript_path: transcriptOf(project.dir, tools) })
+
+      const res = runGateSync(
+        entryPath,
+        gateEnv({ CLAUDE_PROJECT_DIR: project.dir, CLAUDE_HOOK_LOG_DIR: logDir }),
+        input,
+      )
+
+      expect(res).toMatchObject({ status: 0, stdout: '', stderr: '' })
+      expect(readWaits(logDir)).toMatchObject([{ event: 'skip', reason: 'no-edits', agentType: 'Explore' }])
+    } finally {
+      rmSync(logDir, { recursive: true, force: true })
+      project.cleanup()
+    }
+  })
+
+  it.each(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])(
+    'runs qa for a subagent whose transcript calls %s',
+    (tool) => {
+      const project = makeScratchProject('echo QA_RAN && exit 1')
+
+      try {
+        // A cut-short last line, as a concurrent append leaves it, must not hide the call above it.
+        const input = stopEvent({ agent_transcript_path: transcriptOf(project.dir, ['Read', tool], '{"type":"assist') })
+        const res = runGateSync(entryPath, gateEnv({ CLAUDE_PROJECT_DIR: project.dir }), input)
+
+        expect(res.status).toBe(2)
+        expect(res.stderr).toMatch(/QA_RAN/)
+      } finally {
+        project.cleanup()
+      }
+    },
+  )
+
+  // The gate runs when it cannot tell: a missing transcript must never read as "edited nothing".
+  it('runs qa when the transcript cannot be read', () => {
+    const project = makeScratchProject('echo QA_RAN && exit 1')
+
+    try {
+      const input = stopEvent({ agent_transcript_path: join(project.dir, 'absent.jsonl') })
+
+      expect(runGateSync(entryPath, gateEnv({ CLAUDE_PROJECT_DIR: project.dir }), input).status).toBe(2)
+    } finally {
+      project.cleanup()
+    }
+  })
+
+  // One round of feedback: a second block on a qa the subagent cannot fix would never end.
+  it('does not run qa again for a subagent a stop hook already blocked', () => {
+    const project = makeScratchProject('echo QA_MUST_NOT_RUN && exit 1')
+    const logDir = freshLogDir()
+
+    try {
+      const input = stopEvent({ stop_hook_active: true, agent_transcript_path: transcriptOf(project.dir, ['Edit']) })
+
+      const res = runGateSync(
+        entryPath,
+        gateEnv({ CLAUDE_PROJECT_DIR: project.dir, CLAUDE_HOOK_LOG_DIR: logDir }),
+        input,
+      )
+
+      expect(res.status).toBe(0)
+      expect(res.stderr).toMatch(/already got one qa failure/)
+      expect(res.stderr).not.toMatch(/QA_MUST_NOT_RUN/)
+      expect(readWaits(logDir)).toMatchObject([{ event: 'skip', reason: 'stop-hook-active' }])
+    } finally {
+      rmSync(logDir, { recursive: true, force: true })
+      project.cleanup()
+    }
+  })
+
+  // A leaked lock would refuse every subsequent subagent until staleMs (fifteen minutes) elapsed.
   it('releases the qa lock even when qa fails', () => {
     const project = makeScratchProject('exit 1')
 
@@ -141,7 +239,7 @@ describe('task-qa verdicts', { timeout: 60_000 }, () => {
   })
 })
 
-describe('task-qa lock', { timeout: 60_000 }, () => {
+describe('subagent-qa lock', { timeout: 60_000 }, () => {
   // SKIPS rather than refuses: a peer's lock used to fail a task that was itself fine. The scratch qa
   // FAILS on purpose — a passing one produces no output, so "did not run qa" would hold regardless.
   // The env seam floors at 1 s, so this waits 1 s, not 0.
@@ -173,7 +271,7 @@ describe('task-qa lock', { timeout: 60_000 }, () => {
 
     const pending = startGate(
       process.execPath,
-      [entryPath, 'task-qa'],
+      [entryPath, 'subagent-qa'],
       gateEnv({ CLAUDE_PROJECT_DIR: project.dir, CLAUDE_HOOK_LOCK_WAIT_MS: '10000' }),
     )
 
@@ -233,7 +331,7 @@ describe('task-qa lock', { timeout: 60_000 }, () => {
   })
 })
 
-describe('task-qa wait log', { timeout: 60_000 }, () => {
+describe('subagent-qa wait log', { timeout: 60_000 }, () => {
   it('logs a start and an end record with the qa outcome, stamped impl and cliVersion', () => {
     for (const [script, outcome] of [
       ['exit 0', 'ran'],
@@ -324,11 +422,11 @@ describe('task-qa wait log', { timeout: 60_000 }, () => {
   })
 })
 
-describe('task-qa deadline', { timeout: 60_000 }, () => {
+describe('subagent-qa deadline', { timeout: 60_000 }, () => {
   // Successor of the settings.json reader: the lane table owns the harness timeout now.
   it('leaves the harness room: 600 s minus margin minus grace', () => {
-    expect(laneSpec('task-qa').timeout).toBe(600)
-    expect(HARNESS_MS).toBe(laneSpec('task-qa').timeout! * 1000)
+    expect(laneSpec('subagent-qa').timeout).toBe(600)
+    expect(HARNESS_MS).toBe(laneSpec('subagent-qa').timeout! * 1000)
     expect(MARGIN_MS).toBe(20_000)
     expect(GRACE_MS).toBe(10_000)
     expect(QA_DEADLINE_MS).toBe(HARNESS_MS - MARGIN_MS - GRACE_MS)
@@ -395,7 +493,7 @@ describe('task-qa deadline', { timeout: 60_000 }, () => {
     try {
       const pending = startGate(
         process.execPath,
-        [entryPath, 'task-qa'],
+        [entryPath, 'subagent-qa'],
         gateEnv({ CLAUDE_PROJECT_DIR: project.dir, CLAUDE_HOOK_LOG_DIR: logDir, CLAUDE_HOOK_QA_GRACE_MS: '500' }),
       )
 
@@ -450,7 +548,7 @@ describe('task-qa deadline', { timeout: 60_000 }, () => {
 
       const pending = startGate(
         process.execPath,
-        [entryPath, 'task-qa'],
+        [entryPath, 'subagent-qa'],
         gateEnv({
           CLAUDE_PROJECT_DIR: project.dir,
           CLAUDE_HOOK_QA_DEADLINE_MS: '4000',
@@ -482,7 +580,7 @@ describe('task-qa deadline', { timeout: 60_000 }, () => {
 describe('lock call sites (successor of the settings.json staleMs reader)', () => {
   // PER CALL SITE, not global: quantifying over constants passes while a 600 s site sits on a 120 s
   // staleMs. Each site spreads its lane's exported lock constant, so the constant IS the site.
-  const SITES = { 'edit-check': EDIT_LOCK, 'task-qa': QA_LOCK } as const
+  const SITES = { 'edit-check': EDIT_LOCK, 'subagent-qa': QA_LOCK } as const
 
   it('every acquireLock call site has staleMs above its own lane timeout', () => {
     // DISCOVERED, never hardcoded: a fixed list lets a new call site pass in silence.

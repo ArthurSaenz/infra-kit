@@ -60,12 +60,17 @@ export const copyLauncher = (options: { timeoutMs?: number } = {}): string => {
   return path
 }
 
-/** A directory holding one executable `ik-hook` written as a `/bin/sh` script. */
-export const fakeBinDir = (script: string, options: { mode?: number } = {}): string => {
+/**
+ * A directory holding one executable `ik-hook` written as a `/bin/sh` script. The script drains stdin
+ * first, as the real bin does: a fake that exits before the launcher has written the event makes
+ * `spawnSync` report EPIPE under load, and the deny then names the pipe instead of the exit under test.
+ */
+export const fakeBinDir = (script: string, options: { mode?: number; drainStdin?: boolean } = {}): string => {
   const dir = tempDir('bin')
   const bin = join(dir, 'ik-hook')
+  const drain = options.drainStdin === false ? '' : 'cat >/dev/null\n'
 
-  writeFileSync(bin, `#!/bin/sh\n${script}\n`)
+  writeFileSync(bin, `#!/bin/sh\n${drain}${script}\n`)
   chmodSync(bin, options.mode ?? 0o755)
 
   return dir
@@ -73,7 +78,7 @@ export const fakeBinDir = (script: string, options: { mode?: number } = {}): str
 
 /** The `ik-hook` a pnpm shim provides: an executable that execs node on the built entry. */
 export const shimBinDir = (entryPath: string): string => {
-  return fakeBinDir(`exec "${process.execPath}" "${entryPath}" "$@"`)
+  return fakeBinDir(`exec "${process.execPath}" "${entryPath}" "$@"`, { drainStdin: false })
 }
 
 export const runLauncher = (

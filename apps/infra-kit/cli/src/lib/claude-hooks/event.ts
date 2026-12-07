@@ -5,7 +5,12 @@ export interface HookEvent {
   command: string
   filePath: string
   message: string
-  taskSubject: string
+  /** `SubagentStop`: the subagent's type, e.g. `Explore`. */
+  agentType: string
+  /** `SubagentStop`: the subagent's own JSONL transcript. */
+  agentTranscriptPath: string
+  /** `Stop` / `SubagentStop`: `true` when the agent already continues because a stop hook blocked it. */
+  stopHookActive: boolean
   raw: Record<string, unknown>
 }
 
@@ -46,7 +51,9 @@ export const parseEvent = (text: string): EventParse => {
       command: stringField(toolInput, 'command'),
       filePath: stringField(toolInput, 'file_path'),
       message: stringField(data, 'message'),
-      taskSubject: stringField(data, 'task_subject'),
+      agentType: stringField(data, 'agent_type'),
+      agentTranscriptPath: stringField(data, 'agent_transcript_path'),
+      stopHookActive: data.stop_hook_active === true,
       raw: data,
     },
   }

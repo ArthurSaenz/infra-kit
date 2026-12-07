@@ -84,6 +84,42 @@ export const isForceRecursiveRemove = (argv: readonly string[]): boolean => {
 export const RE_GIT_PUSH = new RegExp(`${HEAD_PREFIX}git\\s+push\\b`, 'i')
 // Bare force only; `--force-with-lease` continues past the lookahead.
 export const RE_FORCE_FLAG = /(^|\s)(-f|--force)(?=\s|$)/
+// `git push origin +main` is the same force push in refspec form.
+export const RE_FORCE_REFSPEC = /\s\+[\w./:-]+(?=\s|$)/
+
+// Own prefix, like the worktree guard: HEAD_PREFIX does not swallow `-C <path>`.
+const GIT_HEAD = String.raw`${HEAD_PREFIX}git\s+(-C\s+\S+\s+)*`
+
+// These discard uncommitted work with no undo, and the working tree is often shared: several
+// sessions edit one checkout, so a whole-tree reset deletes another session's hunks too.
+export const RE_GIT_RESET_HARD = new RegExp(String.raw`${GIT_HEAD}reset\b.*\s--hard(?=\s|$)`, 'i')
+// `git clean` deletes only with a force flag; `-n` / `--dry-run` lists and deletes nothing.
+export const RE_GIT_CLEAN = new RegExp(String.raw`${GIT_HEAD}clean\b`, 'i')
+export const RE_CLEAN_FORCE = /\s(-[a-eg-z]*f[a-z]*|--force)(?=\s|$)/i
+export const RE_CLEAN_DRY_RUN = /\s(-[a-mo-z]*n[a-z]*|--dry-run)(?=\s|$)/i
+// Whole-tree pathspecs only (`.`, `:/`, `*`): `git restore src/a.ts` names what it discards.
+export const RE_GIT_DISCARD_ALL = new RegExp(String.raw`${GIT_HEAD}(checkout|restore)\b.*\s(\.|:/|\*)(?=\s|$)`, 'i')
+// `git restore --staged .` only unstages; with `--worktree` beside it the files are overwritten too.
+export const RE_RESTORE_STAGED = /\s(--staged|-S)(?=\s|$)/
+export const RE_RESTORE_WORKTREE = /\s(--worktree|-W)(?=\s|$)/
+
+const discardsWholeTree = (command: string): boolean => {
+  if (RE_GIT_RESET_HARD.test(command)) return true
+  if (RE_GIT_CLEAN.test(command)) return RE_CLEAN_FORCE.test(command) && !RE_CLEAN_DRY_RUN.test(command)
+  if (!RE_GIT_DISCARD_ALL.test(command)) return false
+
+  return !RE_RESTORE_STAGED.test(command) || RE_RESTORE_WORKTREE.test(command)
+}
+
+export const DISCARD_MESSAGE = [
+  'Blocked: this discards uncommitted work across the whole tree, with no undo. Other sessions may',
+  'have uncommitted changes in this checkout.',
+  '    one file:        git restore <path>     (name each path you mean to discard)',
+  '    set work aside:  git stash push -m "<why>" -- <paths>',
+  '    see what goes:   git status --short     /     git clean -n',
+  'If the whole tree must be reset, ask the user to run the command themselves.',
+].join('\n')
+
 // Near-dead after anchoring; mostly heredocs fed to a SQL client.
 export const RE_SQL = new RegExp(`${HEAD_PREFIX}(drop\\s+(table|database)\\b|truncate\\s)`, 'i')
 
@@ -95,12 +131,14 @@ export const destructive: Guard = {
       return { action: 'block', message: 'Blocked: recursive force-remove.' }
     }
 
-    if (RE_GIT_PUSH.test(command) && RE_FORCE_FLAG.test(command)) {
+    if (RE_GIT_PUSH.test(command) && (RE_FORCE_FLAG.test(command) || RE_FORCE_REFSPEC.test(command))) {
       return {
         action: 'block',
         message: 'Blocked: force push. Use --force-with-lease, which refuses when the remote has moved.',
       }
     }
+
+    if (discardsWholeTree(command)) return { action: 'block', message: DISCARD_MESSAGE }
 
     if (RE_SQL.test(command)) {
       return { action: 'block', message: 'Blocked: destructive SQL (drop/truncate).' }

@@ -114,7 +114,14 @@ export interface CorpusRow {
   tool: string
   input: Record<string, string>
   lanes: Record<string, LaneRecord>
-  expectChange?: 'protected-base'
+  /**
+   * A declared delta from the frozen record. `protected-base`: the anchored `.claude/hooks/` block.
+   * `bare-env-time`: the deploy lane allows a bare `env` / `time`. `deploy-workflow-run`: it denies a
+   * `gh workflow run` that names a deploy workflow. The Bash deltas touch the deploy lane only.
+   */
+  expectChange?: 'protected-base' | 'bare-env-time' | 'deploy-workflow-run'
+  /** With a Bash `expectChange`: the record that replaces the frozen one, per changed lane. */
+  after?: Record<string, LaneRecord>
 }
 
 export interface Corpus {
@@ -186,7 +193,9 @@ export interface Mismatch {
 
 /** `null` when the run produced exactly the frozen harness output for this row and lane. */
 export const compareRun = (roots: CorpusRoots, job: CorpusJob, actual: RunResult): Mismatch | null => {
-  const { row, lane, record } = job
+  const { row, lane } = job
+  // A declared Bash delta keeps the frozen record beside the one that replaced it.
+  const record = row.after?.[lane] ?? job.record
   const got = { exit: actual.status, stdout: parsedStdout(actual.stdout), stderr: actual.stderr }
 
   // The declared delta (plan AC1): today's allow becomes the anchored protected-base block.

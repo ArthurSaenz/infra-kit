@@ -203,8 +203,12 @@ export interface SpawnedRun {
   json: Record<string, unknown> | undefined
 }
 
-/** The per-spawn deadline (AC1): a refusal that hangs on a prompt is the bug, not a slow machine. */
-const CLI_DEADLINE_MS = 2_000
+/**
+ * The per-spawn deadline (AC1): a refusal that hangs on a prompt is the bug, and a hang trips any
+ * finite deadline. Sized for a loaded machine, where node's boot alone takes seconds: at 2 s this
+ * failed under the full suite and passed alone.
+ */
+const CLI_DEADLINE_MS = 10_000
 
 const parseOneJsonObject = (stdout: string): Record<string, unknown> | undefined => {
   const trimmed = stdout.trim()
@@ -297,7 +301,7 @@ export const runCli = ({
 const PTY_SENTINEL = '__CLI_EXIT__:'
 
 /** The pty chain is `sh → cat → script → sh → node`; node's boot is the bulk, the rest is headroom. */
-const PTY_DEADLINE_MS = 6_000
+const PTY_DEADLINE_MS = 15_000
 
 const SINGLE_QUOTE_ESCAPE = String.raw`'\''`
 

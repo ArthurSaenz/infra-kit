@@ -9,13 +9,13 @@ This file succeeds `.claude/hooks/README.md`. `design-notes.test.ts` checks its 
 
 ## The map
 
-| Lane           | Event / matcher               | Settings command                               | Role                             | Verdict channel                                  | Fails                       |
-| -------------- | ----------------------------- | ---------------------------------------------- | -------------------------------- | ------------------------------------------------ | --------------------------- |
-| `bash-deploy`  | `PreToolUse` / `Bash`         | `sh` guard → launcher → `ik-hook bash-deploy`  | deploy guard                     | deny JSON, exit 0                                | **closed**                  |
-| `bash-advise`  | `PreToolUse` / `Bash`         | `ik-hook bash-advise`                          | advisory guards                  | block (stderr + exit 2) or advice (context JSON) | open                        |
-| `edit-protect` | `PreToolUse` / `Edit\|Write`  | `sh` guard → launcher → `ik-hook edit-protect` | protected paths                  | block (stderr + exit 2)                          | **closed**                  |
-| `edit-check`   | `PostToolUse` / `Edit\|Write` | `ik-hook edit-check`, timeout 90 s             | format, typecheck, lint feedback | block (stderr + exit 2) or context JSON          | open                        |
-| `task-qa`      | `TaskCompleted`               | `ik-hook task-qa`, timeout 600 s               | runs `pnpm run qa`               | block (stderr + exit 2)                          | policy closed, timeout open |
+| Lane           | Event / matcher               | Settings command                               | Role                                                  | Verdict channel                                  | Fails                       |
+| -------------- | ----------------------------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------ | --------------------------- |
+| `bash-deploy`  | `PreToolUse` / `Bash`         | `sh` guard → launcher → `ik-hook bash-deploy`  | deploy guard                                          | deny JSON, exit 0                                | **closed**                  |
+| `bash-advise`  | `PreToolUse` / `Bash`         | `ik-hook bash-advise`                          | advisory guards                                       | block (stderr + exit 2) or advice (context JSON) | open                        |
+| `edit-protect` | `PreToolUse` / `Edit\|Write`  | `sh` guard → launcher → `ik-hook edit-protect` | protected paths                                       | block (stderr + exit 2)                          | **closed**                  |
+| `edit-check`   | `PostToolUse` / `Edit\|Write` | `ik-hook edit-check`, timeout 90 s             | format, typecheck, lint feedback                      | block (stderr + exit 2) or context JSON          | open                        |
+| `subagent-qa`  | `SubagentStop`                | `ik-hook subagent-qa`, timeout 600 s           | runs `pnpm run qa` after a subagent that edited files | block (stderr + exit 2)                          | policy closed, timeout open |
 
 The source of this table is `lane-table.ts`. The bin dispatches on it, `ik-hook --lanes` prints it, and
 `settings-registration.ts` writes the owned block from it.
@@ -23,8 +23,9 @@ The source of this table is `lane-table.ts`. The bin dispatches on it, `ik-hook 
 - **Closed** means: the lane allows only on one parsed protocol line. Every other outcome denies or
   blocks: a missing `node`, a missing or broken `ik-hook`, a crash, a timeout, a malformed event.
 - **Open** means: the harness spawns the lane directly. Exit 127, 64 or 70 does not block.
-- `task-qa` blocks on a failing `qa`. It allows when its lock wait times out or when it stops `qa` at
-  its own deadline.
+- `subagent-qa` blocks on a failing `qa`. It allows when its lock wait times out or when it stops `qa` at
+  its own deadline. It does not run `qa` for a subagent whose transcript has no Edit or Write call, or
+  for one a stop hook has already blocked once.
 
 ## Why the Bash lane is two processes
 
@@ -94,12 +95,21 @@ if command -v node >/dev/null 2>&1; then node "$CLAUDE_PROJECT_DIR"/.claude/hook
 The switch is `BLOCK` in that file. Flip a line to open a rule. Delivery has no line, so no line opens
 prod.
 
-| Rule            | State             | What it refuses                                                          |
-| --------------- | ----------------- | ------------------------------------------------------------------------ |
-| `ghApiDispatch` | on                | `gh api` against `/dispatches` (it POSTs implicitly on `-f`/`-F`)        |
-| `httpDispatch`  | on                | `curl`, `wget` or any assembled URL that hits `/dispatches`              |
-| `ghRunRerun`    | on                | re-running a past run: the run may have been a deploy                    |
-| `ghWorkflowRun` | **off** (`false`) | raw workflow dispatch. Off so the non-deploy workflows stay dispatchable |
+| Rule                  | State             | What it refuses                                                                                           |
+| --------------------- | ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `ghApiDispatch`       | on                | `gh api` against `/dispatches` (it POSTs implicitly on `-f`/`-F`)                                         |
+| `httpDispatch`        | on                | `curl`, `wget` or any assembled URL that hits `/dispatches`                                               |
+| `ghRunRerun`          | on                | re-running a past run: the run may have been a deploy                                                     |
+| `ghWorkflowRunDeploy` | on                | `gh workflow run` whose arguments contain `deploy` or `deliver`, or that names the workflow by numeric id |
+| `ghWorkflowRun`       | **off** (`false`) | every raw workflow dispatch. Off so the non-deploy workflows stay dispatchable                            |
+
+A segment that prefix stripping empties fails closed for the prefixes in `BARE_PREFIX_FAILS_CLOSED`.
+A bare `env` or `time` is not in that set: alone it starts no other command, and the quote-blind
+splitter makes that shape from every `env | grep X`, heredoc bodies included.
+
+A verdict this lane changes on purpose is a declared delta in the frozen corpus: the row keeps its
+frozen record, names the delta in `expectChange` and carries the new record in `after`.
+`verdict-parity.test.ts` lists the declared rows by command.
 
 Delivery is refused unconditionally, in every spelling, with no switch. It merges the release PR into
 `main` with `--admin` and deploys prod.
@@ -117,14 +127,14 @@ prefixed forms, the lane is the more precise layer.
 Six guards, exported as `GUARDS`, run in this order. `doppler` is first: when one command trips two
 guards, the secrets one is worth showing.
 
-| Guard             | Verdict        | What it catches                                                          |
-| ----------------- | -------------- | ------------------------------------------------------------------------ |
-| `doppler`         | block          | `doppler secrets …`: it prints secret values into a permanent transcript |
-| `destructive`     | block          | recursive force-remove, bare `git push --force`, SQL `drop` / `truncate` |
-| `package-manager` | block          | `npm`, `yarn`, `npx` in a pnpm workspace                                 |
-| `style`           | advise         | prefer `rg` over `grep` and over `find -name`                            |
-| `dev-server`      | block / advise | blocks `pnpm dev` (use `ik dev`); advises on `ik dev`                    |
-| `worktree`        | block / advise | raw `git worktree add` / `remove`; advises on `list`                     |
+| Guard             | Verdict        | What it catches                                                                                                                                                                        |
+| ----------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doppler`         | block          | `doppler secrets …`: it prints secret values into a permanent transcript                                                                                                               |
+| `destructive`     | block          | recursive force-remove, bare `git push --force` or a `+refspec`, whole-tree discards (`git reset --hard`, `git clean -f`, `git checkout .` / `git restore .`), SQL `drop` / `truncate` |
+| `package-manager` | block          | `npm`, `yarn`, `npx` in a pnpm workspace                                                                                                                                               |
+| `style`           | advise         | prefer `rg` over `grep` and over `find -name`                                                                                                                                          |
+| `dev-server`      | block / advise | blocks `pnpm dev` (use `ik dev`); advises on `ik dev`                                                                                                                                  |
+| `worktree`        | block / advise | raw `git worktree add` / `remove`; advises on `list`                                                                                                                                   |
 
 A guard with `scope: 'segment'` runs per shell segment, so its `^`-anchored regex still matches in
 `cd apps/client && …`. `style` reads the whole line: segmenting would strip the pipe that makes
@@ -143,7 +153,7 @@ A guard with `scope: 'segment'` runs per shell segment, so its `^`-anchored rege
 | `__tests__/design-notes.test.ts`                                                          | the citations under `## Design notes` and the README headings that code comments name                 |
 | `__tests__/lock.test.ts`, `wait-log.test.ts`, `verdict.test.ts`                           | the lock, the wait log and its jq query, the renderers                                                |
 | `lanes/__tests__/*.test.ts`                                                               | each lane core; `bash-deploy-coverage.test.ts` pins that every guarded literal is named               |
-| `lanes/edit-check/__tests__/`, `lanes/task-qa/__tests__/`                                 | the toolchain lanes (serial vitest project)                                                           |
+| `lanes/edit-check/__tests__/`, `lanes/subagent-qa/__tests__/`                             | the toolchain lanes (serial vitest project)                                                           |
 | `src/entry/__tests__/ik-hook.test.ts`                                                     | the exit contract (AC6), including exit 70 from a bundle with a throwing lane                         |
 
 Outside `qa`, before each publish (`.github/workflows/publish.yaml`):
@@ -181,12 +191,35 @@ Why a few things are the way they are. Each note is a story, an incident or a me
 code sites only need the rule of. `design-notes.test.ts` checks that every note cites a real file at a
 reachable line. Citations are relative to `apps/infra-kit/cli`.
 
-### The quality gate queues, it never refuses (`src/lib/claude-hooks/lanes/task-qa/gate.ts:42`)
+### The quality gate queues, it never refuses (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:43`)
 
 `waitMs: 0` plus a block on contention failed a task that was itself fine whenever a peer held the
 lock. Parallel subagents then ping-ponged exit 2 at each other through the model. The gate waits 60 s
 and allows on timeout. The next completion re-runs `qa` over the whole monorepo anyway, so a skipped
 run costs far less than a task that cannot finish.
+
+### The qa gate runs on `SubagentStop`, not `TaskCompleted` (`src/lib/claude-hooks/lane-table.ts:32`)
+
+`TaskCompleted` fires in two cases only: a task-list `TaskUpdate` that marks a task completed, and an
+agent-team teammate that ends its turn with tasks in progress
+([hooks reference](https://code.claude.com/docs/en/hooks)). It does not fire when a subagent finishes.
+Measured on the maintainer's machine after two releases: no wait-log file existed, so the gate had never
+run. `SubagentStop` fires for every subagent, so the gate makes two cuts of its own:
+
+- **No edits, no qa** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:220`). The event carries
+  `agent_transcript_path`. A transcript with no `Edit`, `Write`, `MultiEdit` or `NotebookEdit` call
+  allows without a run: a search or a review cannot have broken `qa`, and a failure would hand it a fix
+  it has no tool for. A missing or unreadable transcript counts as edited. A write through Bash is not
+  seen.
+- **One round of feedback** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:299`). The harness
+  sets `stop_hook_active` once a stop hook has blocked the subagent. The gate then allows. A second
+  block on a `qa` the subagent cannot fix (a flake, another session's edit) would never end.
+
+Both write one `skip` record (`reason: "no-edits"` or `"stop-hook-active"`) to the wait log.
+
+The lane is named `subagent-qa`, not `task-qa`, on purpose. A CLI older than this revision answers the
+unknown lane with exit 64, which blocks nothing. Under the old name it would have run the old gate on
+every subagent, with neither cut.
 
 ### `waitMs` means what it says (`src/lib/claude-hooks/lock.ts:233`)
 
@@ -202,12 +235,12 @@ run. `edit-check` now reports a skip through `additionalContext` and still exits
 blocking on contention repeats the ping-pong incident in the faster loop. Not stderr: measured, a
 PostToolUse hook's stderr is dropped on exit 0, while `additionalContext` arrives verbatim.
 
-### The gate stops its own qa, and logs every run (`src/lib/claude-hooks/lanes/task-qa/gate.ts:23`)
+### The gate stops its own qa, and logs every run (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:24`)
 
 The harness SIGKILLs the gate at 600 s. A SIGKILL runs no `finally`, and turbo puts each task in its
 own process group, so qa kept running after the gate died. The gate runs qa detached and stops it
 itself at 570 s from hook start: SIGINT to the group, SIGKILL after 10 s, then each process from a tree
-snapshot taken before the first signal (`src/lib/claude-hooks/lanes/task-qa/stop-tree.ts:77`). A
+snapshot taken before the first signal (`src/lib/claude-hooks/lanes/subagent-qa/stop-tree.ts:77`). A
 stopped qa allows, like a skip. The gate forwards SIGTERM, SIGINT and SIGHUP to qa's group, because
 `detached` means qa no longer dies with the gate. The pnpm shim `exec`s node, so the harness signal
 reaches the gate itself.
@@ -266,7 +299,7 @@ an open lane it skips every guard. Both readers poll to EOF, bounded at 3 s, ins
 10 s budget. The launcher keeps its own copy (`resources/claude-hooks/ik-hook-launcher.mjs:21`): it may
 have no relative import, so the two cannot share a module.
 
-### The guard is `if … then node …; s=$?`, not `&& exec … ||` (`src/lib/claude-hooks/lane-table.ts:57`)
+### The guard is `if … then node …; s=$?`, not `&& exec … ||` (`src/lib/claude-hooks/lane-table.ts:59`)
 
 With a `node` that is present but not executable, `exec` fails, and a non-interactive `sh` or `zsh`
 exits 127. That fails open. The `if` form keeps the exit in `s` and denies on it. Measured under both

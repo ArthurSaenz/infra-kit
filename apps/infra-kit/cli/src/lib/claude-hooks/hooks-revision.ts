@@ -3,4 +3,4 @@
  * — never build output, so an esbuild bump cannot move it. Bump it on any change to either; the
  * launcher header and `hooks-revision.test.ts` must then be updated to match.
  */
-export const HOOKS_REVISION = 2
+export const HOOKS_REVISION = 3

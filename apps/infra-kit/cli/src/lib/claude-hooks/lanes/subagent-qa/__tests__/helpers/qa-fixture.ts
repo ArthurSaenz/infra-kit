@@ -28,7 +28,8 @@ export const gateEnv = (extra: Record<string, string> = {}): NodeJS.ProcessEnv =
   return { ...inherited, CLAUDE_HOOK_LOG_DIR: SCRATCH_LOG_DIR, ...extra }
 }
 
-export const STOP_EVENT = JSON.stringify({ tool_name: 'Stop', task_subject: 'the probe task' })
+/** A `SubagentStop` with no transcript path: the gate cannot tell what the subagent did, so it runs. */
+export const STOP_EVENT = JSON.stringify({ hook_event_name: 'SubagentStop', agent_type: 'executor' })
 
 export interface ScratchProject {
   dir: string
@@ -129,9 +130,14 @@ export const makeHangingProject = ({ withGrandchild }: { withGrandchild: boolean
   }
 }
 
-/** `ik-hook task-qa` from the built entry, run to completion. */
+/** `ik-hook subagent-qa` from the built entry, run to completion. */
 export const runGateSync = (entryPath: string, env: NodeJS.ProcessEnv, input = STOP_EVENT): RunResult => {
-  const result = spawnSync(process.execPath, [entryPath, 'task-qa'], { input, encoding: 'utf8', env, timeout: 120_000 })
+  const result = spawnSync(process.execPath, [entryPath, 'subagent-qa'], {
+    input,
+    encoding: 'utf8',
+    env,
+    timeout: 120_000,
+  })
 
   return { status: result.status, signal: result.signal, stdout: result.stdout, stderr: result.stderr }
 }

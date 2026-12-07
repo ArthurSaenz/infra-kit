@@ -5,14 +5,14 @@ import packageJson from './package.json' with { type: 'json' }
 
 const EXCLUDE = ['**/node_modules/**', '**/dist/**']
 
-// Files that start real process groups (`ik-hook task-qa`, a detached `pnpm run qa`, stage timeouts
+// Files that start real process groups (`ik-hook subagent-qa`, a detached `pnpm run qa`, stage timeouts
 // that SIGKILL a tool tree), run the real formatter/linter/tsc toolchain, or race real lock stealers
 // against the lock's wall-clock deadlines (lock.test.ts). Run beside other files,
 // their deadlines and reaping assertions race the machine's load, so they get their own project:
 // one file at a time, after every other file has finished.
 const SERIAL = [
   'src/lib/claude-hooks/__tests__/lock.test.ts',
-  'src/lib/claude-hooks/lanes/task-qa/__tests__/task-qa.test.ts',
+  'src/lib/claude-hooks/lanes/subagent-qa/__tests__/subagent-qa.test.ts',
   'src/lib/claude-hooks/lanes/edit-check/__tests__/run-stage.test.ts',
   'src/lib/claude-hooks/lanes/edit-check/__tests__/edit-check.integration.test.ts',
 ]
@@ -31,6 +31,10 @@ export default defineConfig(() => {
     test: {
       exclude: EXCLUDE,
       environment: 'node',
+      // Many files spawn real processes (git, node, a fake gh). Under full-suite load one spawn takes
+      // seconds, so vitest's 5 s default failed a different passing test on each run. The timeout only
+      // has to catch a hang; no test here asserts speed.
+      testTimeout: 30_000,
       // PINNED, not incidental. `forks` is vitest's default today, and it is what puts tests on the
       // MAIN THREAD's `process.stdin` — the only stream carrying node's bootstrap `'pause'` listener
       // (internal/bootstrap/switches/is_main_thread.js:263), which is the mechanism

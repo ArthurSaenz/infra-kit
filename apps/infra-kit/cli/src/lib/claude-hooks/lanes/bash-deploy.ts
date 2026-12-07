@@ -57,12 +57,13 @@ export const PREFIX_SPECS: Readonly<Record<string, PrefixSpec>> = {
   env: { valueOpts: ['-u', '--unset'], values: 0 },
 }
 
-// Only prefixes that DO something alone (bare `env` prints the environment). Bare `timeout`/`flock`
-// run nothing, and the quote-blind splitter manufactures exactly that from `rg "fatal|timeout" x`.
+// Only prefixes that DO something alone. Bare `timeout`/`flock` run nothing, and the quote-blind
+// splitter manufactures exactly that from `rg "fatal|timeout" x`. Bare `env` and `time` are absent on
+// purpose: alone they start no other command (`env` prints the environment), and denying them cost
+// every `env | grep X` — in a heredoc body as well, which the splitter also cuts on `|`.
 export const BARE_PREFIX_FAILS_CLOSED: ReadonlySet<string> = new Set([
   'sudo',
   'doas',
-  'env',
   'command',
   'builtin',
   'exec',
@@ -70,7 +71,6 @@ export const BARE_PREFIX_FAILS_CLOSED: ReadonlySet<string> = new Set([
   'nohup',
   'nice',
   'stdbuf',
-  'time',
   'xargs',
 ])
 
@@ -93,6 +93,12 @@ export const INFRA_KIT_HEADS: ReadonlySet<string> = new Set([
 // Used ONLY when a shell wrapper is present — see checkRawShell.
 export const RE_RAW_WF_RUN = /\bgh\s+workflow\s+run\b/i
 export const RE_RAW_RERUN = /\bgh\s+run\s+rerun\b/i
+// What makes a `gh workflow run` a deploy: the name every deploy workflow carries, anywhere in its
+// arguments. Substring on purpose — over-blocking `-f note=redeploy` is the fail-closed direction.
+export const RE_DEPLOY_WORKFLOW = /deploy|deliver/i
+// A workflow named by its numeric id cannot be told from a deploy one. Used only inside a shell
+// wrapper, where argv positions mean nothing; the boundary keeps `retries=3` and `v1.2.3` out.
+export const RE_RAW_WORKFLOW_ID = /(?<![\w.=/:-])\d+(?![\w.=/:-])/
 // MUST be ANDed with RE_DISPATCH — `gh api` alone is a read.
 export const RE_RAW_GH_API = /\bgh\s+api\b/i
 
@@ -113,6 +119,7 @@ export const RE_DELIVER_HEAD = /^(dx-|release-)(release-)?deliver$/i
 // How this layer relates to settings.json's `permissions.deny` — see README `## Deploy rules`.
 export const BLOCK = {
   ghWorkflowRun: false,
+  ghWorkflowRunDeploy: true,
   ghRunRerun: true,
   ghApiDispatch: true,
   httpDispatch: true,
@@ -239,6 +246,16 @@ export const tokenise = (segment: string): Tokens => {
   return { argv: raw.slice(index), consumedValues, lastPrefix }
 }
 
+const REASON_DEPLOY_WORKFLOW =
+  '`gh workflow run` names a deploy workflow, or one by numeric id — a raw dispatch skips the deploy rules infra-kit enforces (prod included).'
+
+/** Whether the arguments of `gh workflow run` name a deploy workflow, or one by an id nobody can read. */
+const targetsDeployWorkflow = (args: readonly string[]): boolean => {
+  return args.some((token) => {
+    return RE_DEPLOY_WORKFLOW.test(token) || /^\d+$/.test(basename(token))
+  })
+}
+
 // Positional, never substring: `gh run rerun` re-runs a deploy, `gh run list` reads.
 const checkGh = (argv: readonly string[], segment: string): RuleReason => {
   // basename(), as argv[0] already does — a raw read lets `gh "workflow" run x` walk past.
@@ -247,6 +264,9 @@ const checkGh = (argv: readonly string[], segment: string): RuleReason => {
 
   if (BLOCK.ghWorkflowRun && verb === 'workflow' && object === 'run') {
     return '`gh workflow run` bypasses infra-kit and dispatches a workflow directly.'
+  }
+  if (BLOCK.ghWorkflowRunDeploy && verb === 'workflow' && object === 'run') {
+    if (targetsDeployWorkflow(argv.slice(3))) return REASON_DEPLOY_WORKFLOW
   }
   if (BLOCK.ghRunRerun && verb === 'run' && object === 'rerun') {
     return '`gh run rerun` re-executes a previous run, deploy runs included.'
@@ -307,6 +327,14 @@ const hasBareDeliverWithTool = (command: string): boolean => {
 const checkRawShell = (command: string): RuleReason => {
   if (BLOCK.ghWorkflowRun && RE_RAW_WF_RUN.test(command)) {
     return '`gh workflow run` inside a shell wrapper — dispatches a workflow directly, bypassing infra-kit.'
+  }
+  // Command-wide, like every check here: a deploy word or a bare number anywhere beside the dispatch.
+  if (
+    BLOCK.ghWorkflowRunDeploy &&
+    RE_RAW_WF_RUN.test(command) &&
+    (RE_DEPLOY_WORKFLOW.test(command) || RE_RAW_WORKFLOW_ID.test(command))
+  ) {
+    return `${REASON_DEPLOY_WORKFLOW} (inside a shell wrapper)`
   }
   if (BLOCK.ghRunRerun && RE_RAW_RERUN.test(command)) {
     return '`gh run rerun` inside a shell wrapper — re-executes a previous run, deploy runs included.'

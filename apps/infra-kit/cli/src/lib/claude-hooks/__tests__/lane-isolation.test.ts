@@ -68,7 +68,7 @@ const laneChunk = (lane: string): string => {
 const FORBIDDEN_IN_DEPLOY = [
   'claude-hooks/lanes/bash-advise',
   'claude-hooks/lanes/edit-check',
-  'claude-hooks/lanes/task-qa',
+  'claude-hooks/lanes/subagent-qa',
 ]
 
 const FORBIDDEN_SOURCES = [

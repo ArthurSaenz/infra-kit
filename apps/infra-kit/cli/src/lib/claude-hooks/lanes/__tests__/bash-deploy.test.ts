@@ -377,19 +377,14 @@ test('block-deploy applies one consistent theory of "deliver" (bare vs self-iden
 })
 
 test('block-deploy fails closed when prefix stripping consumes the whole command', () => {
-  // Accepted cost: the bare-prefix family fail-closes, so `env | grep DOPPLER` denies.
   for (const command of [
     // Only prefixes that DO something on their own. `timeout`/`flock`/`script`/`watch`/`setsid`
     // with no operand run nothing, and the quote-blind splitter manufactures exactly that shape
     // from `rg "fatal|timeout" x` — see SPLIT_ARTEFACTS_AND_WRAPPERS.
     'echo x | xargs',
-    'env | grep DOPPLER',
-    'env | sort',
-    'env',
-    'time',
     'sudo',
     // The rest of BARE_PREFIX_FAILS_CLOSED. Each was removable from the set with a green suite:
-    // `env`/`time`/`sudo`/`xargs` above were the only members this test ever pinned.
+    // `sudo`/`xargs` above were the only members this test ever pinned.
     'doas',
     'command',
     'builtin',
@@ -403,13 +398,79 @@ test('block-deploy fails closed when prefix stripping consumes the whole command
   }
 })
 
+// A bare `env` or `time` starts no other command, so it is not in BARE_PREFIX_FAILS_CLOSED. The
+// heredoc row is the shape that denied whole scripts: the quote-blind splitter cuts its body on `|`.
+const BARE_ENV_AND_TIME = [
+  'env',
+  'time',
+  'env | grep DOPPLER',
+  'env | sort',
+  'FOO=1 env',
+  'env -i',
+  "python3 - <<'EOF'\nprint('env | grep PATH')\nEOF",
+]
+
+test('block-deploy allows a bare env or time, which run nothing else', () => {
+  for (const command of BARE_ENV_AND_TIME) {
+    assert.equal(decision(command).denied, false, `should allow: ${command}`)
+  }
+})
+
+test('block-deploy still denies a guarded command behind env or time', () => {
+  for (const command of ['env gh run rerun 1', 'time gh run rerun 1', 'env -u X ik release deliver']) {
+    assert.ok(decision(command).denied, `should deny: ${command}`)
+  }
+})
+
+// A raw dispatch is denied only when it targets a deploy workflow: named so, or named by an id that
+// cannot be read. Every other workflow stays dispatchable, which is why `ghWorkflowRun` stays off.
+const DEPLOY_WORKFLOW_RUN = [
+  'gh workflow run deploy.yml',
+  'gh workflow run deploy-all.yml -f environment=prod',
+  'gh workflow run ik-deploy-service.yml --ref main',
+  'gh workflow run "Deploy All" -f environment=dev',
+  'gh workflow run -R o/r DEPLOY.yml',
+  'gh workflow run release.yml -f action=deliver',
+  'gh workflow run 12345678',
+  'gh workflow run "12345678" --ref main',
+  'sudo gh workflow run deploy.yml',
+  'timeout 60 /opt/homebrew/bin/gh workflow run deploy.yml',
+  'bash -c "gh workflow run deploy.yml"',
+  'bash -c "gh workflow run 12345678"',
+]
+
+const OTHER_WORKFLOW_RUN = [
+  'gh workflow run ci.yml',
+  'gh workflow run ci.yml -f retries=3 --ref v1.2.3',
+  'gh workflow run publish.yaml -f tag=0.53.0',
+  'gh workflow view deploy.yml',
+  'gh workflow list',
+  'gh run list --workflow deploy.yml',
+  'bash -c "gh workflow run ci.yml"',
+]
+
+test('block-deploy denies a raw dispatch of a deploy workflow, or of one named by id', () => {
+  for (const command of DEPLOY_WORKFLOW_RUN) {
+    const d = decision(command)
+
+    assert.ok(d.denied, `should deny: ${command}`)
+    assert.match(d.reason, /names a deploy workflow, or one by numeric id/, command)
+  }
+})
+
+test('block-deploy leaves every other workflow dispatchable, and deploy workflows readable', () => {
+  for (const command of OTHER_WORKFLOW_RUN) {
+    assert.equal(decision(command).denied, false, `should allow: ${command}`)
+  }
+})
+
 // `ghWorkflowRun` is switched OFF in BLOCK, so these are ALLOWED today. Asserting that is the honest
 // alternative to an env var re-arming the switch behind the suite's back: the tests describe the
 // shipped configuration. Arming the rule moves these rows into BLOCKED, and this test failing is
 // the reminder to move them. The mechanisms they used to cover — prefix stripping, wrappers, paths —
 // are exercised throughout BLOCKED via `gh run rerun`, which is armed, so nothing is lost.
 const DISARMED_GH_WORKFLOW_RUN = [
-  'gh workflow run deploy.yml',
+  'gh workflow run ci.yml',
   'sudo gh workflow run x',
   'timeout 60 gh workflow run x',
   '/opt/homebrew/bin/gh workflow run x',
@@ -431,7 +492,8 @@ const MESSAGES: [string, RegExp][] = [
   [`curl -X POST ${HOST}/${PATH}`, /direct HTTP call to the workflow-dispatch endpoint/],
   ['ik release deliver', /merges the release PR into main and deploys prod/],
   ['dx-release-deliver', /is infra-kit's delivery entrypoint/],
-  ['env', /failing closed/],
+  ['sudo', /failing closed/],
+  ['gh workflow run deploy.yml', /names a deploy workflow/],
 ]
 
 test('block-deploy names the specific rule it denied on, not just "denied"', () => {

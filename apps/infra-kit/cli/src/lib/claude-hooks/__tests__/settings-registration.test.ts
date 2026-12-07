@@ -57,14 +57,14 @@ describe('reconcileClaudeHooks — a legacy source', () => {
     )
   })
 
-  it('drops an event the legacy removal left empty (SessionStart), and keeps a foreign event', () => {
+  it('drops the events the legacy removal left empty (SessionStart, TaskCompleted), and keeps a foreign event', () => {
     const root = makeRepo('source', canonical(legacySettings()))
 
     migrate(root)
 
     const hooks = (JSON.parse(settingsOf(root)) as { hooks: Record<string, unknown> }).hooks
 
-    expect(Object.keys(hooks)).toEqual(['PreToolUse', 'PostToolUse', 'TaskCompleted', 'SessionEnd'])
+    expect(Object.keys(hooks)).toEqual(['PreToolUse', 'PostToolUse', 'SessionEnd', 'SubagentStop'])
     expect(hooks.SessionEnd).toEqual(FOREIGN_SESSION_END)
   })
 
@@ -316,8 +316,8 @@ describe('readClaudeHooksState', () => {
       { lane: 'bash-advise', closed: false },
       { lane: 'edit-protect', closed: true },
       { lane: 'edit-check', closed: false },
-      { lane: 'task-qa', closed: false },
+      { lane: 'subagent-qa', closed: false },
     ])
-    expect(Object.keys(ownedHooksBlock())).toEqual(['PreToolUse', 'PostToolUse', 'TaskCompleted'])
+    expect(Object.keys(ownedHooksBlock())).toEqual(['PreToolUse', 'PostToolUse', 'SubagentStop'])
   })
 })

@@ -117,13 +117,13 @@ describe('doctor: claude hooks', () => {
 
   it('warns when ik-hook --lanes lacks only an open lane', () => {
     const lanes = LANE_NAMES.filter((lane) => {
-      return lane !== 'task-qa'
+      return lane !== 'subagent-qa'
     })
 
     const result = checkClaudeHooks(migratedRepo(), fakeDeps({ lanes }).deps)
 
     expect(result.status).toBe('warn')
-    expect(result.message).toMatch(/open lane\(s\) task-qa/)
+    expect(result.message).toMatch(/open lane\(s\) subagent-qa/)
   })
 
   it('fails when ik-hook does not run at all', () => {

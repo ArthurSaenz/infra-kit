@@ -1,8 +1,9 @@
 import type { LaneModule } from '../verdict'
-import { runGate } from './task-qa/gate'
+import { runGate } from './subagent-qa/gate'
 
 /**
- * TaskCompleted: run `pnpm run qa`, block completion when it fails. Spawned directly by the harness
+ * SubagentStop: run `pnpm run qa` after a subagent that edited files, and keep it from stopping when
+ * qa fails. Spawned directly by the harness
  * through the pnpm shim, which `exec`s node, so the harness's signals reach the gate's handlers.
  */
 export const run: LaneModule['run'] = (input, context) => {

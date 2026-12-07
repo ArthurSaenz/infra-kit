@@ -48,6 +48,61 @@ test('destructive: blocks rm -rf / bare force push / SQL drops, ignores safe com
 
 // Flags are scanned as a set, not just the token right after `rm` — `-\S*[rR]` only ever saw the
 // first one, so the ordinary `rm -f -r ./dist` walked past a guard built to catch exactly it.
+test('destructive: blocks a force push spelled as a +refspec', () => {
+  for (const command of ['git push origin +main', 'git push origin +HEAD:main', 'sudo git push origin +feature/x']) {
+    assert.equal(action(destructive.check(command)), 'block', command)
+  }
+
+  for (const command of ['git push origin main', 'git push origin a+b', 'git commit -m "x +main"']) {
+    assert.equal(action(destructive.check(command)), null, command)
+  }
+})
+
+test('destructive: blocks the git commands that discard the whole working tree', () => {
+  for (const command of [
+    'git reset --hard',
+    'git reset --hard HEAD~3',
+    'git reset origin/main --hard',
+    'git -C ../other reset --hard',
+    'FOO=1 git reset --hard',
+    'git clean -fd',
+    'git clean -fdx',
+    'git clean -d --force',
+    'git checkout -- .',
+    'git checkout .',
+    'git checkout HEAD -- .',
+    'git restore .',
+    'git restore --source=HEAD --worktree :/',
+    'git restore --staged --worktree .',
+  ]) {
+    const decision = destructive.check(command)
+
+    assert.equal(action(decision), 'block', command)
+    assert.match(decision?.action === 'block' ? decision.message : '', /git restore <path>/, command)
+  }
+})
+
+test('destructive: leaves the recoverable and the named forms alone', () => {
+  for (const command of [
+    'git reset',
+    'git reset --soft HEAD~1',
+    'git reset HEAD -- src/a.ts',
+    'git clean -n',
+    'git clean -nfd',
+    'git clean --dry-run -fd',
+    'git checkout main',
+    'git checkout -b feature/x',
+    'git checkout -- src/a.ts',
+    'git restore src/a.ts',
+    'git restore --staged .',
+    'git stash',
+    'git commit -m "explain git reset --hard"',
+    'rg "git clean -fd" docs',
+  ]) {
+    assert.equal(action(destructive.check(command)), null, command)
+  }
+})
+
 test('destructive: rm force+recursive in any order or spelling', () => {
   for (const command of [
     'rm -rf x',

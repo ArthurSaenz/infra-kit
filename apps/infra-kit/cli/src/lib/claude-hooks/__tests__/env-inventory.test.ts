@@ -116,7 +116,7 @@ describe('hook env inventory (AC10)', () => {
   it('scans the hook sources, the entry and the launcher', () => {
     expect(
       SOURCES.some((path) => {
-        return path.endsWith('lanes/task-qa/gate.ts')
+        return path.endsWith('lanes/subagent-qa/gate.ts')
       }),
     ).toBe(true)
     expect(

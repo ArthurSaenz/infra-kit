@@ -1,9 +1,10 @@
-// TaskCompleted gate: runs `pnpm run qa` and blocks completion (exit 2) if it fails. The message
-// carries the tail of qa's own output — turbo runs with `--output-logs=errors-only`, so that is
-// already just the failing checks.
+// SubagentStop gate: after a subagent that edited files, runs `pnpm run qa` and keeps the subagent
+// from stopping (exit 2) if it fails. The message carries the tail of qa's own output — turbo runs
+// with `--output-logs=errors-only`, so that is already just the failing checks.
 import { execFileSync, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import process from 'node:process'
@@ -20,7 +21,7 @@ const TAIL_CHARS = 4000
 // Full-monorepo output runs to megabytes; only the tail is ever reported.
 const KEEP_CHARS = 1024 * 1024
 
-// The harness SIGKILLs this hook at its `timeout` (lane table, task-qa: 600 s). A SIGKILL runs no
+// The harness SIGKILLs this hook at its `timeout` (lane table, subagent-qa: 600 s). A SIGKILL runs no
 // `finally` and leaves qa's detached group running, so the gate stops qa itself first: SIGINT at the
 // deadline, SIGKILL after GRACE, then MARGIN to log and exit. The deadline counts from hook start
 // (`performance.now()` is process uptime), so lock waits are already paid for, and it only fires
@@ -31,11 +32,11 @@ export const GRACE_MS = 10_000
 export const QA_DEADLINE_MS = HARNESS_MS - MARGIN_MS - GRACE_MS
 
 /**
- * Every subagent completion fires a full-monorepo turbo run, contending on the turbo cache. `name`
+ * Every subagent that edited files fires a full-monorepo turbo run, contending on the turbo cache. `name`
  * is NOT the edit-check lock, which that lane also holds at the repo root on root-level edits.
  * `staleMs` sits above this lane's 600 s harness timeout.
  *
- * QUEUE, then pass — never refuse: on timeout the gate ALLOWS, because the next completion re-runs
+ * QUEUE, then pass — never refuse: on timeout the gate ALLOWS, because the next such subagent re-runs
  * qa across the whole monorepo. Why refusing was wrong: README design note "The quality gate queues,
  * it never refuses".
  */
@@ -180,13 +181,64 @@ const repoName = (cwd: string): string => {
   }
 }
 
-const failedQa = (taskSubject: string, output: string): Verdict => {
+/** The tools whose call means the subagent wrote a file. A write through Bash is not seen. */
+export const EDIT_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
+
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const lineCallsEditTool = (line: string): boolean => {
+  // Cheap reject first: most transcript lines are tool results and text, megabytes of them.
+  if (!line.includes('"tool_use"')) return false
+
+  let entry: unknown
+
+  try {
+    entry = JSON.parse(line)
+  } catch {
+    // A line cut short by a concurrent append; the call it held is on a whole line already.
+    return false
+  }
+
+  const message = isRecord(entry) ? entry.message : null
+  const content = isRecord(message) && Array.isArray(message.content) ? message.content : []
+
+  return content.some((block) => {
+    return isRecord(block) && block.type === 'tool_use' && typeof block.name === 'string' && EDIT_TOOLS.has(block.name)
+  })
+}
+
+/**
+ * Whether the subagent's transcript holds an Edit or Write call. A read-only subagent (a search, a
+ * review) cannot have broken qa, and a failure would hand it a fix it has no tool for. No path, or a
+ * transcript that cannot be read, counts as edited: the gate runs when it cannot tell.
+ *
+ * @example
+ * subagentEditedFiles('') // => true
+ */
+export const subagentEditedFiles = (transcriptPath: string): boolean => {
+  if (transcriptPath === '') return true
+
+  let text: string
+
+  try {
+    text = readFileSync(transcriptPath, 'utf8')
+  } catch {
+    return true
+  }
+
+  return text.split('\n').some(lineCallsEditTool)
+}
+
+const failedQa = (agentType: string, output: string): Verdict => {
   const tail = output.trimEnd().slice(-TAIL_CHARS)
+  const who = agentType ? ` (subagent: ${agentType})` : ''
 
   return {
     kind: 'block',
     reason: [
-      `QA failed. Fix before completing: ${taskSubject}`,
+      `QA failed. Fix it before you stop${who}.`,
       '',
       tail || '(qa produced no output)',
       '',
@@ -210,12 +262,13 @@ export interface GateOptions {
 const ALLOW: Verdict = { kind: 'allow' }
 
 /**
- * The task-qa lane's whole run. Logs a `start` record once it holds (or gave up on) the lock and an
+ * The subagent-qa lane's whole run. Logs a `start` record once it holds (or gave up on) the lock and an
  * `end` record with the outcome — README design note "The gate stops its own qa, and logs every run".
  *
  * @example
  * await runGate(parseEvent(stdin), { projectDir: '/repo', cliVersion: '0.51.0' })
- * // => { kind: 'allow' } when qa passes, { kind: 'block', reason: 'QA failed. …' } when it fails
+ * // => { kind: 'allow' } when qa passes or the subagent edited nothing,
+ * //    { kind: 'block', reason: 'QA failed. …' } when it fails
  */
 export const runGate = async (input: EventParse, options: GateOptions): Promise<Verdict> => {
   const env = options.env ?? process.env
@@ -231,7 +284,7 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
   // grandparent's lock. The lock serialises peers; this stops recursion.
   if (env.CLAUDE_HOOK_QA_NESTED) return ALLOW
 
-  const taskSubject = input.ok ? input.event.taskSubject : ''
+  const agentType = input.ok ? input.event.agentType : ''
   const cwd = options.projectDir
 
   if (!cwd)
@@ -243,16 +296,39 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
     if (note) writeStderr(note)
   }
 
+  // ONE round of feedback. The harness sets `stop_hook_active` once a stop hook has blocked this
+  // subagent; blocking again on a qa it cannot fix (a flake, another session's edit) never ends.
+  if (input.ok && input.event.stopHookActive) {
+    log({ event: 'skip', reason: 'stop-hook-active', repo: repoName(cwd), cwd, agentType })
+    writeStderr('quality-gates: this subagent already got one qa failure; not blocking it again.\n')
+
+    return ALLOW
+  }
+
+  if (input.ok && !subagentEditedFiles(input.event.agentTranscriptPath)) {
+    log({ event: 'skip', reason: 'no-edits', repo: repoName(cwd), cwd, agentType })
+
+    return ALLOW
+  }
+
   const lock = acquireLock(cwd, { ...QA_LOCK, waitMs: options.waitMs ?? QA_LOCK.waitMs, env })
   const id = randomUUID()
 
-  log({ event: 'start', id, repo: repoName(cwd), cwd, waitedMs: Math.round(performance.now()), lock: Boolean(lock) })
+  log({
+    event: 'start',
+    id,
+    repo: repoName(cwd),
+    cwd,
+    agentType,
+    waitedMs: Math.round(performance.now()),
+    lock: Boolean(lock),
+  })
 
   if (!lock) {
     log({ event: 'end', id, outcome: 'skipped' })
     writeStderr(
       'quality-gates: another gate held the lock for the whole wait; skipping this run. ' +
-        'The next task completion re-runs qa over the whole monorepo.\n',
+        'The next subagent that edits files re-runs qa over the whole monorepo.\n',
     )
 
     return ALLOW
@@ -285,5 +361,5 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
     return ALLOW
   }
 
-  return result.status === 0 ? ALLOW : failedQa(taskSubject, result.output)
+  return result.status === 0 ? ALLOW : failedQa(agentType, result.output)
 }

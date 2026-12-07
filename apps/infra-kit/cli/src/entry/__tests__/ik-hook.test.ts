@@ -46,7 +46,7 @@ describe('ik-hook exit contract (AC6)', () => {
 
   // Exit 2 is the harness's block channel, so it may come only from a rendered block verdict — never
   // from a crash, a usage error or an unknown lane. On an empty event with no CLAUDE_PROJECT_DIR the
-  // one lane that renders a block is task-qa, which fails closed exactly as the legacy gate did.
+  // one lane that renders a block is subagent-qa, which fails closed exactly as the legacy gate did.
   it('never exits 2 outside a verdict', () => {
     const runs = [
       ['--lanes'],
@@ -67,7 +67,7 @@ describe('ik-hook exit contract (AC6)', () => {
       exit2.map(({ argv }) => {
         return argv.join(' ')
       }),
-    ).toEqual(['task-qa'])
+    ).toEqual(['subagent-qa'])
     expect(exit2[0]!.result).toMatchObject({
       stdout: '',
       stderr: 'quality-gates: CLAUDE_PROJECT_DIR not set — cannot run QA, failing closed.\n',

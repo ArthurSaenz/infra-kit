@@ -56,15 +56,35 @@ describe('verdict parity with the legacy hooks (AC1)', () => {
 
   it('carries exactly the two declared protected-base deltas, both on <project>/.claude/hooks/', () => {
     const changed = CORPUS.rows.filter((row) => {
-      return row.expectChange !== undefined
+      return row.expectChange === 'protected-base'
     })
 
     expect(changed).toHaveLength(2)
     expect(
       changed.every((row) => {
-        return row.expectChange === 'protected-base' && row.input.file_path?.startsWith('<project>/.claude/hooks/')
+        return row.input.file_path?.startsWith('<project>/.claude/hooks/')
       }),
     ).toBe(true)
+  })
+
+  // A verdict the deploy lane changed on purpose keeps its frozen record and carries the new one in
+  // `after`. Listed by command, so a row cannot be re-pointed without this test saying which.
+  it('carries exactly the declared deploy-lane deltas, each with its replacement record', () => {
+    const declared = CORPUS.rows
+      .filter((row) => {
+        return row.expectChange !== undefined && row.expectChange !== 'protected-base'
+      })
+      .map((row) => {
+        return [row.expectChange, row.input.command, Object.keys(row.after ?? {}), row.after?.['bash-deploy']?.verdict]
+      })
+
+    expect(declared).toEqual([
+      ['bare-env-time', 'env', ['bash-deploy'], 'allow'],
+      ['bare-env-time', 'env | grep DOPPLER', ['bash-deploy'], 'allow'],
+      ['bare-env-time', 'env | sort', ['bash-deploy'], 'allow'],
+      ['deploy-workflow-run', 'gh workflow run deploy.yml', ['bash-deploy'], 'deny'],
+      ['bare-env-time', 'time', ['bash-deploy'], 'allow'],
+    ])
   })
 
   // I2: the dispatch catch-all must stay unconditional, and deny on POLICY rather than on a load failure.

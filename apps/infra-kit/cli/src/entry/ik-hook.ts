@@ -31,8 +31,8 @@ const LANE_LOADERS: Record<LaneName, () => Promise<LaneModule>> = {
   'edit-check': () => {
     return import('src/lib/claude-hooks/lanes/edit-check')
   },
-  'task-qa': () => {
-    return import('src/lib/claude-hooks/lanes/task-qa')
+  'subagent-qa': () => {
+    return import('src/lib/claude-hooks/lanes/subagent-qa')
   },
 }
 

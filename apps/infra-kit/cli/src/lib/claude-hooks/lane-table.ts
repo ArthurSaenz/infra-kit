@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
  * closed: an older CLI answers an unknown lane with exit 64, which blocks nothing on an open lane but
  * denies every call on a closed one.
  */
-export const LANE_NAMES = ['bash-deploy', 'bash-advise', 'edit-protect', 'edit-check', 'task-qa'] as const
+export const LANE_NAMES = ['bash-deploy', 'bash-advise', 'edit-protect', 'edit-check', 'subagent-qa'] as const
 
 export type LaneName = (typeof LANE_NAMES)[number]
 
@@ -15,7 +15,7 @@ export type LaneDirection = 'closed' | 'open'
 
 export interface LaneSpec {
   name: LaneName
-  event: 'PreToolUse' | 'PostToolUse' | 'TaskCompleted'
+  event: 'PreToolUse' | 'PostToolUse' | 'SubagentStop'
   /** `null` for events Claude Code does not filter by tool. */
   matcher: string | null
   direction: LaneDirection
@@ -29,7 +29,9 @@ export const LANE_TABLE: readonly LaneSpec[] = [
   { name: 'edit-protect', event: 'PreToolUse', matcher: 'Edit|Write', direction: 'closed', timeout: null },
   { name: 'edit-check', event: 'PostToolUse', matcher: 'Edit|Write', direction: 'open', timeout: 90 },
   // 600 s harness cap over the gate's own 570 s deadline, so the gate reports before it is killed.
-  { name: 'task-qa', event: 'TaskCompleted', matcher: null, direction: 'open', timeout: 600 },
+  // `SubagentStop`, not `TaskCompleted`: that one fires only on a task-list `TaskUpdate` or an agent
+  // team turn, so a gate on it never ran. No matcher: the gate reads the subagent's transcript itself.
+  { name: 'subagent-qa', event: 'SubagentStop', matcher: null, direction: 'open', timeout: 600 },
 ]
 
 export const LAUNCHER_FILE_NAME = 'ik-hook-launcher.mjs'
