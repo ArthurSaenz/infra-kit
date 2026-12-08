@@ -183,6 +183,16 @@ plugin.configs.recommended = [
       [`${PLUGIN_NAME}/dumb-component-purity`]: 'error',
     },
   },
+  // A naming rule for every function, so it reaches every source extension.
+  {
+    files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
+    plugins: {
+      [PLUGIN_NAME]: plugin,
+    },
+    rules: {
+      [`${PLUGIN_NAME}/no-is-function-prefix`]: 'error',
+    },
+  },
   // The e2e rules gate themselves on the package type, so a repo-wide glob costs one cached type
   // lookup per file elsewhere.
   {

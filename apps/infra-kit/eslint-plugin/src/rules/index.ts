@@ -25,6 +25,7 @@ import { maxJsxReturnSize } from './max-jsx-return-size'
 import { noFeatureSelfImport } from './no-feature-self-import'
 import { noHooksInServices } from './no-hooks-in-services'
 import { noInlineConstructorArgs } from './no-inline-constructor-args'
+import { noIsFunctionPrefix } from './no-is-function-prefix'
 import { noPublicApiExportAll } from './no-public-api-export-all'
 import { packageStructure } from './package-structure'
 import { propsDestructuringBlankLine } from './props-destructuring-blank-line'
@@ -75,5 +76,6 @@ export const rules: Record<string, Rule.RuleModule> = {
   'service-files': serviceFiles,
   'service-public-api': servicePublicApi,
   'no-inline-constructor-args': noInlineConstructorArgs,
+  'no-is-function-prefix': noIsFunctionPrefix,
   'no-public-api-export-all': noPublicApiExportAll,
 }

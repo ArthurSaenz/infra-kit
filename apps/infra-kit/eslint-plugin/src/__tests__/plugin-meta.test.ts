@@ -112,6 +112,20 @@ describe('no-public-api-export-all registration', () => {
   })
 })
 
+describe('no-is-function-prefix registration', () => {
+  it('is registered in the rule map', () => {
+    expect(rules['no-is-function-prefix']).toBeDefined()
+  })
+
+  it('is an error in the recommended preset, never a warning', () => {
+    const severities = presetBlocks.flatMap((block) => {
+      return block.rules?.['@wl/no-is-function-prefix'] ?? []
+    })
+
+    expect(severities).toEqual(['error'])
+  })
+})
+
 // The REAL preset against a real fixture: the rule lives in its own `**/*.{ts,tsx,js,jsx}` block
 // because the components gate is `**/*.tsx` only — a regression that folded it into that block
 // would still pass a unit test on the rule and only show up here, on a `.ts` file.

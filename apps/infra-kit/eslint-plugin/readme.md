@@ -1231,6 +1231,62 @@ you add a pure wrap:
 `allowObjectPropertyCalls: true` accepts `new Manager({ campaigns: new Store(gateway) })`: the key
 already names the dependency. Spread properties (`{ ...makeDeps() }`) and computed keys stay checked.
 
+### `no-is-function-prefix`
+
+A function name never starts with `is`. The `is` prefix names a boolean **value**; a function that
+returns a boolean starts with `has`.
+
+```ts
+// ❌ Incorrect
+function isAdmin(user: User): boolean { … }
+const isEmpty = (list: unknown[]) => list.length === 0
+class Card {
+  isOpen() { … }
+}
+
+// ✅ Correct
+function hasAdminRole(user: User): boolean { … }
+const hasNoItems = (list: unknown[]) => list.length === 0
+const isAdmin = hasAdminRole(user)
+class Card {
+  hasOpenState() { … }
+  get isOpen() { … }
+}
+```
+
+The rule checks every place that declares a function name:
+
+- a function declaration and a named function expression;
+- a variable that holds an arrow function, a function expression, or `useCallback(…)`;
+- a class method and a class property that holds a function (`#private` and `abstract` included);
+- an object-literal method and a property that holds a function;
+- an interface or type member that declares a function (`isOpen(): boolean`, `isOpen: () => boolean`).
+
+A type guard (`(value): value is string`) is a function, so the rule reports it too.
+
+The rule does not report a getter (it reads as a value), an `override` member (the base class owns
+the name), a computed key, a parameter, a call, an import, or a `.d.ts` file.
+
+No autofix: a rename touches every importer, and `has` + the old tail is only a start
+(`isEmpty` → `hasNoItems`, not `hasEmpty`). The rule has no type information, so a variable that
+receives a function from another call (`const isMatch = memoize(fn)`) passes.
+
+#### Why not `naming-convention` or `no-restricted-syntax`
+
+`@typescript-eslint/naming-convention` tells a function variable from a boolean variable only with
+type information, and the shared config lints without it. `no-restricted-syntax` can match the same
+nodes, but it is one rule with one static message and one disable id: it cannot name the function in
+its message or exempt one name.
+
+The recommended preset enables it at `error` for every source extension.
+
+#### Options
+
+| Option   | Type       | Default | Description                                                             |
+| -------- | ---------- | ------- | ----------------------------------------------------------------------- |
+| `allow`  | `string[]` | `[]`    | Exact names that keep the prefix, for a name an external contract owns. |
+| `ignore` | `string[]` | `[]`    | Globs; the rule is skipped for matching files.                          |
+
 ### `no-public-api-export-all`
 
 Forbid `export * from` in a **public API file**: `src/features/<name>/index.*`, and
