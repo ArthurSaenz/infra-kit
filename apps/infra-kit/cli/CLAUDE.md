@@ -30,7 +30,7 @@ Two kinds of change. The full map, contracts and recovery runbook are in `src/li
 - A new lane enters the table open. A new closed lane, or a launcher that needs new bin output, waits until the bin that supports it has been `latest` for 7 days.
 
 <!-- infra-kit:package:begin -->
-<!-- infra-kit:package:version 0.21.0 lib -->
+<!-- infra-kit:package:version 0.57.0 lib -->
 
 # infra-kit
 

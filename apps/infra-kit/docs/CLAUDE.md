@@ -8,7 +8,7 @@
 - A new bare import in client code must also go into `src/engine/client-deps.ts`; `client-deps.test.ts` fails until it does.
 
 <!-- infra-kit:package:begin -->
-<!-- infra-kit:package:version 0.54.0 lib -->
+<!-- infra-kit:package:version 0.57.0 lib -->
 
 # @slip-stream-kit/docs
 

@@ -1,5 +1,5 @@
 <!-- infra-kit:package:begin -->
-<!-- infra-kit:package:version 0.21.0 lib -->
+<!-- infra-kit:package:version 0.57.0 lib -->
 
 # @pkg/serverless-config
 
