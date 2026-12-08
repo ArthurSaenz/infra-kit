@@ -45,22 +45,33 @@ vi.mock('zx', () => {
 
     zx.commands.push(command)
 
-    const stdout = command.includes('--head dev --base main --state open')
-      ? JSON.stringify([{ number: 7, state: 'OPEN', title: 'stale' }])
-      : '[]'
+    if (command.includes('--head dev --base main --state open')) {
+      return Promise.resolve({ stdout: JSON.stringify([{ number: 7, state: 'OPEN', title: 'stale' }]), exitCode: 0 })
+    }
 
-    return Promise.resolve({ stdout, exitCode: 0 })
+    // Once #7 merged, the merged-RC lookup finds it — that is the landing PR the dispatch keys on.
+    if (command.includes('--state merged') && zx.commands.includes('gh pr merge 7 --squash --admin')) {
+      return Promise.resolve({
+        stdout: JSON.stringify([{ number: 7, state: 'MERGED', title: 'Release v1.2.5 (RC)' }]),
+        exitCode: 0,
+      })
+    }
+
+    return Promise.resolve({ stdout: '[]', exitCode: 0 })
   })
 
   return { $: Object.assign($, { quiet: false }) }
 })
 
-vi.mock('src/integrations/gh', () => {
+vi.mock('src/integrations/gh', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/gh')>()),
     fetchOpenPRsByHead: vi.fn(),
     fetchPRByHead: vi.fn(),
     fetchPRByNumber: vi.fn(),
     getReleasePRsWithInfo: vi.fn(),
+    fetchPRMergeInfo: vi.fn(),
+    listDispatchRuns: vi.fn(),
   }
 })
 
@@ -73,12 +84,46 @@ vi.mock('src/lib/git-guard', () => {
 })
 
 vi.mock('src/lib/git-utils', () => {
-  return { deleteLocalBranch: vi.fn(), deleteRemoteBranch: vi.fn(), getProjectRoot: vi.fn() }
+  return {
+    deleteLocalBranch: vi.fn(),
+    deleteRemoteBranch: vi.fn(),
+    getCurrentBranch: vi.fn(),
+    getProjectRoot: vi.fn(),
+  }
 })
 
 // Rehearsed against real git in its own test; here every merge is presumed clean.
 vi.mock('../merge-preflight', () => {
   return { assertDeliveryMergesClean: vi.fn() }
+})
+
+// Real git is their behaviour; each has its own real-git suite.
+vi.mock('../local-drift', () => {
+  return { reportLocalDrift: vi.fn() }
+})
+
+vi.mock('../sync-main-into-dev', () => {
+  return {
+    syncMainIntoDev: vi.fn(async () => {
+      return 'merged'
+    }),
+  }
+})
+
+vi.mock('../refresh-local-branches', () => {
+  return {
+    refreshLocalBranches: vi.fn(async () => {
+      return []
+    }),
+  }
+})
+
+vi.mock('../prod-deploy-once', () => {
+  return {
+    dispatchProdDeployOnce: vi.fn(async () => {
+      return { id: null, url: null, reused: false, conclusion: null }
+    }),
+  }
 })
 
 vi.mock('src/lib/worktrees', () => {

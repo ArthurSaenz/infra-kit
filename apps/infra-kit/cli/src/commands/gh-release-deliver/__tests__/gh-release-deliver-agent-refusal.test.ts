@@ -29,12 +29,15 @@ vi.mock('src/lib/git-flow', async (importOriginal) => {
  * gets the ordinary `confirmation_required`, which is how the guard's placement is pinned.
  */
 
-vi.mock('src/integrations/gh', () => {
+vi.mock('src/integrations/gh', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/gh')>()),
     fetchOpenPRsByHead: vi.fn(),
     fetchPRByHead: vi.fn(),
     fetchPRByNumber: vi.fn(),
     getReleasePRsWithInfo: vi.fn(),
+    fetchPRMergeInfo: vi.fn(),
+    listDispatchRuns: vi.fn(),
   }
 })
 
@@ -47,7 +50,12 @@ vi.mock('src/lib/git-guard', () => {
 })
 
 vi.mock('src/lib/git-utils', () => {
-  return { deleteLocalBranch: vi.fn(), deleteRemoteBranch: vi.fn(), getProjectRoot: vi.fn() }
+  return {
+    deleteLocalBranch: vi.fn(),
+    deleteRemoteBranch: vi.fn(),
+    getCurrentBranch: vi.fn(),
+    getProjectRoot: vi.fn(),
+  }
 })
 
 vi.mock('src/lib/worktrees', () => {
@@ -73,6 +81,35 @@ vi.mock('zx', () => {
 
 vi.mock('../merge-preflight', () => {
   return { assertDeliveryMergesClean: vi.fn() }
+})
+
+// Real git is their behaviour; each has its own real-git suite.
+vi.mock('../local-drift', () => {
+  return { reportLocalDrift: vi.fn() }
+})
+
+vi.mock('../sync-main-into-dev', () => {
+  return {
+    syncMainIntoDev: vi.fn(async () => {
+      return 'merged'
+    }),
+  }
+})
+
+vi.mock('../refresh-local-branches', () => {
+  return {
+    refreshLocalBranches: vi.fn(async () => {
+      return []
+    }),
+  }
+})
+
+vi.mock('../prod-deploy-once', () => {
+  return {
+    dispatchProdDeployOnce: vi.fn(async () => {
+      return { id: null, url: null, reused: false, conclusion: null }
+    }),
+  }
 })
 
 vi.mock('@inquirer/confirm')

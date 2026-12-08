@@ -5,6 +5,7 @@ import {
   fetchPRByHead,
   fetchPRByNumber,
   fetchPRComments,
+  fetchPRMergeInfo,
   fetchPRReviewState,
   fetchPRsByHeadAllStates,
 } from '../pr-status'
@@ -160,5 +161,30 @@ describe('fetchPRReviewState', () => {
     })
 
     expect(zx.commands).toEqual(['gh pr view 7 --json reviewRequests,latestReviews'])
+  })
+})
+
+describe('fetchPRMergeInfo', () => {
+  it('returns the merge time and the merge commit oid', async () => {
+    zx.stdout = JSON.stringify({ mergedAt: '2026-12-08T10:00:00Z', mergeCommit: { oid: 'abc123' } })
+
+    await expect(fetchPRMergeInfo(7)).resolves.toEqual({ mergedAt: '2026-12-08T10:00:00Z', mergeCommitOid: 'abc123' })
+
+    expect(zx.commands).toEqual(['gh pr view 7 --json mergedAt,mergeCommit'])
+  })
+
+  it('returns nulls for an unmerged PR', async () => {
+    zx.stdout = JSON.stringify({ mergedAt: null, mergeCommit: null })
+
+    await expect(fetchPRMergeInfo(7)).resolves.toEqual({ mergedAt: null, mergeCommitOid: null })
+  })
+
+  it('wraps a gh failure in an OperationError that names the PR', async () => {
+    zx.error = new Error('not found')
+
+    await expect(fetchPRMergeInfo(404)).rejects.toMatchObject({
+      name: 'OperationError',
+      operation: 'fetch the merge info of PR #404',
+    })
   })
 })

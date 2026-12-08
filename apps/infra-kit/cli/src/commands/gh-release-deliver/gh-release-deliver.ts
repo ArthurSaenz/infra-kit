@@ -1,7 +1,14 @@
+import process from 'node:process'
 import { z } from 'zod'
 import { $ } from 'zx'
 
-import { fetchOpenPRsByHead, fetchPRByHead, fetchPRByNumber, getReleasePRsWithInfo } from 'src/integrations/gh'
+import {
+  NO_OPEN_RELEASE_PRS_OPERATION,
+  fetchOpenPRsByHead,
+  fetchPRByHead,
+  fetchPRByNumber,
+  getReleasePRsWithInfo,
+} from 'src/integrations/gh'
 import type { PRStatus } from 'src/integrations/gh'
 import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
 // Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
@@ -18,7 +25,7 @@ import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { PRODUCTION_BRANCH, resolveGitFlow } from 'src/lib/git-flow'
 import type { GitFlow } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { deleteLocalBranch, deleteRemoteBranch, getProjectRoot } from 'src/lib/git-utils'
+import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch, getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
 import { displayLabel, formatJiraName, formatRcTitle, parseBranchName } from 'src/lib/release-id'
@@ -35,7 +42,13 @@ import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
+import { reportLocalDrift } from './local-drift'
 import { assertDeliveryMergesClean } from './merge-preflight'
+import { dispatchProdDeployOnce } from './prod-deploy-once'
+import type { DeployRun } from './prod-deploy-once'
+import { refreshLocalBranches } from './refresh-local-branches'
+import { syncMainIntoDev } from './sync-main-into-dev'
+import type { DevSyncOutcome } from './sync-main-into-dev'
 
 interface GhReleaseDeliverArgs extends RequiredConfirmedOptionArg {
   version: string
@@ -147,8 +160,23 @@ const resolveTargetFromVersion = async (version: string, flow: GitFlow): Promise
   return { selectedReleaseBranch, releaseType, prNumber: pr.number }
 }
 
+/** A merged release PR drops off the open list, so the empty refusal must name the resume path. */
+const listOpenReleasePRs = async (): ReturnType<typeof getReleasePRsWithInfo> => {
+  try {
+    return await getReleasePRsWithInfo()
+  } catch (error) {
+    if (!(error instanceof OperationError) || error.operation !== NO_OPEN_RELEASE_PRS_OPERATION) throw error
+
+    throw new OperationError(error, {
+      operation: NO_OPEN_RELEASE_PRS_OPERATION,
+      remediation:
+        'open a release PR first; to resume a delivery whose PR is already merged, pass the version: infra-kit release deliver --version <version>',
+    })
+  }
+}
+
 const resolveTargetInteractively = async (): Promise<ResolvedTarget> => {
-  const releasePRsInfo = await getReleasePRsWithInfo()
+  const releasePRsInfo = await listOpenReleasePRs()
 
   const branches = releasePRsInfo.map((pr) => {
     return pr.branch
@@ -305,52 +333,25 @@ const ensureRcPRMerged = async (id: ReleaseId): Promise<void> => {
   )
 }
 
-const dispatchDeployWorkflow = async (): Promise<void> => {
-  $.quiet = false
-
-  await runStep(
-    `dispatch deploy-all workflow on main`,
-    `check 'gh workflow list' and that you have permission to dispatch deploy-all.yml`,
-    async () => {
-      await $`gh workflow run deploy-all.yml --ref main -f environment=prod`
-    },
-  )
-
-  $.quiet = true
-}
-
 /**
- * Switch to `branch` and bring it to exactly `origin/<branch>`, or throw.
- *
- * `--ff-only`, then an equality check: the sync below ends in a push, and a plain `git pull` would
- * carry a commit that exists only in this checkout onto `origin/dev` (rebased under
- * `pull.rebase=true`, merged otherwise) — unreviewed, during a production delivery.
+ * The PR whose merge put the release on `main`: the RC PR for a regular release in flow `dev`,
+ * the release PR otherwise. Looked up after the merge so a resume finds the RC PR a prior run merged.
  */
-const switchToOriginTip = async (branch: string): Promise<void> => {
-  await $`git switch ${branch}`
-  await $`git pull --ff-only`
+const resolveLandingPrNumber = async (plan: DeliveryPlan): Promise<number> => {
+  if (!plan.viaIntegration) return plan.prNumber
 
-  const local = (await $`git rev-parse HEAD`).stdout.trim()
-  const remoteRef = `origin/${branch}`
-  const remote = (await $`git rev-parse ${remoteRef}`).stdout.trim()
+  const rc = await fetchMergedRcPRForVersion(plan.releaseId)
 
-  if (local !== remote) {
-    throw new Error(
-      `local ${branch} (${local.slice(0, 8)}) is not origin/${branch} (${remote.slice(0, 8)}) — it carries commits that were never pushed`,
-    )
+  if (!rc) {
+    const label = displayLabel(plan.releaseId)
+
+    throw new OperationError(undefined, {
+      operation: `find the dev → main PR that landed ${label} on main`,
+      remediation: `find it ('gh pr list --head dev --base main --state merged') and retitle it: gh pr edit <number> --title "${formatRcTitle(plan.releaseId)}", then resume: ${plan.resumeCommand}`,
+    })
   }
-}
 
-const syncMainIntoDev = async (): Promise<void> => {
-  await runStep(
-    `sync main back into dev`,
-    `run manually once local main and dev match origin: git switch main && git pull --ff-only && git switch dev && git pull --ff-only && git merge main --no-edit && git push`,
-    async () => {
-      await switchToOriginTip('main')
-      await switchToOriginTip('dev')
-      await $`git merge main --no-edit && git push`
-    },
-  )
+  return rc.number
 }
 
 /**
@@ -363,9 +364,18 @@ const syncMainIntoDev = async (): Promise<void> => {
  * worktree, or a remote hiccup) logs a warning naming the branch and never
  * aborts delivery, since the irreversible merge and deploy already happened.
  */
-const removeDeliveredReleaseBranch = async (branch: string): Promise<void> => {
+const removeDeliveredReleaseBranch = async (branch: string, flow: GitFlow): Promise<void> => {
   try {
-    await deleteLocalBranch(branch)
+    // `deleteLocalBranch` skips the current branch silently; delivery never switches away, so say so.
+    if ((await getCurrentBranch()) === branch) {
+      const integration = flow === 'dev' ? 'dev' : PRODUCTION_BRANCH
+
+      logger.warn(
+        `Local '${branch}' is checked out here, so it was not deleted. Run: git switch ${integration} && git branch -D ${branch}`,
+      )
+    } else {
+      await deleteLocalBranch(branch)
+    }
   } catch (error) {
     logger.warn({ err: formatZxError(error) }, `Failed to delete local branch ${branch} (non-blocking)`)
   }
@@ -403,18 +413,100 @@ const deliverJiraReleaseSafely = async (id: ReleaseId): Promise<void> => {
   }
 }
 
+interface DeliveryPlan extends MergeReleasePRArgs {
+  releaseId: ReleaseId
+  viaIntegration: boolean
+  cwd: string
+  resumeCommand: string
+}
+
+interface DeliveryOutcome {
+  deployRun: DeployRun
+  devSync: DevSyncOutcome | 'none'
+}
+
+/** Every post-confirm failure names the resume command once, whichever step threw it. */
+const withResumeCommand = (error: unknown, plan: DeliveryPlan): OperationError => {
+  const resume = `then resume: ${plan.resumeCommand}`
+
+  if (!(error instanceof OperationError)) {
+    return new OperationError(error, {
+      operation: `deliver release ${plan.selectedReleaseBranch}`,
+      remediation: resume,
+    })
+  }
+
+  if (error.remediation?.includes(plan.resumeCommand)) return error
+
+  return new OperationError(error.cause ?? error, {
+    operation: error.operation,
+    remediation: [error.remediation, resume].filter(Boolean).join(' — '),
+    stderrExcerpt: error.stderrExcerpt,
+  })
+}
+
 /**
- * Deliver a release branch to production. Each network/git step is run inside
- * `runStep` so the surfaced error names the failing operation and includes the
- * subprocess stderr. PR-merge steps are idempotent: if the release PR or RC PR
- * is already MERGED, the step is skipped, so re-running after a mid-flight
- * failure picks up where it stopped.
+ * The sync runs before the prod dispatch so the dispatch is the last step that can fail a
+ * delivery; a resume then skips the merges, the sync, and a dispatch a prior run already made.
+ */
+const deliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
+  const { selectedReleaseBranch, flow, releaseId, viaIntegration, cwd, resumeCommand } = plan
+  // `worktreeDir` is re-derived here (rather than exposed by the helper) so the messages below can
+  // name the exact path, matching this command's original wording; `removeReleaseWorktreeIfPresent`
+  // recomputes it internally for the same reason it needs it for the actual `removeWorktrees` call.
+  const deliverWorktreeDir = `${await getProjectRoot()}${WORKTREES_DIR_SUFFIX}`
+
+  await removeReleaseWorktreeIfPresent(selectedReleaseBranch, {
+    operation: `remove worktree for ${selectedReleaseBranch} before merge`,
+    remediation: `run manually: git worktree remove ${deliverWorktreeDir}/${selectedReleaseBranch} (use --force if uncommitted changes)`,
+  })
+  await mergeReleasePR(plan)
+
+  if (viaIntegration) {
+    await ensureRcPRMerged(releaseId)
+  }
+
+  const devSync = flow === 'dev' ? await syncMainIntoDev({ cwd, resumeCommand }) : 'none'
+  const landingPrNumber = await resolveLandingPrNumber(plan)
+  const deployRun = await dispatchProdDeployOnce({ cwd, landingPrNumber, resumeCommand })
+
+  await removeDeliveredReleaseBranch(selectedReleaseBranch, flow)
+
+  $.quiet = false
+
+  await deliverJiraReleaseSafely(releaseId)
+
+  return { deployRun, devSync }
+}
+
+const runDeliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
+  try {
+    return await deliverySteps(plan)
+  } catch (error) {
+    throw withResumeCommand(error, plan)
+  }
+}
+
+const resumeHint = (branch: string, releaseMerged: boolean): string => {
+  return releaseMerged
+    ? `Resume delivery of ${branch} to production? Its PR is already merged; completed steps are skipped.`
+    : `Are you sure you want to deliver version ${branch} to production?`
+}
+
+/**
+ * Deliver a release branch to production. Every post-confirm step is idempotent — a merged PR,
+ * a synced `dev` and an already dispatched prod deploy are each detected and skipped — so
+ * re-running after a mid-flight failure picks up where it stopped. A failure names the failing
+ * operation, the subprocess stderr and the resume command.
+ *
+ * Delivery never depends on local `main`/`dev`. After a success it fast-forwards them to origin when
+ * that is safe, and leaves them as is otherwise.
  */
 export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
   const { version, confirmedCommand } = args
 
-  // Branch-agnostic (operates on release/RC PRs via gh and self-switches), so
-  // only the worktree + clean-tree legs apply.
+  // Branch-agnostic (operates on release/RC PRs via gh and on origin refs, never switching
+  // branches), so only the worktree + clean-tree legs apply.
   await assertManagementContext({ operation: 'deliver release' })
 
   const flow = await resolveGitFlow()
@@ -456,52 +548,42 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
     })
   }
 
+  const releaseMerged = (await fetchPRByNumber(prNumber)).state === 'MERGED'
+  const cwd = process.cwd()
+
   // Before the confirm, so a conflict costs nothing: past it, the first failing merge leaves a
-  // half-delivered release (and the main → dev sync runs after the prod deploy is dispatched).
+  // half-delivered release.
   await assertDeliveryMergesClean({
     releaseBranch: selectedReleaseBranch,
     viaIntegration,
     syncsDev: flow === 'dev',
-    releaseMerged: (await fetchPRByNumber(prNumber)).state === 'MERGED',
+    releaseMerged,
     rcMerged: viaIntegration && (await fetchMergedRcPRForVersion(releaseId)) !== null,
   })
+  const localBranches = flow === 'dev' ? [PRODUCTION_BRANCH, 'dev'] : [PRODUCTION_BRANCH]
 
-  await confirmOrExit(
-    confirmedCommand,
-    `Are you sure you want to deliver version ${selectedReleaseBranch} to production?`,
-  )
+  await reportLocalDrift(cwd, localBranches)
+
+  await confirmOrExit(confirmedCommand, resumeHint(selectedReleaseBranch, releaseMerged))
 
   // Track --yes flag if confirmation was interactive (user confirmed)
   commandEcho.addOption('--yes', true)
 
   $.quiet = true
 
-  // `worktreeDir` is re-derived here (rather than exposed by the helper) so the messages below can
-  // name the exact path, matching this command's original wording; `removeReleaseWorktreeIfPresent`
-  // recomputes it internally for the same reason it needs it for the actual `removeWorktrees` call.
-  const deliverProjectRoot = await getProjectRoot()
-  const deliverWorktreeDir = `${deliverProjectRoot}${WORKTREES_DIR_SUFFIX}`
-
-  await removeReleaseWorktreeIfPresent(selectedReleaseBranch, {
-    operation: `remove worktree for ${selectedReleaseBranch} before merge`,
-    remediation: `run manually: git worktree remove ${deliverWorktreeDir}/${selectedReleaseBranch} (use --force if uncommitted changes)`,
+  const { deployRun, devSync } = await runDeliverySteps({
+    selectedReleaseBranch,
+    releaseType,
+    prNumber,
+    flow,
+    releaseId,
+    viaIntegration,
+    cwd,
+    resumeCommand: `infra-kit release deliver --version ${selectedVersion} --yes`,
   })
-  await mergeReleasePR({ selectedReleaseBranch, releaseType, prNumber, flow })
 
-  if (viaIntegration) {
-    await ensureRcPRMerged(releaseId)
-  }
-
-  await dispatchDeployWorkflow()
-
-  if (flow === 'dev') {
-    await syncMainIntoDev()
-  }
-  await removeDeliveredReleaseBranch(selectedReleaseBranch)
-
-  $.quiet = false
-
-  await deliverJiraReleaseSafely(releaseId)
+  // Outside the resume wrapper: it never throws, and nothing it finds can fail a finished delivery.
+  await refreshLocalBranches(cwd, localBranches)
 
   logger.info(`Successfully delivered ${selectedReleaseBranch} to production!`)
 
@@ -512,6 +594,8 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
     version: selectedVersion,
     type: releaseType,
     success: true,
+    deployRun,
+    devSync,
   }
 
   return {
@@ -524,7 +608,7 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
 export const ghReleaseDeliverMcpTool = defineMcpTool({
   name: 'gh-release-deliver',
   description:
-    'Deliver a release to production. For hotfixes, and for every release in a repo with "gitFlow": "main" (no dev branch, no RC PR, no back-sync): squash-merges the release branch to main and dispatches the deploy-all workflow. For regular releases: squash-merges to dev, opens an RC PR, merges dev into main, dispatches the deploy-all workflow, then syncs main back to dev. Also releases the matching Jira fix version if Jira is configured. Dispatches the deploy workflow fire-and-forget — the tool returns once the workflow is accepted by GitHub, not when the deployment finishes. PR-merge steps are idempotent: re-running after a partial failure skips PRs that are already merged. Irreversible production operation: the confirmation prompt is auto-skipped for MCP calls, so the caller is responsible for gating. "version" is required when invoked via MCP (the picker is unreachable without a TTY).',
+    'Deliver a release to production. For a repo with "gitFlow": "main" (no dev branch, no RC PR, no back-sync): squash-merges the release branch to main and dispatches the deploy-all workflow. For hotfixes in the dev flow: squash-merges the release branch to main, syncs main into dev, then dispatches the deploy-all workflow. For regular releases: squash-merges to dev, opens an RC PR, merges dev into main, syncs main into dev, then dispatches the deploy-all workflow. Delivery never depends on local main/dev: the main → dev sync works on origin refs only. After a successful delivery, local main/dev are fast-forwarded to origin when that is safe and left as is otherwise (unpushed commits, local changes in the way, checked out in another worktree); nothing is pushed. Also releases the matching Jira fix version if Jira is configured. Dispatches the deploy workflow fire-and-forget — the tool returns once the workflow is accepted by GitHub, not when the deployment finishes. Every step is idempotent: re-running after a partial failure skips PRs that are already merged and a prod deploy already dispatched for this delivery. Irreversible production operation: the confirmation prompt is auto-skipped for MCP calls, so the caller is responsible for gating. "version" is required when invoked via MCP (the picker is unreachable without a TTY).',
   // The catalog's declaration must match the `confirmOrExit` call this command already makes; under
   // agent mode deliver is refused outright regardless of `--yes`. Not read at runtime.
   requiresHumanConfirm: true,
@@ -540,6 +624,19 @@ export const ghReleaseDeliverMcpTool = defineMcpTool({
     version: z.string().describe('The version that was delivered'),
     type: z.enum(['regular', 'hotfix']).describe('Release type'),
     success: z.boolean().describe('Whether the delivery was successful'),
+    deployRun: z
+      .object({
+        id: z.number().nullable(),
+        url: z.string().nullable(),
+        reused: z.boolean(),
+        conclusion: z.string().nullable(),
+      })
+      .describe(
+        'The prod deploy-all run: reused=true when a run dispatched earlier for this delivery was found (id/url/conclusion from it); reused=false with null fields when this call dispatched one',
+      ),
+    devSync: z
+      .enum(['merged', 'fast-forward', 'up-to-date', 'none'])
+      .describe('How origin/main reached origin/dev; "none" in a "gitFlow": "main" repo'),
   },
   handler: ghReleaseDeliver,
 })

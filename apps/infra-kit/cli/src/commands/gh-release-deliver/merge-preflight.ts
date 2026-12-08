@@ -1,34 +1,9 @@
+import process from 'node:process'
 import { $ } from 'zx'
 
 import { OperationError } from 'src/lib/errors/operation-error'
-
-interface MergeTreeResult {
-  tree: string
-  conflicts: string[]
-}
-
-/**
- * `git merge-tree --write-tree` merges in the object store only — no checkout, no index — so the
- * whole delivery chain can be rehearsed before anything irreversible runs. Exit 1 is "conflicts",
- * not a failure: the first stdout line is still the (conflicted) tree, the rest are the paths.
- */
-const mergeTree = async (ours: string, theirs: string): Promise<MergeTreeResult> => {
-  const result = await $({
-    quiet: true,
-    nothrow: true,
-  })`git merge-tree --write-tree --name-only --no-messages ${ours} ${theirs}`
-
-  if (result.exitCode !== 0 && result.exitCode !== 1) {
-    throw new OperationError(new Error(result.stderr), {
-      operation: `rehearse merging ${theirs} into ${ours}`,
-      remediation: 'git merge-tree --write-tree needs git >= 2.38; check `git --version` and that both refs exist',
-    })
-  }
-
-  const [tree = '', ...paths] = result.stdout.trim().split('\n')
-
-  return { tree, conflicts: result.exitCode === 1 ? [...new Set(paths.filter(Boolean))] : [] }
-}
+import { fetchOriginBranches, mergeTree } from 'src/lib/git-utils'
+import type { MergeTreeResult } from 'src/lib/git-utils'
 
 /**
  * Stand-in for the commit a `gh pr merge --squash` will create on `onto`: the merged tree with
@@ -65,26 +40,27 @@ interface DeliveryMergePlan {
 /**
  * Rehearse every merge `release deliver` will make, against freshly fetched `origin` refs, and
  * refuse before the confirm prompt when any of them would conflict. Without it a conflict surfaced
- * mid-run — worst case in the main → dev sync, after the prod deploy was already dispatched.
+ * mid-run — worst case in the main → dev sync, after the release had already merged into `main`.
  */
 export const assertDeliveryMergesClean = async (plan: DeliveryMergePlan): Promise<void> => {
   const { releaseBranch, viaIntegration, syncsDev, releaseMerged, rcMerged } = plan
   const release = `origin/${releaseBranch}`
+  const cwd = process.cwd()
 
-  await $({ quiet: true })`git fetch origin main ${syncsDev ? ['dev'] : []} ${releaseMerged ? [] : [releaseBranch]}`
+  await fetchOriginBranches(cwd, ['main', ...(syncsDev ? ['dev'] : []), ...(releaseMerged ? [] : [releaseBranch])])
 
   if (!viaIntegration) {
     let main = 'origin/main'
 
     if (!releaseMerged) {
-      const merge = await mergeTree('origin/main', release)
+      const merge = await mergeTree(cwd, 'origin/main', release)
 
       refuseOnConflict(`merging ${releaseBranch} into main`, merge)
       main = await squashCommit(merge.tree, 'origin/main')
     }
 
     if (syncsDev) {
-      refuseOnConflict('syncing main back into dev', await mergeTree('origin/dev', main))
+      refuseOnConflict('syncing main back into dev', await mergeTree(cwd, 'origin/dev', main))
     }
 
     return
@@ -93,7 +69,7 @@ export const assertDeliveryMergesClean = async (plan: DeliveryMergePlan): Promis
   let dev = 'origin/dev'
 
   if (!releaseMerged) {
-    const merge = await mergeTree('origin/dev', release)
+    const merge = await mergeTree(cwd, 'origin/dev', release)
 
     refuseOnConflict(`merging ${releaseBranch} into dev`, merge)
     dev = await squashCommit(merge.tree, 'origin/dev')
@@ -102,8 +78,8 @@ export const assertDeliveryMergesClean = async (plan: DeliveryMergePlan): Promis
   // A clean dev → main squash also makes the main → dev sync clean (same base, and main's side
   // only adds dev's own changes), so the sync needs its own rehearsal only once the RC merged.
   if (rcMerged) {
-    refuseOnConflict('syncing main back into dev', await mergeTree(dev, 'origin/main'))
+    refuseOnConflict('syncing main back into dev', await mergeTree(cwd, dev, 'origin/main'))
   } else {
-    refuseOnConflict('merging dev into main (RC PR)', await mergeTree('origin/main', dev))
+    refuseOnConflict('merging dev into main (RC PR)', await mergeTree(cwd, 'origin/main', dev))
   }
 }

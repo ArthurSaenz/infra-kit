@@ -56,6 +56,27 @@ export const fetchPRByNumber = async (number: number): Promise<PRStatus> => {
   }
 }
 
+export interface PRMergeInfo {
+  mergedAt: string | null
+  mergeCommitOid: string | null
+}
+
+/** When and as which commit a PR landed; both are `null` while it is unmerged. */
+export const fetchPRMergeInfo = async (number: number): Promise<PRMergeInfo> => {
+  try {
+    const result = await $`gh pr view ${number} --json mergedAt,mergeCommit`
+
+    const parsed = JSON.parse(result.stdout) as { mergedAt: string | null; mergeCommit: { oid: string } | null }
+
+    return { mergedAt: parsed.mergedAt || null, mergeCommitOid: parsed.mergeCommit?.oid ?? null }
+  } catch (error: unknown) {
+    throw new OperationError(error, {
+      operation: `fetch the merge info of PR #${number}`,
+      remediation: `check it with \`gh pr view ${number} --json mergedAt,mergeCommit\``,
+    })
+  }
+}
+
 export interface PRWithBody extends PRStatus {
   body: string
   createdAt: string

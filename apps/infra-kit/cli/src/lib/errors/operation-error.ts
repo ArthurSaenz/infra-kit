@@ -1,4 +1,8 @@
-const STDERR_EXCERPT_MAX_BYTES = 200
+const STDERR_EXCERPT_MAX_CHARS = 300
+const ELLIPSIS = ' …'
+const CUT_AT = STDERR_EXCERPT_MAX_CHARS - ELLIPSIS.length
+const WORD_BOUNDARY_WINDOW = 40
+const DECISIVE_LINE = /^(?:fatal:|error:|remote: error:|! \[)/
 
 export interface OperationErrorContext {
   operation: string
@@ -40,17 +44,51 @@ export const extractStderr = (cause: unknown): string | undefined => {
 }
 
 /**
+ * Reduce raw git/gh stderr to the lines that explain the failure, capped at
+ * {@link STDERR_EXCERPT_MAX_CHARS} including the ellipsis.
+ *
+ * @example
+ * excerptStderr('hint: use --rebase\nfatal: Not possible to fast-forward, aborting.')
+ * // 'fatal: Not possible to fast-forward, aborting.'
+ */
+export const excerptStderr = (stderr: string): string => {
+  // git prints `hint:` blocks before the reason line, so a head slice shows advice and loses the reason.
+  const lines = stderr
+    .split('\n')
+    .map((line) => {
+      return line.trim()
+    })
+    .filter((line) => {
+      return line !== '' && !line.startsWith('hint:')
+    })
+
+  const decisive = lines.filter((line) => {
+    return DECISIVE_LINE.test(line)
+  })
+
+  const text = (decisive.length > 0 ? decisive : lines).join(' / ') || stderr.trim()
+
+  if (text.length <= STDERR_EXCERPT_MAX_CHARS) return text
+
+  const head = text.slice(0, CUT_AT)
+  const boundary = head.search(/\s\S*$/u)
+  const wordEnd = boundary >= CUT_AT - WORD_BOUNDARY_WINDOW ? boundary : CUT_AT
+
+  return `${head.slice(0, wordEnd).trimEnd()}${ELLIPSIS}`
+}
+
+/**
  * Compose the human-and-agent-readable message body for an `OperationError`:
  * `"failed to <operation> [— stderr: <excerpt>] [— try: <remediation>]"`.
  * `stderrExcerpt` overrides anything duck-typed off `cause`; both are trimmed
- * and capped at {@link STDERR_EXCERPT_MAX_BYTES} so a runaway subprocess can't
+ * and reduced by {@link excerptStderr} so a runaway subprocess can't
  * blow up the message.
  */
 const buildMessage = (cause: unknown, ctx: OperationErrorContext): string => {
   const stderr = ctx.stderrExcerpt ?? extractStderr(cause)
   const parts = [`failed to ${ctx.operation}`]
 
-  if (stderr) parts.push(`stderr: ${stderr.slice(0, STDERR_EXCERPT_MAX_BYTES).trim()}`)
+  if (stderr) parts.push(`stderr: ${excerptStderr(stderr)}`)
   if (ctx.remediation) parts.push(`try: ${ctx.remediation}`)
 
   return parts.join(' — ')

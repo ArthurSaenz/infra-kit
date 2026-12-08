@@ -52,6 +52,49 @@ export const isAncestor = async (cwd: string, ancestor: string, descendant: stri
   }
 }
 
+/**
+ * Fetch `origin`'s branches into `origin/<b>`. Explicit refspecs, because a `--single-branch`
+ * clone's configured refspec covers one branch only: `git fetch origin dev` there updates
+ * `FETCH_HEAD` and leaves `origin/dev` stale.
+ */
+export const fetchOriginBranches = async (cwd: string, branches: string[]): Promise<void> => {
+  const refspecs = branches.map((branch) => {
+    return `+refs/heads/${branch}:refs/remotes/origin/${branch}`
+  })
+
+  await $({ cwd, quiet: true })`git fetch -q origin ${refspecs}`
+}
+
+export interface MergeTreeResult {
+  tree: string
+  conflicts: string[]
+}
+
+/**
+ * `git merge-tree --write-tree` merges in the object store only — no checkout, no index — so a
+ * merge can be rehearsed or built without touching the operator's working tree. Exit 1 is
+ * "conflicts", not a failure: the first stdout line is still the (conflicted) tree, the rest are
+ * the paths.
+ */
+export const mergeTree = async (cwd: string, ours: string, theirs: string): Promise<MergeTreeResult> => {
+  const result = await $({
+    cwd,
+    quiet: true,
+    nothrow: true,
+  })`git merge-tree --write-tree --name-only --no-messages ${ours} ${theirs}`
+
+  if (result.exitCode !== 0 && result.exitCode !== 1) {
+    throw new OperationError(new Error(result.stderr), {
+      operation: `rehearse merging ${theirs} into ${ours}`,
+      remediation: 'git merge-tree --write-tree needs git >= 2.38; check `git --version` and that both refs exist',
+    })
+  }
+
+  const [tree = '', ...paths] = result.stdout.trim().split('\n')
+
+  return { tree, conflicts: result.exitCode === 1 ? [...new Set(paths.filter(Boolean))] : [] }
+}
+
 /** The sha `origin` currently holds for a branch, or `null` when it has none. */
 export const lsRemoteHead = async (cwd: string, branch: string): Promise<string | null> => {
   // The full ref, not `--heads <branch>`: that form tail-matches, so `backup/release/v1.2.5` answered
