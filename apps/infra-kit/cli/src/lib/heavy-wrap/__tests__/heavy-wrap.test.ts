@@ -54,7 +54,16 @@ describe('hEAVY_TASKS', () => {
 })
 
 describe('isNoOpScript', () => {
-  it.each(['echo skip', 'true', 'exit 0', 'echo no tests here, see ./docs', ''])('exempts %j', (script) => {
+  it.each([
+    'echo skip',
+    'true',
+    'exit 0',
+    'echo no tests here, see ./docs',
+    '',
+    "echo 'skip'",
+    "echo 'consumed from source, nothing to build'",
+    "echo 'a; b && c | d'",
+  ])('exempts %j', (script) => {
     expect(isNoOpScript(script)).toBe(true)
     expect(needsHeavyWrap(script)).toBe(false)
   })
@@ -71,6 +80,11 @@ describe('isNoOpScript', () => {
     'echo x\ntsc',
     'echoes',
     'tsc',
+    "echo 'x' && tsc",
+    "echo 'x'; tsc",
+    "echo 'unterminated && tsc",
+    'echo "$(tsc)"',
+    'echo "skip"',
   ])('wraps %j', (script) => {
     expect(isNoOpScript(script)).toBe(false)
     expect(needsHeavyWrap(script)).toBe(true)

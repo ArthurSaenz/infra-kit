@@ -14,7 +14,9 @@ const CLI_PREFIXES = ['ik heavy -- ', 'infra-kit heavy -- '] as const
 
 /** The allow-list of the plan: it closes `&&`, `||`, `;`, `|`, `&`, backticks, redirects, `$(` and newlines. */
 const SAFE_WORD = /^[\w./@:=+,-]+$/u
-const NO_OP = /^(?:echo|true|exit)(?: [\w ./@:=+,-]*)?$/u
+// A single-quoted run is inert in sh (nothing expands inside it), so `echo 'skip, see docs'` stays a no-op.
+// Double quotes are left out: `$(…)` and backticks still run inside them.
+const NO_OP = /^(?:echo|true|exit)(?: (?:[\w ./@:=+,-]|'[^']*')*)?$/u
 
 const SINGLE_QUOTE_ESCAPE = "'\\''"
 
@@ -36,6 +38,7 @@ export const isWrapped = (script: string): boolean => {
  *
  * @example
  * isNoOpScript('echo skip') // => true
+ * isNoOpScript("echo 'skip'") // => true
  * isNoOpScript('true; vitest run') // => false
  */
 export const isNoOpScript = (script: string): boolean => {
