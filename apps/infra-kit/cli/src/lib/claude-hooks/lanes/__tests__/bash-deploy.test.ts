@@ -5,7 +5,7 @@ import { cleanupHarness, copyLauncher, fakeBinDir, parseDeny, runLauncher } from
 import { parseEvent } from '../../event'
 import type { Verdict } from '../../verdict'
 import { renderClosed } from '../../verdict'
-import { run } from '../bash-deploy'
+import { PACKAGE_RUNNERS, run } from '../bash-deploy'
 
 // Tables and `reason` checks are those of the legacy `block-deploy.test.mjs`, run in-process against
 // the lane; the subprocess path is verdict-parity.test.ts. `reason` is exposed because a verdict alone
@@ -244,6 +244,226 @@ const PREFIX_BYPASS: [string, string][] = [
   ['quoted gh subcommand', 'gh "run" rerun 123'],
   ['quoted gh object', "gh run 'rerun' 123"],
 ]
+
+// `ik-heavy -- <cmd>` and `ik heavy -- <cmd>` run <cmd> unchanged. Each head reaches the gh rules only
+// through the prefix strip or checkHead's re-tokenise; without it a raw dispatch walks past.
+const HEAVY_BLOCKED: [string, string][] = [
+  ['wrapper bin + gh workflow run', 'ik-heavy -- gh workflow run deploy.yml'],
+  ['wrapper bin + gh run rerun', 'ik-heavy -- gh run rerun 1'],
+  ['wrapper bin + gh api dispatches', `ik-heavy -- gh api ${PATH} -f a=1`],
+  ['ik heavy + gh workflow run', 'ik heavy -- gh workflow run deploy.yml'],
+  ['ik heavy + gh api dispatches', `ik heavy -- gh api ${PATH} -f a=1`],
+  ['infra-kit heavy + gh workflow run', 'infra-kit heavy -- gh workflow run deploy.yml'],
+  ['infra-kit heavy + workflow by numeric id', 'infra-kit heavy -- gh workflow run 12345'],
+  ['ik heavy, global option before the subcommand', 'ik --agent heavy -- gh run rerun 1'],
+  ['ik heavy without the separator', 'ik heavy gh run rerun 1'],
+  ['wrapper bin + sh -c payload', `ik-heavy -- sh -c 'gh workflow run deploy.yml'`],
+  ['ik heavy + sh -c payload', `ik heavy -- sh -c 'gh workflow run deploy.yml'`],
+  ['infra-kit heavy + sh -c payload', `infra-kit heavy -- sh -c 'gh workflow run deploy.yml'`],
+  ['ik heavy + sh -c double-quoted payload', `ik heavy -- sh -c "gh workflow run deploy.yml"`],
+  ['infra-kit heavy + bash -lc payload', `infra-kit heavy -- bash -lc 'gh run rerun 1'`],
+  ['ik heavy + sh -c compound payload', `ik heavy -- sh -c 'pnpm build && gh workflow run deploy.yml'`],
+  ['infra-kit heavy + sh -c compound payload', `infra-kit heavy -- sh -c 'echo hi; gh run rerun 1'`],
+  ['ik heavy + sh -c delivery payload', `ik heavy -- sh -c 'ik release deliver'`],
+  ['ik heavy, global option + sh -c payload', `ik --agent heavy -- sh -c 'gh workflow run deploy.yml'`],
+  ['wrapper bin + delivery', 'ik-heavy -- ik release deliver'],
+  ['ik heavy + delivery', 'ik heavy -- ik release deliver'],
+  ['nested wrapper bins', 'ik-heavy -- ik-heavy -- gh workflow run deploy.yml'],
+  ['wrapper bin inside ik heavy', 'ik heavy -- ik-heavy -- gh workflow run deploy.yml'],
+  ['ik heavy inside ik heavy', 'ik heavy -- ik heavy -- gh workflow run deploy.yml'],
+  ['wrapper bin inside a prefix', 'sudo ik-heavy -- gh workflow run deploy.yml'],
+  ['wrapper bin by path', '/usr/local/bin/ik-heavy -- gh workflow run deploy.yml'],
+]
+
+const HEAVY_ALLOWED: [string, string][] = [
+  ['wrapper bin + build', 'ik-heavy -- pnpm build'],
+  ['ik heavy + build', 'ik heavy -- pnpm build'],
+  ['infra-kit heavy + build', 'infra-kit heavy -- pnpm run qa'],
+  ['wrapper bin + gh read', 'ik-heavy -- gh run list'],
+  ['nested wrapper bins + build', 'ik-heavy -- ik-heavy -- pnpm build'],
+]
+
+test('block-deploy denies a guarded command behind the heavy wrapper, in every spelling', () => {
+  for (const [label, command] of HEAVY_BLOCKED) {
+    const d = decision(command)
+
+    assert.ok(d.denied, `should deny: ${label} — ${command}`)
+    assert.equal(d.status, 0, `deny must exit 0 (JSON channel): ${label}`)
+  }
+})
+
+test('block-deploy allows ordinary commands behind the heavy wrapper', () => {
+  for (const [label, command] of HEAVY_ALLOWED) {
+    assert.equal(decision(command).denied, false, `should allow: ${label} — ${command}`)
+  }
+})
+
+test('block-deploy gives a heavy wrapper with nothing after `--` the verdict of an empty command', () => {
+  const empty = decision('').denied
+
+  for (const command of ['ik-heavy --', 'ik heavy --', 'infra-kit heavy --', 'ik-heavy']) {
+    assert.equal(decision(command).denied, empty, `same verdict as empty: ${command}`)
+  }
+})
+
+// A package runner in front of the command leaves the runner at argv[0], so the head check never saw
+// the command it starts. Each row is the same command the bare form denies, one runner deeper.
+const DISPATCH = 'gh workflow run deploy.yml'
+
+const RUNNER_BLOCKED: [string, string][] = [
+  ['pnpm exec', `pnpm exec ${DISPATCH}`],
+  ['pnpm dlx', `pnpm dlx ${DISPATCH}`],
+  ['pnpx', `pnpx ${DISPATCH}`],
+  ['npx', `npx ${DISPATCH}`],
+  ['npm exec', `npm exec ${DISPATCH}`],
+  ['npm x', `npm x ${DISPATCH}`],
+  ['yarn exec', `yarn exec ${DISPATCH}`],
+  ['yarn dlx', `yarn dlx ${DISPATCH}`],
+  ['bunx', `bunx ${DISPATCH}`],
+  ['bun x', `bun x ${DISPATCH}`],
+  ['pnpm exec, rerun', 'pnpm exec gh run rerun 1'],
+  ['pnpm exec, gh api dispatches', `pnpm exec gh api ${PATH} -f a=1`],
+  ['pnpm exec, numeric workflow id', 'pnpm exec gh workflow run 12345'],
+  ['pnpm exec, delivery', 'pnpm exec ik release deliver'],
+
+  // Value options must not be read as the command.
+  ['pnpm --filter x exec', `pnpm --filter x exec ${DISPATCH}`],
+  ['pnpm --filter=x exec', `pnpm --filter=x exec ${DISPATCH}`],
+  ['pnpm -C dir exec', `pnpm -C apps/x exec ${DISPATCH}`],
+  ['pnpm -r exec', `pnpm -r exec ${DISPATCH}`],
+  ['pnpm exec with a flag', `pnpm exec -r ${DISPATCH}`],
+  ['pnpm dlx -p pkg', `pnpm dlx -p some-pkg ${DISPATCH}`],
+  ['npx -p pkg', `npx -p some-pkg ${DISPATCH}`],
+  ['npx --package pkg', `npx --package some-pkg ${DISPATCH}`],
+  ['npx --package=pkg', `npx --package=some-pkg ${DISPATCH}`],
+  ['npx -y', `npx -y ${DISPATCH}`],
+  ['npx -c payload', `npx -c "${DISPATCH}"`],
+  ['npm exec --', `npm exec -- ${DISPATCH}`],
+  ['npm exec -w pkg', `npm exec -w some-pkg -- ${DISPATCH}`],
+  ['npm --prefix dir exec', `npm --prefix apps/x exec -- ${DISPATCH}`],
+  ['yarn exec --', `yarn exec -- ${DISPATCH}`],
+  ['yarn --cwd dir exec', `yarn --cwd apps/x exec ${DISPATCH}`],
+  ['bunx -p pkg', `bunx -p some-pkg ${DISPATCH}`],
+  ['bun --cwd dir x', `bun --cwd apps/x x ${DISPATCH}`],
+  ['pnpm exec by path', `/usr/local/bin/pnpm exec ${DISPATCH}`],
+  ['env + runner', `env CI=1 pnpm exec ${DISPATCH}`],
+  ['sudo -u + runner', `sudo -u root pnpm exec ${DISPATCH}`],
+
+  // The wrapper is peeled wherever the prefix chain reaches it, behind a runner too.
+  ['pnpm exec ik-heavy --', `pnpm exec ik-heavy -- ${DISPATCH}`],
+  ['npx ik-heavy --', `npx ik-heavy -- ${DISPATCH}`],
+  ['npx -y ik-heavy --', `npx -y ik-heavy -- ${DISPATCH}`],
+  ['pnpm dlx ik-heavy --', `pnpm dlx ik-heavy -- ${DISPATCH}`],
+  ['bunx ik-heavy --', `bunx ik-heavy -- ${DISPATCH}`],
+  ['pnpm --filter x exec ik-heavy --', `pnpm --filter x exec ik-heavy -- ${DISPATCH}`],
+  ['runner + ik heavy --', `pnpm exec ik heavy -- ${DISPATCH}`],
+  ['runner + infra-kit heavy --', `pnpm exec infra-kit heavy -- ${DISPATCH}`],
+  ['npx infra-kit heavy --', `npx infra-kit heavy -- ${DISPATCH}`],
+  ['wrapper bin + runner', `ik-heavy -- pnpm exec ${DISPATCH}`],
+  ['ik heavy + runner', `ik heavy -- pnpm exec ${DISPATCH}`],
+  ['runner + wrapper + runner', `pnpm exec ik-heavy -- npx ${DISPATCH}`],
+
+  // A shell wrapper behind a runner is caught by the whole-command scan.
+  ['pnpm exec sh -c', `pnpm exec sh -c '${DISPATCH}'`],
+  ['npx bash -c', `npx bash -c '${DISPATCH}'`],
+  ['runner + wrapper + sh -c', `pnpm exec ik-heavy -- sh -c '${DISPATCH}'`],
+  ['bunx sh -c', `bunx sh -c '${DISPATCH}'`],
+
+  // Nested runners.
+  ['pnpm exec npx', `pnpm exec npx ${DISPATCH}`],
+  ['npx pnpm exec', `npx pnpm exec ${DISPATCH}`],
+  ['pnpm dlx pnpm exec', `pnpm dlx pnpm exec ${DISPATCH}`],
+  ['three deep', `pnpm exec npx yarn exec ${DISPATCH}`],
+]
+
+const RUNNER_ALLOWED: [string, string][] = [
+  ['pnpm exec vitest run', 'pnpm exec vitest run'],
+  ['pnpm exec turbo build', 'pnpm exec turbo build'],
+  ['npx prettier --check', 'npx prettier --check .'],
+  ['pnpm run build', 'pnpm run build'],
+  ['pnpm --filter x exec tsc', 'pnpm --filter x exec tsc'],
+  ['pnpm exec ik-heavy -- tsc', 'pnpm exec ik-heavy -- tsc --noEmit'],
+  ['npx ik-heavy -- tsc', 'npx ik-heavy -- tsc --noEmit'],
+  ['pnpm exec gh run list', 'pnpm exec gh run list'],
+  ['npx gh run view', 'npx gh run view 1'],
+  ['pnpm exec gh workflow view', 'pnpm exec gh workflow view deploy.yml'],
+  ['runner + wrapper + gh read', 'pnpm exec ik-heavy -- gh run list'],
+  ['pnpm exec ik heavy -- build', 'pnpm exec ik heavy -- pnpm build'],
+  ['pnpm test', 'pnpm test'],
+  ['pnpm dlx with only a package', 'pnpm dlx cowsay hi'],
+  ['yarn run build', 'yarn run build'],
+  ['npm run build', 'npm run build'],
+  ['bun run build', 'bun run build'],
+  ['bare runner', 'npx'],
+  ['bare pnpm exec', 'pnpm exec'],
+  ['search through a runner', 'pnpm exec rg deliver src/'],
+]
+
+test('block-deploy denies a guarded command behind a package runner, with the bare form text', () => {
+  for (const [label, command] of RUNNER_BLOCKED) {
+    const d = decision(command)
+
+    assert.ok(d.denied, `should deny: ${label} — ${command}`)
+    assert.equal(d.status, 0, `deny must exit 0 (JSON channel): ${label}`)
+  }
+})
+
+test('block-deploy allows ordinary commands behind a package runner', () => {
+  for (const [label, command] of RUNNER_ALLOWED) {
+    assert.equal(decision(command).denied, false, `should allow: ${label} — ${command}`)
+  }
+})
+
+test('block-deploy gives a runner-fronted command the verdict and reason of the bare form', () => {
+  const bare = [DISPATCH, 'gh run rerun 1', `gh api ${PATH} -f a=1`, 'gh run list', 'gh workflow view deploy.yml']
+
+  for (const command of bare) {
+    for (const prefix of ['pnpm exec', 'npx', 'pnpm exec ik-heavy --', 'npx ik-heavy --', 'pnpm exec ik heavy --']) {
+      const fronted = decision(`${prefix} ${command}`)
+      const direct = decision(command)
+
+      assert.equal(fronted.denied, direct.denied, `${prefix} ${command}`)
+      assert.equal(fronted.reason.replace(/\s+/g, ' ').includes('BLOCKED by deploy guard'), direct.denied)
+    }
+  }
+
+  assert.equal(decision(`pnpm exec ${DISPATCH}`).reason, decision(DISPATCH).reason)
+  assert.equal(decision(`npx ik-heavy -- gh run rerun 1`).reason, decision('gh run rerun 1').reason)
+})
+
+// Every runner, every sub-command it accepts, every value option in both option positions: a member
+// deleted from PACKAGE_RUNNERS leaves one of these rows allowing the dispatch.
+test('block-deploy denies a dispatch behind every package-runner entry', () => {
+  for (const [runner, spec] of Object.entries(PACKAGE_RUNNERS)) {
+    const subcommands = spec.subcommands.length === 0 ? [''] : [...spec.subcommands]
+
+    for (const subcommand of subcommands) {
+      const bare = `${runner} ${subcommand} ${DISPATCH}`
+
+      assert.ok(decision(bare).denied, `should deny: ${bare}`)
+
+      for (const option of spec.valueOpts) {
+        for (const command of [
+          `${runner} ${option} v ${subcommand} ${DISPATCH}`,
+          `${runner} ${subcommand} ${option} v ${DISPATCH}`,
+        ]) {
+          assert.ok(decision(command).denied, `should deny: ${command}`)
+        }
+      }
+    }
+  }
+})
+
+// The sub-command position matters: any other sub-command runs a script or a package, not a command.
+test('block-deploy leaves a runner without its exec sub-command alone', () => {
+  for (const [runner, spec] of Object.entries(PACKAGE_RUNNERS)) {
+    if (spec.subcommands.length === 0) continue
+
+    const command = `${runner} run-script-name ${DISPATCH.replace('gh', 'echo')}`
+
+    assert.equal(decision(command).denied, false, `should allow: ${command}`)
+  }
+})
 
 // The splitter is quote-blind, so a `|` inside a quoted regex makes a segment headed by
 // `timeout`/`script`/`flock`, which then consumes a value and fails closed on ordinary work.

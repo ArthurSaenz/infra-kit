@@ -37,6 +37,7 @@ export const PREFIX_COMMANDS: ReadonlySet<string> = new Set([
   'flock',
   'script',
   'watch',
+  'ik-heavy',
 ])
 
 export interface PrefixSpec {
@@ -55,6 +56,34 @@ export const PREFIX_SPECS: Readonly<Record<string, PrefixSpec>> = {
   xargs: { valueOpts: ['-n', '-P', '-I'], values: 0 },
   stdbuf: { valueOpts: ['-i', '-o', '-e'], values: 0 },
   env: { valueOpts: ['-u', '--unset'], values: 0 },
+  // `ik-heavy -- <cmd>` runs <cmd> unchanged; the `--` is eaten as an option, so <cmd> reaches argv[0].
+  'ik-heavy': { valueOpts: [], values: 0 },
+}
+
+export interface RunnerSpec {
+  // Empty: the runner starts the next command itself (`npx`); else the first non-option token must be one.
+  subcommands: readonly string[]
+  valueOpts: readonly string[]
+}
+
+// Package runners that execute a following command. They are NOT in PREFIX_COMMANDS: `pnpm run build`
+// and `yarn build` run scripts, and stripping those would turn `yarn release deliver` into an unknown
+// head. A runner is peeled only at its exec sub-command, and the rest is checked like any command.
+// `-c` is absent from every valueOpts on purpose: its payload is then read as the command itself.
+export const PACKAGE_RUNNERS: Readonly<Record<string, RunnerSpec>> = {
+  pnpm: {
+    subcommands: ['exec', 'dlx'],
+    valueOpts: ['-C', '--dir', '-F', '--filter', '--filter-prod', '-p', '--package'],
+  },
+  pnpx: { subcommands: [], valueOpts: ['-p', '--package'] },
+  npx: { subcommands: [], valueOpts: ['-p', '--package', '-w', '--workspace', '--registry', '--cache', '--prefix'] },
+  npm: {
+    subcommands: ['exec', 'x'],
+    valueOpts: ['-p', '--package', '-w', '--workspace', '--registry', '--cache', '--prefix', '--userconfig'],
+  },
+  yarn: { subcommands: ['exec', 'dlx'], valueOpts: ['--cwd', '-p', '--package'] },
+  bunx: { subcommands: [], valueOpts: ['-p', '--package', '--cwd'] },
+  bun: { subcommands: ['x'], valueOpts: ['--cwd', '-p', '--package'] },
 }
 
 // Only prefixes that DO something alone. Bare `timeout`/`flock` run nothing, and the quote-blind
@@ -355,13 +384,55 @@ const checkRawShell = (command: string): RuleReason => {
   return null
 }
 
+/** The tokens a package runner starts, or `null` when this is not an exec form (`pnpm run build`). */
+const runnerCommand = (argv: readonly string[], spec: RunnerSpec): readonly string[] | null => {
+  const optionSpec: PrefixSpec = { valueOpts: spec.valueOpts, values: 0 }
+  let index = skipPrefixArguments(argv, 1, optionSpec)
+
+  if (spec.subcommands.length > 0) {
+    if (index >= argv.length || !spec.subcommands.includes(basename(argv[index]!))) return null
+
+    index = skipPrefixArguments(argv, index + 1, optionSpec)
+  }
+
+  return argv.slice(index)
+}
+
+/** The heavy subcommand runs its trailing command unchanged. Any `heavy` token counts, not only argv[1]: a global option before it must not skip the rules. */
+const heavyCommand = (argv: readonly string[]): readonly string[] | null => {
+  const heavyAt = argv.findIndex((token, position) => {
+    return position > 0 && basename(token) === 'heavy'
+  })
+
+  if (heavyAt === -1) return null
+
+  const afterHeavy = argv.slice(heavyAt + 1)
+  const separator = afterHeavy.indexOf('--')
+
+  return separator === -1 ? afterHeavy : afterHeavy.slice(separator + 1)
+}
+
 const checkHead = (argv: readonly string[], segment: string): RuleReason => {
   const head = basename(argv[0]!)
 
   if (head === GH_HEAD) return checkGh(argv, segment)
-  if (INFRA_KIT_HEADS.has(head)) return checkInfraKit(argv)
 
-  return null
+  const direct = INFRA_KIT_HEADS.has(head) ? checkInfraKit(argv) : null
+
+  if (direct !== null) return direct
+
+  // The command behind a runner or the heavy wrapper needs its own head check, prefix chain included.
+  const runner = Object.hasOwn(PACKAGE_RUNNERS, head) ? PACKAGE_RUNNERS[head]! : null
+  let inner: readonly string[] | null = null
+
+  if (runner !== null) inner = runnerCommand(argv, runner)
+  else if (INFRA_KIT_HEADS.has(head)) inner = heavyCommand(argv)
+
+  if (inner === null) return null
+
+  const innerArgv = tokenise(inner.join(' ')).argv
+
+  return innerArgv.length === 0 ? null : checkHead(innerArgv, inner.join(' '))
 }
 
 /** One segment's verdict, or `null` to go on to the next segment. */
