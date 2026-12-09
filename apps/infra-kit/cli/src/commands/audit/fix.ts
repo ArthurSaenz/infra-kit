@@ -1,15 +1,24 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
-import { resetAdoptionCache, resolveAdoption, syncPackageGuidance, syncRootGuidance } from 'src/lib/agent-guidance'
+import {
+  resetAdoptionCache,
+  resolveAdoption,
+  syncPackageGuidance,
+  syncRootGuidance,
+  writeManaged,
+} from 'src/lib/agent-guidance'
 import type { GuidanceWrite, PackageType, WriteAction } from 'src/lib/agent-guidance'
 import { getProjectRoot } from 'src/lib/git-utils'
+import { wrapHeavyScripts } from 'src/lib/heavy-wrap'
 import { logger } from 'src/lib/logger'
 // Deep loader path, NOT the `src/lib/package-validator` barrel: that barrel reaches
 // `checks/index` → `agent-guidance-check` → `lib/agent-guidance`, and this module already
 // imports that subtree. The loader imports nothing from `agent-guidance`, so this edge is safe.
 import {
   findPackageRoot,
+  isVendorPackage,
   partitionPackages,
   readAuditExclude,
   readDeclaredPackageType,
@@ -59,8 +68,28 @@ const ALWAYS_COUNTED: readonly WriteAction[] = ['unchanged', 'created']
 /** Every action, in the order the summary line names them. */
 const COUNT_ORDER: readonly WriteAction[] = ['unchanged', 'created', 'updated', 'removed', 'failed']
 
+const PACKAGE_JSON = 'package.json'
+
 /**
- * Sync one workspace package, resolving its declared type first.
+ * Wrap the package's heavy scripts in `ik-heavy -- `, touching only their value spans. Vendor packages
+ * get no entry: their bytes are checksum-guarded and synced from starter.
+ */
+const wrapPackageScripts = (packageDir: string, repoRoot: string): GuidanceWrite[] => {
+  if (isVendorPackage(repoRoot, packageDir)) return []
+
+  const filePath = path.join(packageDir, PACKAGE_JSON)
+
+  try {
+    return [
+      { path: filePath, action: writeManaged(filePath, wrapHeavyScripts(fs.readFileSync(filePath, 'utf-8')).text) },
+    ]
+  } catch (error) {
+    return [{ path: filePath, action: 'failed', message: error instanceof Error ? error.message : String(error) }]
+  }
+}
+
+/**
+ * Sync one workspace package — its guidance block, then its heavy-script wraps — resolving its declared type first.
  *
  * `readDeclaredPackageType` is total by contract — an absent, unloadable or unrecognised
  * config resolves to `undefined` rather than rejecting — so a package whose config throws at
@@ -73,7 +102,10 @@ const syncOnePackage = async (
 ): Promise<GuidanceWrite[]> => {
   const declaredType = await readDeclaredPackageType(packageDir)
 
-  return syncPackageGuidance(packageDir, { repoRoot, version: packageJson.version, design, declaredType })
+  return [
+    ...(await syncPackageGuidance(packageDir, { repoRoot, version: packageJson.version, design, declaredType })),
+    ...wrapPackageScripts(packageDir, repoRoot),
+  ]
 }
 
 /**
@@ -111,7 +143,7 @@ const syncScope = async (options: AuditFixOptions, repoRoot: string): Promise<Gu
 }
 
 /** `unchanged` files are counted, not listed — a 63-package refresh must not cost 63 lines. */
-const buildSummaryLine = (written: GuidanceWrite[]): string => {
+const buildSummaryLine = (written: GuidanceWrite[], label: string): string => {
   const counts = new Map<WriteAction, number>()
 
   for (const file of written) {
@@ -124,7 +156,7 @@ const buildSummaryLine = (written: GuidanceWrite[]): string => {
     return `${counts.get(action) ?? 0} ${action}`
   })
 
-  return `Agent guidance synced — ${parts.join(', ')} (infra-kit ${packageJson.version})`
+  return `${label} — ${parts.join(', ')} (infra-kit ${packageJson.version})`
 }
 
 /**
@@ -143,7 +175,23 @@ const logWrites = (written: GuidanceWrite[], repoRoot: string): void => {
     logger.info(`  ${file.action.padEnd(9)} ${relPath}${type}${reason}`)
   }
 
-  logger.info(buildSummaryLine(written))
+  // Guidance never writes a package.json, so the file name alone tells the two kinds apart.
+  const isWrap = (file: GuidanceWrite): boolean => {
+    return path.basename(file.path) === PACKAGE_JSON
+  }
+
+  const wraps = written.filter(isWrap)
+
+  logger.info(
+    buildSummaryLine(
+      written.filter((file) => {
+        return !isWrap(file)
+      }),
+      'Agent guidance synced',
+    ),
+  )
+
+  if (wraps.length > 0) logger.info(buildSummaryLine(wraps, 'Heavy scripts wrapped'))
 }
 
 /** Drop the failure `message`, which is logged rather than published in `structuredContent`. */

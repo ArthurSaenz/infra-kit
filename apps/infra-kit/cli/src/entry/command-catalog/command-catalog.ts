@@ -75,6 +75,9 @@ export const LOW_RISK_MUTATING_ALLOWLIST: readonly string[] = [
   // Writes dev-context fragments and portless routes under ~/.infra-kit and runs local servers in the
   // foreground until Ctrl-C; no remote/git effect.
   'dev',
+  // Adds no capability: it runs the command it is given, and only after waiting for a free slot. Whatever
+  // that command writes is the command's own risk, which the host's prompt on the full argv already covers.
+  'heavy',
 ]
 
 /**

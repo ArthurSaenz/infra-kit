@@ -9,6 +9,7 @@ import { isHeadless } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
 import { jsonOutput } from 'src/lib/json-output'
 import { logger } from 'src/lib/logger'
+import { spawnForwardingSignals } from 'src/lib/spawn-forwarding-signals'
 import { isProtectedEnv, resolveProtectedEnvAccess } from 'src/lib/workflow-envs'
 import type { ProtectedEnvAccess } from 'src/lib/workflow-envs'
 import { defineMcpTool, textContent } from 'src/types'
@@ -20,7 +21,6 @@ import { ensurePlaywrightBrowsers } from './playwright-browsers'
 import { JSON_REPORTER_ARG, callerPicksReporter, jsonReporterEnv, readPlaywrightReport } from './playwright-report'
 import type { E2eAnnotatedFile, E2eFailure, E2eSummary } from './playwright-report'
 import { acquireRunLock } from './run-lock'
-import { spawnForwardingSignals } from './spawn-forwarding-signals'
 
 export interface E2eArgs {
   app?: string

@@ -28,7 +28,7 @@ describe('config templates', () => {
     expect(JSON.parse(CONFIG_STUB)).toEqual({})
   })
 
-  it('knows all twelve top-level schema keys', () => {
+  it('knows all thirteen top-level schema keys', () => {
     expect(SCHEMA_KEYS).toEqual([
       '$schema',
       'configVersion',
@@ -42,6 +42,7 @@ describe('config templates', () => {
       'vendorTarget',
       'audit',
       'aliasRepo',
+      'heavySlots',
     ])
   })
 

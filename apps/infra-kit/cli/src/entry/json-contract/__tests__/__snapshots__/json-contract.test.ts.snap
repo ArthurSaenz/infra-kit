@@ -2005,6 +2005,79 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
       ],
       "type": "object",
     },
+    "heavy-status": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The grouped command path that ran, e.g. \`release create\`",
+          "type": "string",
+        },
+        "portBase": {
+          "description": "First loopback TCP port of the pool.",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "schemaVersion": {
+          "const": 1,
+          "type": "number",
+        },
+        "slotCount": {
+          "description": "Slots in the pool on this machine (\`heavySlots\`, else a quarter of the cores).",
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer",
+        },
+        "slots": {
+          "items": {
+            "additionalProperties": {},
+            "properties": {
+              "heldSeconds": {
+                "type": [
+                  "number",
+                  "null",
+                ],
+              },
+              "port": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "slot": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer",
+              },
+              "state": {
+                "enum": [
+                  "free",
+                  "held",
+                  "foreign",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "slot",
+              "port",
+              "state",
+              "heldSeconds",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "slotCount",
+        "portBase",
+        "slots",
+      ],
+      "type": "object",
+    },
     "local deploy-all": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

@@ -8,30 +8,32 @@
     "directory": "apps/infra-kit/cli"
   },
   "files": [
-    "dist"
+    "dist",
+    "bin/ik-heavy.mjs"
   ],
   "description": "infra-kit",
   "bin": {
     "infra-kit": "dist/cli.js",
     "ik": "dist/cli.js",
     "ik-mcp": "dist/mcp-proxy.js",
-    "ik-hook": "dist/ik-hook.js"
+    "ik-hook": "dist/ik-hook.js",
+    "ik-heavy": "bin/ik-heavy.mjs"
   },
   "engines": {
     "node": ">=24.x"
   },
   "scripts": {
-    "build": "pnpm run clean-artifacts && node ./scripts/build.js",
+    "build": "ik-heavy -- sh -c 'pnpm run clean-artifacts && node ./scripts/build.js \"$@\"' sh",
     "prepack": "pnpm run build",
     "infra-kit-check": "pnpm exec infra-kit audit",
     "clean-artifacts": "rm -rf dist",
     "clean-cache": "rm -rf node_modules/.cache .eslintcache tsconfig.tsbuildinfo .turbo .swc",
     "prettier-fix": "pnpm exec prettier **/* \"atlas-page/**/*.{ts,tsx,css,html}\" --write --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
     "prettier-check": "pnpm exec prettier **/* \"atlas-page/**/*.{ts,tsx,css,html}\" --check --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../../.prettierignore",
-    "eslint-check": "pnpm exec eslint --cache --report-unused-disable-directives ./src ./atlas-page",
-    "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src ./atlas-page --fix",
-    "ts-check": "tsc --noEmit && tsc -p atlas-page --noEmit",
-    "test": "pnpm exec vitest run --reporter=minimal",
+    "eslint-check": "ik-heavy -- pnpm exec eslint --cache --report-unused-disable-directives ./src ./atlas-page ./bin",
+    "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src ./atlas-page ./bin --fix",
+    "ts-check": "ik-heavy -- sh -c 'tsc --noEmit && tsc -p atlas-page --noEmit \"$@\"' sh",
+    "test": "ik-heavy -- pnpm exec vitest run --reporter=minimal",
     "test-watch": "pnpm exec vitest --watch --silent passed-only",
     "test-ui": "pnpm exec vitest --ui --silent passed-only",
     "test-report": "pnpm exec vitest run --coverage --silent passed-only",

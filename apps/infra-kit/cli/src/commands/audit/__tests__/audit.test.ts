@@ -63,7 +63,7 @@ describe('audit', () => {
   it('passes a package that satisfies its resolved rules', async () => {
     const dir = makeTmpPackage("export default { requiredScripts: ['build'], requiredFiles: ['package.json'] }", {
       name: '@x/ok',
-      scripts: { build: 'tsc' },
+      scripts: { build: 'ik-heavy -- tsc' },
       type: 'module',
     })
 
@@ -88,7 +88,7 @@ describe('audit', () => {
     const dir = makeTmpPackage("export default { requiredScripts: ['build'], requiredFiles: ['package.json'] }", {
       name: '@x/quiet',
       type: 'module',
-      scripts: { build: 'tsc' },
+      scripts: { build: 'ik-heavy -- tsc' },
     })
 
     const lines = await captureLog(() => {
@@ -142,7 +142,7 @@ describe('audit', () => {
     const dir = makeTmpPackage("export default { requiredFiles: ['package.json'] }", {
       name: '@x/plain',
       type: 'module',
-      scripts: { build: 'x', 'ts-check': 'x', 'eslint-check': 'x', 'prettier-check': 'x', test: 'x' },
+      scripts: { build: 'true', 'ts-check': 'true', 'eslint-check': 'true', 'prettier-check': 'x', test: 'true' },
     })
 
     const result = await audit({ cwd: dir })

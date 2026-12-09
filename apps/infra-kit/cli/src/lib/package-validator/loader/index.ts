@@ -6,5 +6,5 @@ export {
   readDeclaredPackageType,
   readPackageJson,
 } from './config-loader'
-export { discoverPackages, partitionPackages } from './package-discovery'
+export { discoverPackages, isVendorPackage, partitionPackages } from './package-discovery'
 export { findPackageRoot } from './package-root'

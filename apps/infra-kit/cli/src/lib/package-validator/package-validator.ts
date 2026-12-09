@@ -10,12 +10,13 @@ import {
   checkConfig,
   checkE2e,
   checkFiles,
+  checkHeavyWrap,
   checkPackageName,
   checkRootConfig,
   checkScripts,
   checkTurbo,
 } from './checks'
-import { loadAuthoredPackageConfig, readDeclaredPackageType, readPackageJson } from './loader'
+import { isVendorPackage, loadAuthoredPackageConfig, readDeclaredPackageType, readPackageJson } from './loader'
 import type { PackageCheck, PackageValidationResult } from './types'
 
 // Re-exported on the historical import path so consumers and tests that reach
@@ -125,6 +126,12 @@ export const validatePackage = async (
     checks.push(
       ...(await checkE2e(packageDir, pkgJson.scripts ?? {}, { staticServer: await declaresStaticServer(packageDir) })),
     )
+  }
+
+  // Outside `rules` like the e2e convention: an emptied `requiredScripts` must not switch the slot off.
+  // Vendor bytes are checksum-guarded and synced from starter, so the wrap cannot be written there.
+  if (!options.isRoot && !(options.repoRoot && isVendorPackage(options.repoRoot, packageDir))) {
+    checks.push(...checkHeavyWrap(packageName, pkgJson.scripts ?? {}))
   }
 
   // Type-level like the e2e convention: the name is derived from the path, so no package config can waive it.

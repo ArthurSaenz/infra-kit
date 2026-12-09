@@ -137,6 +137,14 @@ const CONFIG_KEY_DOCS = `  // // Editor tooling only — a JSON Schema URL for c
   // // dev host they never aim at.
   // "aliasRepo": "trvl"
   //
+  // // How many heavy jobs (build, test, ts-check) this machine runs at once, 1-64. Absent: a quarter
+  // // of the cores, at least 1.
+  // //
+  // // USER-GLOBAL LAYER ONLY. REFUSED in the project infra-kit.json and the per-project override —
+  // // it sizes this machine, so a shared copy would size every clone alike. Set it with
+  // // \`ik config-set heavySlots <n> --global\`.
+  // "heavySlots": 4
+  //
   // // Doppler SERVICE TOKENS are not a config key and never belong in this file. They live in
   // // tokens.json — a SIBLING of this file, at ~/.infra-kit/projects/<repo>/tokens.json (mode 0600) —
   // // shaped { "envs": { "<env>": "dp.st…" } }. Write it with \`infra-kit env-token-set <env>\` (which
@@ -165,8 +173,8 @@ export const buildUserGlobalExample = (): string => {
 // Merge is shallow: setting a top-level key replaces that whole section from
 // layer 1. Arrays do not concatenate. Top-level keys recognized:
 // $schema, configVersion, envManagement, defaultEnv, worktrees, protectedEnvs, gitFlow, mcp,
-// vendorSource, vendorTarget, audit, aliasRepo (configVersion, gitFlow and the last five project layer
-// only). The schema is strict — an
+// vendorSource, vendorTarget, audit, aliasRepo, heavySlots (project layer only: configVersion, gitFlow,
+// mcp, vendorSource, vendorTarget, audit, aliasRepo; user-global only: heavySlots). The schema is strict — an
 // unrecognized top-level key is a parse error, not a silently ignored one.
 //
 // This .example.jsonc is reference only — it is NOT loaded. Put real global
@@ -199,7 +207,7 @@ export const buildUserProjectExample = (projectName: string): string => {
 // <repo>/infra-kit.json (layer 1) and ~/.infra-kit/infra-kit.json (layer 2) — a
 // top-level key set here replaces that whole section wholesale; arrays do not
 // concatenate. Top-level keys recognized: $schema, configVersion, envManagement, defaultEnv, worktrees,
-// protectedEnvs, gitFlow, mcp, vendorSource, vendorTarget, audit, aliasRepo (configVersion, gitFlow and the last five project layer only — refused here). The schema is strict — an unrecognized top-level key is a parse
+// protectedEnvs, gitFlow, mcp, vendorSource, vendorTarget, audit, aliasRepo, heavySlots (project layer only, refused here: configVersion, gitFlow, mcp, vendorSource, vendorTarget, audit, aliasRepo; heavySlots is user-global only, refused here too). The schema is strict — an unrecognized top-level key is a parse
 // error, not a silently ignored one.
 //
 // This .example.jsonc is reference only — it is NOT loaded. Put real overrides

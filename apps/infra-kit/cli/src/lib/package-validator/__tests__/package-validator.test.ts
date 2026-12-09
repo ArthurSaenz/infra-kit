@@ -158,7 +158,7 @@ describe('validatePackage', () => {
     const dir = makeTmpDir()
 
     writePackage(dir, {
-      packageJson: { name: '@x/ok', type: 'module', scripts: { build: 'x' } },
+      packageJson: { name: '@x/ok', type: 'module', scripts: { build: 'true' } },
       config: "export default { requiredScripts: ['build'], requiredFiles: ['tsconfig.json'] }",
       files: { 'tsconfig.json': '{}' },
     })
@@ -176,7 +176,7 @@ describe('validatePackage', () => {
       packageJson: {
         name: '@x/std',
         type: 'module',
-        scripts: { build: 'x', 'ts-check': 'x', 'eslint-check': 'x', 'prettier-check': 'x', test: 'x' },
+        scripts: { build: 'true', 'ts-check': 'true', 'eslint-check': 'true', 'prettier-check': 'x', test: 'true' },
       },
       config: 'export default {}',
       files: { 'tsconfig.json': '{}', 'eslint.config.js': '', 'readme.md': '' },
@@ -476,7 +476,7 @@ describe('validatePackage — root / turbo', () => {
       packageJson: {
         name: 'monorepo',
         type: 'module',
-        scripts: { build: 'x', dev: 'x', test: 'x', qa: 'x', 'infra-kit-check': 'x', fix: 'x' },
+        scripts: { build: 'true', dev: 'x', test: 'true', qa: 'x', 'infra-kit-check': 'x', fix: 'x' },
       },
       config: 'export default {}',
       files: {

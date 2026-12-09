@@ -39,7 +39,7 @@ describe('command palette', () => {
   // taught a name the CLI now does not accept. A regression to the flat labels fails right here.
   it('renders eight honest groups, labelled with the grouped path it actually runs', () => {
     expect(groupedNames()).toEqual([
-      ['Develop', ['dev', 'dev-status', 'e2e']],
+      ['Develop', ['dev', 'dev-status', 'e2e', 'heavy-status']],
       [
         'Release Management',
         [

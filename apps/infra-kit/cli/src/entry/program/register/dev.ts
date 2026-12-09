@@ -3,10 +3,12 @@ import process from 'node:process'
 
 import { devStatus, devStatusMcpTool } from 'src/commands/dev-status'
 import { e2e, e2eMcpTool } from 'src/commands/e2e'
+import { heavy } from 'src/commands/heavy'
+import { heavyStatus } from 'src/commands/heavy-status'
 import type { CommandCatalogEntry } from 'src/entry/command-catalog/catalog-entry'
 import { emit, jsonOutput } from 'src/lib/json-output'
 
-/** `dev`, `dev-status` and `e2e`. */
+/** `dev`, `dev-status`, `heavy`, `heavy-status` and `e2e`. */
 export const registerDevCommands = (program: Command): void => {
   program
     .command('dev')
@@ -53,6 +55,27 @@ export const registerDevCommands = (program: Command): void => {
     .description('Show what `infra-kit dev` currently has running (reads dev-context fragments; starts nothing)')
     .action(async () => {
       emit(await devStatus())
+    })
+
+  // The same runner `ik-heavy -- <cmd>` is in package scripts, for a human or an agent who wants one command
+  // queued behind the machine-wide heavy slots. The command's own output is the only stdout, so this
+  // never emits a JSON envelope, and the exit code is the command's. A bare call exits 64 with the bin's usage.
+  program
+    .command('heavy')
+    .description('Run a command under one of the machine-wide heavy slots (`infra-kit heavy -- <command>`)')
+    .argument('[command...]', 'The command to run; put it after `--`')
+    .action(async (command: string[]) => {
+      const { exitCode } = await heavy(command)
+
+      process.exitCode = exitCode
+    })
+
+  // Read-only companion to `heavy`: which slot holds which command, from the bin's own `--status`.
+  program
+    .command('heavy-status')
+    .description('Show who holds the machine-wide heavy slots (pid, seconds held, command, cwd)')
+    .action(async () => {
+      emit(await heavyStatus())
     })
 
   // Named after `dev` on purpose: `dev` serves the apps, `e2e` tests them. Local by default — the package's
@@ -118,5 +141,25 @@ export const devCatalog: CommandCatalogEntry[] = [
     mcpExposed: false,
     mutating: true,
     groupPath: ['e2e'],
+  },
+  // Out of the palette on purpose: the palette dispatches a bare group path with no flags, and `heavy`
+  // without `--` and a command only prints usage. `mutating` because the wrapped command may write anything;
+  // the allowlist entry says why that adds no gate of its own.
+  {
+    cliName: 'heavy',
+    menuGroup: null,
+    mcpTool: null,
+    mcpExposed: false,
+    mutating: true,
+    groupPath: ['heavy'],
+  },
+  // Reads the slot ports and nothing else; shown beside `dev-status` since it needs no flags.
+  {
+    cliName: 'heavy-status',
+    menuGroup: 'develop',
+    mcpTool: null,
+    mcpExposed: false,
+    mutating: false,
+    groupPath: ['heavy-status'],
   },
 ]

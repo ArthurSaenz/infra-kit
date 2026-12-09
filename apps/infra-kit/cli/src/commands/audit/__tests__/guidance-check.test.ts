@@ -122,7 +122,7 @@ const makeWorkspace = (): { root: string; pkg: string } => {
   fs.mkdirSync(pkg, { recursive: true })
   fs.writeFileSync(
     path.join(pkg, 'package.json'),
-    JSON.stringify({ name: '@ws/a', type: 'module', scripts: { build: 'tsc' } }),
+    JSON.stringify({ name: '@ws/a', type: 'module', scripts: { build: 'ik-heavy -- tsc' } }),
   )
   fs.writeFileSync(
     path.join(pkg, 'infra-kit.config.ts'),

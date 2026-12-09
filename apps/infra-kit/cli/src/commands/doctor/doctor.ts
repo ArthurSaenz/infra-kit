@@ -47,6 +47,7 @@ import { checkClaudeCli, checkClaudePlugin, checkEnabledPlugins } from './checks
 import type { DoctorOrigin } from './checks/claude-plugin'
 import { checkCommand } from './checks/command'
 import { checkEnvTokensConfigured, checkTokenStorePerms, checkTokenStorePresent } from './checks/env-tokens'
+import { checkHeavySlots } from './checks/heavy'
 import { checkPortless, pruneStalePortlessRoutes } from './checks/portless'
 import type { PortlessCheckDeps } from './checks/portless'
 import { readDoctorConfig } from './doctor-config'
@@ -577,6 +578,7 @@ export const doctor = async (
     ...baseChecks,
     await checkMergeDevResolutions(gitRoot),
     ...portlessChecks,
+    await checkHeavySlots(),
     ...(await checkAgentFiles()),
     ...pluginChecks,
     checkAutoSetup(readAutoSetupRecord(), packageJson.version),

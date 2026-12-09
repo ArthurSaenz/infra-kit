@@ -447,7 +447,7 @@ describe('command catalog — menu grouping', () => {
   }
 
   it('preserves each menu group in display order, as grouped paths', () => {
-    expect(groupPaths('develop')).toEqual(['dev', 'dev-status', 'e2e'])
+    expect(groupPaths('develop')).toEqual(['dev', 'dev-status', 'e2e', 'heavy-status'])
 
     expect(groupPaths('release')).toEqual([
       'release merge-dev',

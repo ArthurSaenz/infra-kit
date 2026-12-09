@@ -4,8 +4,7 @@ import fs from 'node:fs'
 import process from 'node:process'
 
 import { logger } from 'src/lib/logger'
-
-import { spawnForwardingSignals } from './spawn-forwarding-signals'
+import { spawnForwardingSignals } from 'src/lib/spawn-forwarding-signals'
 
 export interface PlaywrightBrowsersDeps {
   env?: NodeJS.ProcessEnv

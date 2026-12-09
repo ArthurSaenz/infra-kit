@@ -162,7 +162,8 @@ describe('audit --fix --all', () => {
     const result = await audit({ all: true, fix: true })
     const fixed = result.structuredContent.fixed ?? []
 
-    expect(fixed).toHaveLength(FIXTURE_PACKAGES.length)
+    // One guidance file and one package.json (heavy-script wraps) per package.
+    expect(fixed).toHaveLength(FIXTURE_PACKAGES.length * 2)
 
     const bodies = new Set<string>()
 
@@ -268,7 +269,8 @@ describe('audit --fix with no scope flag', () => {
     const result = await audit({ cwd: target, fix: true })
     const fixed = result.structuredContent.fixed ?? []
 
-    expect(fixed).toHaveLength(1)
+    expect(fixed).toHaveLength(2)
+    expect(fixedFor(fixed, path.join(target, 'package.json'))?.action).toBe('unchanged')
     expect(fixedFor(fixed, path.join(target, 'CLAUDE.md'))).toMatchObject({ action: 'created', type: 'frontend' })
 
     for (const relDir of FIXTURE_PACKAGES.filter((dir) => {
@@ -383,5 +385,99 @@ describe('audit without --fix', () => {
     const result = await audit({ all: true })
 
     expect('fixed' in result.structuredContent).toBe(false)
+  })
+})
+
+describe('audit --fix — heavy-script wraps (AC 6)', () => {
+  /** Odd but valid formatting, so the test sees every byte the rewrite must keep. */
+  const UNWRAPPED = [
+    '{',
+    '  "name":   "@ws/lib-a",',
+    '\t"scripts" : {',
+    '    "build": "rm -rf dist && tsc -b",',
+    '    "prettier-check":"prettier --check . --cache --cache-strategy content",',
+    '    "test" : "vitest run",',
+    '    "ts-check": "ik heavy -- tsc --noEmit",',
+    '    "eslint-check": "echo skip"',
+    '  }',
+    '}',
+    '',
+  ].join('\r\n')
+
+  const heavyRows = (result: Awaited<ReturnType<typeof audit>>) => {
+    return result.structuredContent.packages
+      .flatMap((pkg) => {
+        return pkg.checks
+      })
+      .filter((check) => {
+        return check.name.startsWith('heavy-wrap:')
+      })
+  }
+
+  it('fails the unwrapped package, the fix wraps it, the audit passes, and a second fix changes nothing', async () => {
+    const root = makeWorkspace()
+    const manifest = path.join(root, 'packages/lib-a/package.json')
+
+    fs.writeFileSync(manifest, UNWRAPPED)
+    await audit({ all: true, fix: true })
+    resetAdoptionCache()
+
+    // Restore the unwrapped scripts after the guidance sync above, so only the wrap is under test.
+    fs.writeFileSync(manifest, UNWRAPPED)
+
+    const red = await audit({ all: true })
+
+    expect(red.structuredContent.allPassed).toBe(false)
+    expect(heavyRows(red)).toEqual([
+      expect.objectContaining({ name: 'heavy-wrap:test', status: 'fail' }),
+      expect.objectContaining({ name: 'heavy-wrap:ts-check', status: 'fail' }),
+      expect.objectContaining({ name: 'heavy-wrap:build', status: 'fail' }),
+    ])
+    expect(heavyRows(red)[0]?.message).toBe(
+      '@ws/lib-a "test" runs outside a heavy slot; expected "ik-heavy -- vitest run" — run: infra-kit audit --fix --all',
+    )
+
+    resetAdoptionCache()
+
+    const lines = await captureLog(() => {
+      return audit({ all: true, fix: true })
+    })
+
+    const fixed = await audit({ all: true })
+
+    expect(fixed.structuredContent.allPassed).toBe(true)
+    expect(heavyRows(fixed)).toEqual([])
+    expect(lines).toContainEqual(expect.stringMatching(/^ {2}updated {3}packages\/lib-a\/package\.json$/u))
+    expect(lines).toContainEqual(expect.stringMatching(/^Heavy scripts wrapped — 3 unchanged, 0 created, 1 updated /u))
+    expect(readFile(manifest)).toBe(
+      UNWRAPPED.replace('"rm -rf dist && tsc -b"', JSON.stringify(`ik-heavy -- sh -c 'rm -rf dist && tsc -b "$@"' sh`))
+        .replace('"vitest run"', '"ik-heavy -- vitest run"')
+        .replace('"ik heavy -- tsc --noEmit"', '"ik-heavy -- tsc --noEmit"'),
+    )
+
+    const wrapped = readFile(manifest)
+
+    resetAdoptionCache()
+
+    const second = await audit({ all: true, fix: true })
+
+    expect(fixedFor(second.structuredContent.fixed ?? [], manifest)?.action).toBe('unchanged')
+    expect(readFile(manifest)).toBe(wrapped)
+  })
+
+  it('leaves a vendor package unwrapped and unaudited for the wrap', async () => {
+    const root = makeWorkspace()
+    const vendorDir = path.join(root, 'vendor/configs/eslint-config')
+    const manifest = path.join(vendorDir, 'package.json')
+    const text = JSON.stringify({ name: '@wl/eslint-config', scripts: { build: 'tsc -p tsconfig.json' } })
+
+    fs.mkdirSync(vendorDir, { recursive: true })
+    fs.writeFileSync(manifest, text)
+
+    const result = await audit({ cwd: vendorDir, fix: true })
+
+    expect(readFile(manifest)).toBe(text)
+    expect(fixedFor(result.structuredContent.fixed ?? [], manifest)).toBeUndefined()
+    expect(heavyRows(result)).toEqual([])
   })
 })

@@ -9,6 +9,7 @@ export {
   infraKitOverrideConfigSchema,
   resetInfraKitConfigCache,
   resetMergedConfigCache,
+  resolveHeavySlots,
   resolveSchemaStamp,
   resolveUserGlobalConfigPath,
   SUPPORTED_CONFIG_VERSION,

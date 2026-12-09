@@ -87,7 +87,11 @@ describe('publish lifecycle — a publish must never upload a stale dist', () =>
   })
 
   it.each(PACKAGES)('$manifest.name publishes only built output', ({ manifest }) => {
-    expect(manifest.files, `${manifest.name} must restrict the tarball to dist`).toEqual(['dist'])
+    // `ik-heavy` is hand-written and never built: package scripts run it before any dist exists. Source
+    // cannot go stale, and it is listed by file so `bin/__tests__/` stays out of the tarball.
+    const buildFree = manifest.name === 'infra-kit' ? ['bin/ik-heavy.mjs'] : []
+
+    expect(manifest.files, `${manifest.name} must restrict the tarball to dist`).toEqual(['dist', ...buildFree])
   })
 
   // The five move in lockstep; a straggler is how `@slip-stream-kit/vite` sat two releases behind.

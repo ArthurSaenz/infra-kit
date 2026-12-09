@@ -326,6 +326,8 @@ export const infraKitConfigObject = z
     vendorTarget: vendorTargetSchema.optional(),
     audit: auditRulesSchema.optional(),
     aliasRepo: aliasRepoSchema.optional(),
+    // Global layer only (`assertNoGlobalLayerOnlyKeys`); no default — `.partial()` keeps a ZodDefault.
+    heavySlots: z.number().int().min(1).max(64).optional(),
   })
   .strict()
 
@@ -561,6 +563,7 @@ export const getInfraKitConfig = async (options: GetInfraKitConfigOptions = {}):
       label: '~/.infra-kit/infra-kit.json',
       path: paths.userGlobal,
       required: false,
+      isGlobal: true,
       autoMigrate,
       mtimeMs: mtimes.userGlobal,
     },
@@ -692,6 +695,8 @@ interface ConfigLayer {
   label: string
   path: string
   required: boolean
+  /** The `~/.infra-kit/infra-kit.json` layer, the only one that may carry a machine-level key. */
+  isGlobal?: boolean
   autoMigrate: 'write' | 'off'
   /**
    * The mtime stat'ed BEFORE the layer is read. A migration that rewrites the file compares against
@@ -760,8 +765,8 @@ const loadLayer = async (layer: ConfigLayer): Promise<Record<string, unknown> | 
     throw new Error(buildEnvTokensRejectionMessage(layer))
   }
 
-  if (!layer.required && isRecord(parsedRaw)) {
-    assertNoProjectLayerOnlyKeys(layer, parsedRaw)
+  if (isRecord(parsedRaw)) {
+    assertNoMisplacedKeys(layer, parsedRaw)
   }
 
   // Before the strict parse: a file from a newer CLI usually carries keys this one does not know, and
@@ -859,6 +864,13 @@ const buildGitFlowLayerRejectionMessage = (layer: Omit<ConfigLayer, 'autoMigrate
   ].join('\n')
 }
 
+const buildHeavySlotsLayerRejectionMessage = (layer: Omit<ConfigLayer, 'autoMigrate' | 'mtimeMs'>): string => {
+  return [
+    `"heavySlots" is not allowed in ${layer.label} (${layer.path}): it counts the heavy jobs one machine runs at once, so a repository or per-project copy would size every clone's slots to one machine's cores.`,
+    'Set it in ~/.infra-kit/infra-kit.json: run `ik config-set heavySlots <n> --global`.',
+  ].join('\n')
+}
+
 type LayerRejectionMessageBuilder = (layer: Omit<ConfigLayer, 'autoMigrate' | 'mtimeMs'>) => string
 
 /**
@@ -878,6 +890,11 @@ const PROJECT_LAYER_ONLY_KEYS: Readonly<Record<string, LayerRejectionMessageBuil
   vendorSource: buildVendorSourceLayerRejectionMessage,
   vendorTarget: buildVendorTargetLayerRejectionMessage,
   audit: buildAuditLayerRejectionMessage,
+}
+
+/** Keys only the user-global layer may carry: they describe this machine, not the project. */
+const GLOBAL_LAYER_ONLY_KEYS: Readonly<Record<string, LayerRejectionMessageBuilder>> = {
+  heavySlots: buildHeavySlotsLayerRejectionMessage,
 }
 
 // Nothing ran, so exit 2 and a payload an agent can act on: the file is newer than this CLI.
@@ -916,6 +933,37 @@ const assertNoProjectLayerOnlyKeys = (
       throw new Error(buildMessage(layer))
     }
   }
+}
+
+const assertNoGlobalLayerOnlyKeys = (
+  layer: Omit<ConfigLayer, 'autoMigrate' | 'mtimeMs'>,
+  parsedRaw: Record<string, unknown>,
+): void => {
+  for (const [key, buildMessage] of Object.entries(GLOBAL_LAYER_ONLY_KEYS)) {
+    if (key in parsedRaw) {
+      throw new Error(buildMessage(layer))
+    }
+  }
+}
+
+const assertNoMisplacedKeys = (
+  layer: Omit<ConfigLayer, 'autoMigrate' | 'mtimeMs'>,
+  parsedRaw: Record<string, unknown>,
+): void => {
+  if (!layer.required) assertNoProjectLayerOnlyKeys(layer, parsedRaw)
+  if (!layer.isGlobal) assertNoGlobalLayerOnlyKeys(layer, parsedRaw)
+}
+
+/**
+ * Heavy-job slots for this machine: `heavySlots` when set, else a quarter of the cores (at least 1, at most 64 like the schema).
+ *
+ * @example
+ * resolveHeavySlots({}, 10) // => 2
+ * resolveHeavySlots({ heavySlots: 6 }, 10) // => 6
+ * resolveHeavySlots({}, 2) // => 1
+ */
+export const resolveHeavySlots = (config: { heavySlots?: number }, cpuCount: number): number => {
+  return config.heavySlots ?? Math.min(64, Math.max(1, Math.floor(cpuCount / 4)))
 }
 
 /**

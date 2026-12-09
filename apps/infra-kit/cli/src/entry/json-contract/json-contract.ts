@@ -15,14 +15,15 @@ import { deployRunOutputSchema } from 'src/commands/deploy-run'
 import { deploySyncOutputSchema } from 'src/commands/deploy-sync'
 import { envTokenRemoveOutputSchema } from 'src/commands/env-token-remove'
 import { envTokenSetFromFileOutputSchema, envTokenSetOutputSchema } from 'src/commands/env-token-set'
+import { heavyStatusOutputSchema } from 'src/commands/heavy-status'
 import { autoSetupOutputSchema, setupMcpTool } from 'src/commands/setup'
 import { vendorSyncOutputSchema } from 'src/commands/vendor-sync'
 import { jsonEnvelopeShape } from 'src/lib/json-output'
 
 import { commandCatalog } from '../command-catalog'
 
-/** Leaves that never write a `--json` document: `dev` runs a session, `vendor config` returns nothing. */
-export const NO_JSON_COMMANDS: readonly string[] = ['dev', 'vendor config']
+/** Leaves that never write a `--json` document: `dev` runs a session, `heavy` is its command's own output, `vendor config` returns nothing. */
+export const NO_JSON_COMMANDS: readonly string[] = ['dev', 'heavy', 'vendor config']
 
 // A payload key named like an envelope key would be replaced on the wire (the payload spreads last in
 // `withEnvelope`), so the contract refuses to describe one.
@@ -50,6 +51,7 @@ const EXPLICIT: Record<string, z.ZodType> = {
   'config edit': enveloped(configEditOutputSchema),
   'config-set': enveloped(configSetOutputSchema),
   'config-unset': enveloped(configUnsetOutputSchema),
+  'heavy-status': enveloped(heavyStatusOutputSchema),
   'deploy-run': enveloped(deployRunOutputSchema),
   'deploy-sync': enveloped(deploySyncOutputSchema),
   'vendor sync': enveloped(vendorSyncOutputSchema),

@@ -15,6 +15,7 @@ const SERIAL = [
   'src/lib/claude-hooks/lanes/subagent-qa/__tests__/subagent-qa.test.ts',
   'src/lib/claude-hooks/lanes/edit-check/__tests__/run-stage.test.ts',
   'src/lib/claude-hooks/lanes/edit-check/__tests__/edit-check.integration.test.ts',
+  'bin/__tests__/ik-heavy-release.test.ts',
 ]
 
 export default defineConfig(() => {

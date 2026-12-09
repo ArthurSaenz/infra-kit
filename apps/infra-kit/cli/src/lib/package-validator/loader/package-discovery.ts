@@ -63,6 +63,17 @@ const expandGlob = async (projectRoot: string, pattern: string): Promise<string[
 }
 
 /**
+ * Whether `packageDir` sits under the repo's `vendor/` tree, which {@link discoverPackages} skips. A
+ * cwd-scoped run can still land there, so per-package writers ask too: the checksum guard owns those bytes.
+ *
+ * @example
+ * isVendorPackage('/repo', '/repo/vendor/configs/eslint-config') // => true
+ */
+export const isVendorPackage = (repoRoot: string, packageDir: string): boolean => {
+  return path.relative(repoRoot, packageDir).split(path.sep)[0] === 'vendor'
+}
+
+/**
  * Discover validatable workspace packages from `pnpm-workspace.yaml`.
  *
  * Negation patterns (`!…`) and everything under `vendor/` are excluded —
