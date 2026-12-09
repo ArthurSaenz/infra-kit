@@ -58,8 +58,12 @@
     "eslint-fix": {
       "dependsOn": ["^build"]
     },
-    "prettier-check": {},
-    "prettier-fix": {},
+    "prettier-check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.prettierignore", "$TURBO_ROOT$/.prettierrc.mjs"]
+    },
+    "prettier-fix": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.prettierignore", "$TURBO_ROOT$/.prettierrc.mjs"]
+    },
     "infra-kit-check": {},
     "ts-check": {
       "dependsOn": ["^build"]
