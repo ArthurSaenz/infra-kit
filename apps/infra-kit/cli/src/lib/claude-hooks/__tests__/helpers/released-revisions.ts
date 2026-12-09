@@ -19,4 +19,8 @@ export const RELEASED_REVISIONS: Readonly<Record<number, { launcherSha256: strin
     launcherSha256: 'bad1237b1cb264de00448266016aa8a8530f2323392f13bf8843482f23dfac96',
     blockDigest: 'd8ea5bbf13c4a4d2dc95d7c18f575b8a707fc5c2992496557873ca3ab5547b1c',
   },
+  4: {
+    launcherSha256: 'd312bac6ccf359693cf00cd81d2e619e83014543dff924059bb92585fab0dc0a',
+    blockDigest: 'e2e1b73299031fb0402fb0ccf56ab34b8d3cf0a548d7a74f68c35cdcadbc016e',
+  },
 }

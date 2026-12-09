@@ -15,7 +15,7 @@ This file succeeds `.claude/hooks/README.md`. `design-notes.test.ts` checks its 
 | `bash-advise`  | `PreToolUse` / `Bash`         | `ik-hook bash-advise`                          | advisory guards                                       | block (stderr + exit 2) or advice (context JSON) | open                        |
 | `edit-protect` | `PreToolUse` / `Edit\|Write`  | `sh` guard → launcher → `ik-hook edit-protect` | protected paths                                       | block (stderr + exit 2)                          | **closed**                  |
 | `edit-check`   | `PostToolUse` / `Edit\|Write` | `ik-hook edit-check`, timeout 90 s             | format, typecheck, lint feedback                      | block (stderr + exit 2) or context JSON          | open                        |
-| `subagent-qa`  | `SubagentStop`                | `ik-hook subagent-qa`, timeout 600 s           | runs `pnpm run qa` after a subagent that edited files | block (stderr + exit 2)                          | policy closed, timeout open |
+| `subagent-qa`  | `SubagentStop`                | `ik-hook subagent-qa`, timeout 1800 s          | runs `pnpm run qa` after a subagent that edited files | block (stderr + exit 2)                          | policy closed, timeout open |
 
 The source of this table is `lane-table.ts`. The bin dispatches on it, `ik-hook --lanes` prints it, and
 `settings-registration.ts` writes the owned block from it.
@@ -191,14 +191,14 @@ Why a few things are the way they are. Each note is a story, an incident or a me
 code sites only need the rule of. `design-notes.test.ts` checks that every note cites a real file at a
 reachable line. Citations are relative to `apps/infra-kit/cli`.
 
-### The quality gate queues, it never refuses (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:43`)
+### The quality gate queues, it never refuses (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:46`)
 
 `waitMs: 0` plus a block on contention failed a task that was itself fine whenever a peer held the
 lock. Parallel subagents then ping-ponged exit 2 at each other through the model. The gate waits 60 s
 and allows on timeout. The next completion re-runs `qa` over the whole monorepo anyway, so a skipped
 run costs far less than a task that cannot finish.
 
-### The qa gate runs on `SubagentStop`, not `TaskCompleted` (`src/lib/claude-hooks/lane-table.ts:32`)
+### The qa gate runs on `SubagentStop`, not `TaskCompleted` (`src/lib/claude-hooks/lane-table.ts:38`)
 
 `TaskCompleted` fires in two cases only: a task-list `TaskUpdate` that marks a task completed, and an
 agent-team teammate that ends its turn with tasks in progress
@@ -206,12 +206,12 @@ agent-team teammate that ends its turn with tasks in progress
 Measured on the maintainer's machine after two releases: no wait-log file existed, so the gate had never
 run. `SubagentStop` fires for every subagent, so the gate makes two cuts of its own:
 
-- **No edits, no qa** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:220`). The event carries
+- **No edits, no qa** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:226`). The event carries
   `agent_transcript_path`. A transcript with no `Edit`, `Write`, `MultiEdit` or `NotebookEdit` call
   allows without a run: a search or a review cannot have broken `qa`, and a failure would hand it a fix
   it has no tool for. A missing or unreadable transcript counts as edited. A write through Bash is not
   seen.
-- **One round of feedback** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:299`). The harness
+- **One round of feedback** (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:305`). The harness
   sets `stop_hook_active` once a stop hook has blocked the subagent. The gate then allows. A second
   block on a `qa` the subagent cannot fix (a flake, another session's edit) would never end.
 
@@ -235,21 +235,30 @@ run. `edit-check` now reports a skip through `additionalContext` and still exits
 blocking on contention repeats the ping-pong incident in the faster loop. Not stderr: measured, a
 PostToolUse hook's stderr is dropped on exit 0, while `additionalContext` arrives verbatim.
 
-### The gate stops its own qa, and logs every run (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:24`)
+### The gate stops its own qa, and logs every run (`src/lib/claude-hooks/lanes/subagent-qa/gate.ts:26`)
 
-The harness SIGKILLs the gate at 600 s. A SIGKILL runs no `finally`, and turbo puts each task in its
-own process group, so qa kept running after the gate died. The gate runs qa detached and stops it
-itself at 570 s from hook start: SIGINT to the group, SIGKILL after 10 s, then each process from a tree
-snapshot taken before the first signal (`src/lib/claude-hooks/lanes/subagent-qa/stop-tree.ts:77`). A
-stopped qa allows, like a skip. The gate forwards SIGTERM, SIGINT and SIGHUP to qa's group, because
-`detached` means qa no longer dies with the gate. The pnpm shim `exec`s node, so the harness signal
-reaches the gate itself.
+The harness SIGKILLs the gate at its `timeout`. A SIGKILL runs no `finally`, and turbo puts each task in
+its own process group, so qa kept running after the gate died. The gate runs qa detached and stops it
+itself 30 s before that cap, counted from hook start: SIGINT to the group, SIGKILL after 10 s, then each
+process from a tree snapshot taken before the first signal
+(`src/lib/claude-hooks/lanes/subagent-qa/stop-tree.ts:77`). A stopped qa allows, like a skip. The gate
+forwards SIGTERM, SIGINT and SIGHUP to qa's group, because `detached` means qa no longer dies with the
+gate. The pnpm shim `exec`s node, so the harness signal reaches the gate itself.
+
+The cap is `SUBAGENT_QA_TIMEOUT_S` (1800 s; qa deadline 1770 s), sized for a qa that waits for
+machine-wide heavy slots. A run budgets from the cap its settings really carry
+(`src/lib/claude-hooks/lanes/subagent-qa/harness-budget.ts:55`): the smallest `timeout` of every
+`SubagentStop` entry naming `subagent-qa` in the project's `settings.json` and `settings.local.json` and
+in `~/.claude/settings.json`, capped at the table value. An entry with no `timeout` counts as 600 s, the
+harness default; no entry at all, or a file that cannot be read or parsed, gives 600 s. The CLI
+auto-updates but settings change only through `infra-kit audit --fix --root`, so a new gate under a
+600 s entry is the normal state of a repo that has not regenerated yet.
 
 Every gate appends to `~/.cache/claude-hooks/waits.jsonl` (`src/lib/claude-hooks/wait-log.ts:88`): a
-`start` record once it holds its lock (`waitedMs`, `lock: false` for a skip) and an `end` record from
-`finally` with `outcome` `ran`, `failed`, `skipped`, `timeout` or `interrupted`, plus `orphans`. A
-`start` with no `end` is a gate the harness killed. Records from this CLI add `impl: "cli"` and
-`cliVersion`; legacy records have neither. The file rotates by rename at 256 KB and keeps four
+`start` record once it holds its lock (`waitedMs`, `deadlineMs`, `lock: false` for a skip) and an `end`
+record from `finally` with `outcome` `ran`, `failed`, `skipped`, `timeout` or `interrupted`, plus
+`orphans`. A `start` with no `end` is a gate the harness killed. Records from this CLI add `impl: "cli"`
+and `cliVersion`; legacy records have neither. The file rotates by rename at 256 KB and keeps four
 rotations. `CLAUDE_HOOK_LOG_DIR`, `CLAUDE_HOOK_QA_DEADLINE_MS` and `CLAUDE_HOOK_QA_GRACE_MS` are test
 seams, not switches: the deadline and grace ignore values under 1 s and 100 ms.
 
@@ -299,7 +308,7 @@ an open lane it skips every guard. Both readers poll to EOF, bounded at 3 s, ins
 10 s budget. The launcher keeps its own copy (`resources/claude-hooks/ik-hook-launcher.mjs:21`): it may
 have no relative import, so the two cannot share a module.
 
-### The guard is `if … then node …; s=$?`, not `&& exec … ||` (`src/lib/claude-hooks/lane-table.ts:59`)
+### The guard is `if … then node …; s=$?`, not `&& exec … ||` (`src/lib/claude-hooks/lane-table.ts:65`)
 
 With a `node` that is present but not executable, `exec` fails, and a non-interactive `sh` or `zsh`
 exits 127. That fails open. The `if` form keeps the exit in `s` and denies on it. Measured under both

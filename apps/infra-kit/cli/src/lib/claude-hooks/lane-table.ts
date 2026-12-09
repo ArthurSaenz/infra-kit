@@ -23,15 +23,21 @@ export interface LaneSpec {
   timeout: number | null
 }
 
+/**
+ * The harness cap on the qa gate, and the one source of its qa budget (`gate.ts`). A machine-wide
+ * slot queue can hold a full-monorepo qa well past 600 s; a qa the harness kills mid-run is orphaned.
+ */
+export const SUBAGENT_QA_TIMEOUT_S = 1800
+
 export const LANE_TABLE: readonly LaneSpec[] = [
   { name: 'bash-deploy', event: 'PreToolUse', matcher: 'Bash', direction: 'closed', timeout: null },
   { name: 'bash-advise', event: 'PreToolUse', matcher: 'Bash', direction: 'open', timeout: null },
   { name: 'edit-protect', event: 'PreToolUse', matcher: 'Edit|Write', direction: 'closed', timeout: null },
   { name: 'edit-check', event: 'PostToolUse', matcher: 'Edit|Write', direction: 'open', timeout: 90 },
-  // 600 s harness cap over the gate's own 570 s deadline, so the gate reports before it is killed.
+  // The gate stops qa itself 30 s inside this cap, so it reports before the harness kills it.
   // `SubagentStop`, not `TaskCompleted`: that one fires only on a task-list `TaskUpdate` or an agent
   // team turn, so a gate on it never ran. No matcher: the gate reads the subagent's transcript itself.
-  { name: 'subagent-qa', event: 'SubagentStop', matcher: null, direction: 'open', timeout: 600 },
+  { name: 'subagent-qa', event: 'SubagentStop', matcher: null, direction: 'open', timeout: SUBAGENT_QA_TIMEOUT_S },
 ]
 
 export const LAUNCHER_FILE_NAME = 'ik-hook-launcher.mjs'

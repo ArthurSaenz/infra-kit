@@ -10,9 +10,11 @@ import { performance } from 'node:perf_hooks'
 import process from 'node:process'
 
 import type { EventParse } from '../../event'
+import { SUBAGENT_QA_TIMEOUT_S } from '../../lane-table'
 import { acquireLock, releaseLock } from '../../lock'
 import type { Verdict } from '../../verdict'
 import { appendWaitRecord, envInt } from '../../wait-log'
+import { effectiveHarnessTimeoutS } from './harness-budget'
 import { stopTree } from './stop-tree'
 
 type Env = Record<string, string | undefined>
@@ -21,12 +23,13 @@ const TAIL_CHARS = 4000
 // Full-monorepo output runs to megabytes; only the tail is ever reported.
 const KEEP_CHARS = 1024 * 1024
 
-// The harness SIGKILLs this hook at its `timeout` (lane table, subagent-qa: 600 s). A SIGKILL runs no
-// `finally` and leaves qa's detached group running, so the gate stops qa itself first: SIGINT at the
-// deadline, SIGKILL after GRACE, then MARGIN to log and exit. The deadline counts from hook start
-// (`performance.now()` is process uptime), so lock waits are already paid for, and it only fires
-// where the harness would have killed anyway — a qa that finishes today still finishes.
-export const HARNESS_MS = 600_000
+// The harness SIGKILLs this hook at its `timeout`. A SIGKILL runs no `finally` and leaves qa's detached
+// group running, so the gate stops qa itself first: SIGINT at the deadline, SIGKILL after GRACE, then
+// MARGIN to log and exit. The deadline counts from hook start (`performance.now()` is process uptime),
+// so lock waits are already paid for, and it only fires where the harness would have killed anyway.
+// HARNESS_MS is the lane-table cap; a run budgets from the cap its settings really carry
+// (`effectiveHarnessTimeoutS`), which an un-regenerated repo keeps at 600 s.
+export const HARNESS_MS = SUBAGENT_QA_TIMEOUT_S * 1000
 export const MARGIN_MS = 20_000
 export const GRACE_MS = 10_000
 export const QA_DEADLINE_MS = HARNESS_MS - MARGIN_MS - GRACE_MS
@@ -34,13 +37,13 @@ export const QA_DEADLINE_MS = HARNESS_MS - MARGIN_MS - GRACE_MS
 /**
  * Every subagent that edited files fires a full-monorepo turbo run, contending on the turbo cache. `name`
  * is NOT the edit-check lock, which that lane also holds at the repo root on root-level edits.
- * `staleMs` sits above this lane's 600 s harness timeout.
+ * `staleMs` sits above this lane's harness timeout, so a qa still inside its budget is never declared stale.
  *
  * QUEUE, then pass — never refuse: on timeout the gate ALLOWS, because the next such subagent re-runs
  * qa across the whole monorepo. Why refusing was wrong: README design note "The quality gate queues,
  * it never refuses".
  */
-export const QA_LOCK = { name: 'claude-qa.lock', waitMs: 60_000, staleMs: 900_000 } as const
+export const QA_LOCK = { name: 'claude-qa.lock', waitMs: 60_000, staleMs: 2_100_000 } as const
 
 const SEAM_DEADLINE_FLOOR_MS = 1000
 const SEAM_GRACE_FLOOR_MS = 100
@@ -57,10 +60,13 @@ export interface QaTimings {
  *
  * @example
  * resolveQaTimings({ CLAUDE_HOOK_QA_DEADLINE_MS: '0' }) // => { deadlineMs: 1000, graceMs: 10000 }
+ * resolveQaTimings({}, 600_000) // => { deadlineMs: 570000, graceMs: 10000 }
  */
-export const resolveQaTimings = (env: Env): QaTimings => {
+export const resolveQaTimings = (env: Env, harnessMs: number = HARNESS_MS): QaTimings => {
+  const deadlineMs = harnessMs - MARGIN_MS - GRACE_MS
+
   return {
-    deadlineMs: Math.max(envInt('CLAUDE_HOOK_QA_DEADLINE_MS', QA_DEADLINE_MS, env), SEAM_DEADLINE_FLOOR_MS),
+    deadlineMs: Math.max(envInt('CLAUDE_HOOK_QA_DEADLINE_MS', deadlineMs, env), SEAM_DEADLINE_FLOOR_MS),
     graceMs: Math.max(envInt('CLAUDE_HOOK_QA_GRACE_MS', GRACE_MS, env), SEAM_GRACE_FLOOR_MS),
   }
 }
@@ -313,6 +319,7 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
 
   const lock = acquireLock(cwd, { ...QA_LOCK, waitMs: options.waitMs ?? QA_LOCK.waitMs, env })
   const id = randomUUID()
+  const timings = resolveQaTimings(env, effectiveHarnessTimeoutS(cwd) * 1000)
 
   log({
     event: 'start',
@@ -322,6 +329,7 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
     agentType,
     waitedMs: Math.round(performance.now()),
     lock: Boolean(lock),
+    deadlineMs: timings.deadlineMs,
   })
 
   if (!lock) {
@@ -338,7 +346,7 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
   let result: QaResult
 
   try {
-    result = await runQa(cwd, resolveQaTimings(env), env)
+    result = await runQa(cwd, timings, env)
   } finally {
     releaseLock(lock)
   }

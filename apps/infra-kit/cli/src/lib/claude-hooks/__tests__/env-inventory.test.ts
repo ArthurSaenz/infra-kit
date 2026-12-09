@@ -28,7 +28,7 @@ const SOURCES = [
 
 /**
  * `HOME` and `PATH` are allowed too, but never as explicit reads: `HOME` only through `os.homedir()`
- * in the wait log, `PATH` only as the inherited env of a spawn.
+ * in the wait log and the qa gate's settings reader, `PATH` only as the inherited env of a spawn.
  */
 const EXPECTED_READS = [
   'CLAUDE_HOOK_LOCK_POLL_MS',
@@ -136,14 +136,17 @@ describe('hook env inventory (AC10)', () => {
     expect(scan().unclassified).toEqual([])
   })
 
-  it('reads HOME only through os.homedir() in the wait log, and PATH never explicitly', () => {
+  it('reads HOME only through os.homedir() in the wait log and the settings reader, and PATH never explicitly', () => {
     const homedirUsers = SOURCES.filter((path) => {
       return /\bhomedir\(\)/.test(stripComments(readFileSync(path, 'utf8')))
     }).map((path) => {
       return relative(CLI_ROOT, path)
     })
 
-    expect(homedirUsers).toEqual(['src/lib/claude-hooks/wait-log.ts'])
+    expect(homedirUsers.sort()).toEqual([
+      'src/lib/claude-hooks/lanes/subagent-qa/harness-budget.ts',
+      'src/lib/claude-hooks/wait-log.ts',
+    ])
 
     const { reads } = scan()
 

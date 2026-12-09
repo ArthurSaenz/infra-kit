@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   LANE_NAMES,
   LANE_TABLE,
+  SUBAGENT_QA_TIMEOUT_S,
   canonicalJson,
   hooksBlockDigest,
   laneCommand,
@@ -85,8 +86,14 @@ describe('owned hooks block', () => {
       PostToolUse: [
         { matcher: 'Edit|Write', hooks: [{ type: 'command', command: 'ik-hook edit-check', timeout: 90 }] },
       ],
-      SubagentStop: [{ hooks: [{ type: 'command', command: 'ik-hook subagent-qa', timeout: 600 }] }],
+      SubagentStop: [{ hooks: [{ type: 'command', command: 'ik-hook subagent-qa', timeout: 1800 }] }],
     })
+  })
+
+  // AC 8: the generated entry carries the one constant the gate also budgets from.
+  it('writes the subagent-qa entry with the 1800 s constant', () => {
+    expect(SUBAGENT_QA_TIMEOUT_S).toBe(1800)
+    expect(ownedHooksBlock().SubagentStop?.[0]?.hooks[0]?.timeout).toBe(SUBAGENT_QA_TIMEOUT_S)
   })
 
   it('has no SessionStart entry (S-6)', () => {

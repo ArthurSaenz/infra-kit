@@ -2,17 +2,28 @@
 // `pnpm run qa` is never invoked: each case points the built `ik-hook subagent-qa` at a scratch project
 // with a fake `qa` script. Serial (vitest.config.ts): the deadline and reaping cases own real
 // process groups.
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import packageJson from '../../../../../../package.json' with { type: 'json' }
 import { buildIkHook, cleanupHarness } from '../../../__tests__/helpers/hook-harness'
-import { laneSpec } from '../../../lane-table'
+import { SUBAGENT_QA_TIMEOUT_S, laneSpec } from '../../../lane-table'
 import { acquireLock, releaseLock } from '../../../lock'
 import { EDIT_LOCK } from '../../edit-check/pipeline'
 import { GRACE_MS, HARNESS_MS, MARGIN_MS, QA_DEADLINE_MS, QA_LOCK, resolveQaTimings } from '../gate'
+import { HARNESS_DEFAULT_TIMEOUT_S, effectiveHarnessTimeoutS } from '../harness-budget'
 import {
   SCRATCH_LOG_DIR,
   freshLogDir,
@@ -423,10 +434,11 @@ describe('subagent-qa wait log', { timeout: 60_000 }, () => {
 })
 
 describe('subagent-qa deadline', { timeout: 60_000 }, () => {
-  // Successor of the settings.json reader: the lane table owns the harness timeout now.
-  it('leaves the harness room: 600 s minus margin minus grace', () => {
-    expect(laneSpec('subagent-qa').timeout).toBe(600)
-    expect(HARNESS_MS).toBe(laneSpec('subagent-qa').timeout! * 1000)
+  // AC 8. The lane table owns the cap; the settings reader (below) can only lower it for one run.
+  it('leaves the harness room: 1800 s minus margin minus grace', () => {
+    expect(laneSpec('subagent-qa').timeout).toBe(SUBAGENT_QA_TIMEOUT_S)
+    expect(HARNESS_MS).toBe(SUBAGENT_QA_TIMEOUT_S * 1000)
+    expect(QA_DEADLINE_MS).toBe(1_770_000)
     expect(MARGIN_MS).toBe(20_000)
     expect(GRACE_MS).toBe(10_000)
     expect(QA_DEADLINE_MS).toBe(HARNESS_MS - MARGIN_MS - GRACE_MS)
@@ -519,6 +531,46 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
     }
   })
 
+  // AC 9. A qa queued behind busy heavy slots is slow, not broken: at the deadline the gate stops it
+  // and allows, even when the stopped qa exits non-zero on the way down.
+  it('allows a qa still waiting at the deadline, never blocks on it', () => {
+    const project = makeScratchProject('node wait-for-slot.mjs')
+    const logDir = freshLogDir()
+
+    writeFileSync(
+      join(project.dir, 'wait-for-slot.mjs'),
+      `
+      console.log('ik-heavy: waiting for a heavy slot (3/3 busy)');
+      process.on('SIGINT', () => process.exit(1));
+      setInterval(() => {}, 1000);
+      `,
+    )
+
+    try {
+      const res = runGateSync(
+        entryPath,
+        gateEnv({
+          CLAUDE_PROJECT_DIR: project.dir,
+          CLAUDE_HOOK_LOG_DIR: logDir,
+          CLAUDE_HOOK_QA_DEADLINE_MS: '3000',
+          CLAUDE_HOOK_QA_GRACE_MS: '500',
+        }),
+      )
+
+      expect(res.status, 'slow or waiting is never a block').toBe(0)
+      expect(res.stderr).not.toMatch(/QA failed/)
+      expect(res.stderr).toMatch(/qa was stopped \(timeout\)/)
+      expect(
+        readWaits(logDir).find(({ event }) => {
+          return event === 'end'
+        })?.outcome,
+      ).toBe('timeout')
+    } finally {
+      rmSync(logDir, { recursive: true, force: true })
+      project.cleanup()
+    }
+  })
+
   // The window between qa's exit and its pipes closing: a child still holding stdout keeps `close`
   // away, and a deadline landing there used to relabel a finished, FAILED qa as stopped and allow it.
   it('still blocks a qa that fails just before the deadline', async () => {
@@ -577,6 +629,233 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
   })
 })
 
+// The settings reader `harness-budget.ts` brings back on purpose: `ik-hook` auto-updates, but a repo's
+// settings change only through `ik audit --fix --root`, so a 1800 s gate under a 600 s entry is the
+// normal consumer state. Real files in a scratch project and a scratch HOME; nothing is faked.
+describe('subagent-qa harness budget (mixed-version guard)', { timeout: 60_000 }, () => {
+  const LAUNCHER_FORM =
+    'if command -v node >/dev/null 2>&1; then node "$CLAUDE_PROJECT_DIR"/.claude/hooks/ik-hook-launcher.mjs subagent-qa; s=$?; else s=127; fi; exit "$s"'
+
+  interface Scratch {
+    project: string
+    home: string
+    write: (where: 'settings' | 'local' | 'home', content: unknown) => void
+    cleanup: () => void
+  }
+
+  const scratch = (projectDir?: string): Scratch => {
+    const root = mkdtempSync(join(tmpdir(), 'ik-hook-budget-'))
+    const project = projectDir ?? join(root, 'project')
+    const home = join(root, 'home')
+
+    const files = {
+      settings: join(project, '.claude', 'settings.json'),
+      local: join(project, '.claude', 'settings.local.json'),
+      home: join(home, '.claude', 'settings.json'),
+    }
+
+    mkdirSync(join(project, '.claude'), { recursive: true })
+    mkdirSync(join(home, '.claude'), { recursive: true })
+
+    return {
+      project,
+      home,
+      write: (where, content) => {
+        writeFileSync(files[where], typeof content === 'string' ? content : JSON.stringify(content, null, 2))
+      },
+      cleanup: () => {
+        rmSync(root, { recursive: true, force: true })
+      },
+    }
+  }
+
+  const stopHooks = (...entries: Record<string, unknown>[]): unknown => {
+    return { permissions: { allow: [] }, hooks: { SubagentStop: [{ hooks: entries }] } }
+  }
+
+  const entry = (command: string, timeout?: number): Record<string, unknown> => {
+    return timeout === undefined ? { type: 'command', command } : { type: 'command', command, timeout }
+  }
+
+  it('settings at 600 s give a 570 s deadline', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 600)))
+
+      const harnessS = effectiveHarnessTimeoutS(dir.project, dir.home)
+
+      expect(harnessS).toBe(600)
+      expect(resolveQaTimings({}, harnessS * 1000).deadlineMs).toBe(570_000)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('matches the bare and the launcher form, in every one of the three files', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('home', stopHooks(entry(LAUNCHER_FORM, 900)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home), 'launcher form in ~/.claude').toBe(900)
+
+      dir.write('local', stopHooks(entry('ik-hook subagent-qa', 700)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home), 'bare form in settings.local.json').toBe(700)
+
+      dir.write('settings', stopHooks(entry(LAUNCHER_FORM, 650)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home), 'launcher form in settings.json').toBe(650)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('takes the minimum over duplicates, within a file and across the files', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800), entry(LAUNCHER_FORM, 1200)))
+      dir.write('local', stopHooks(entry('ik-hook subagent-qa', 1500)))
+      dir.write('home', stopHooks(entry('ik-hook subagent-qa', 1800)))
+
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(1200)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('uses the full 1800 s only when every entry carries it, and never more', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(SUBAGENT_QA_TIMEOUT_S)
+      expect(resolveQaTimings({}, SUBAGENT_QA_TIMEOUT_S * 1000).deadlineMs).toBe(QA_DEADLINE_MS)
+
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 3600)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home), 'capped at the lane-table value').toBe(1800)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('counts an entry with no timeout as 600 s', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800)))
+      dir.write('home', stopHooks(entry('ik-hook subagent-qa')))
+
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(HARNESS_DEFAULT_TIMEOUT_S)
+      expect(HARNESS_DEFAULT_TIMEOUT_S).toBe(600)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('gives 600 s with no matching entry, including a longer lane name and no files at all', () => {
+    const dir = scratch()
+
+    try {
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home), 'no settings file anywhere').toBe(600)
+
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa-next', 1800), entry('ik-hook edit-check', 1800)))
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(600)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it('gives 600 s when a file is malformed, even beside an 1800 s entry', () => {
+    const dir = scratch()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800)))
+      dir.write('local', '{ "hooks": ')
+
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(600)
+    } finally {
+      dir.cleanup()
+    }
+  })
+
+  it.each(['a directory', 'mode 000'] as const)('gives 600 s when a file is unreadable (%s)', (shape) => {
+    const dir = scratch()
+    const homeSettings = join(dir.home, '.claude', 'settings.json')
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800)))
+
+      if (shape === 'a directory') {
+        mkdirSync(homeSettings)
+      } else {
+        dir.write('home', stopHooks(entry('ik-hook subagent-qa', 1800)))
+        chmodSync(homeSettings, 0o000)
+      }
+
+      expect(effectiveHarnessTimeoutS(dir.project, dir.home)).toBe(600)
+    } finally {
+      if (shape === 'mode 000') chmodSync(homeSettings, 0o600)
+      dir.cleanup()
+    }
+  })
+
+  // The real gate, through the built bin: HOME points at the scratch home, and the `start` record
+  // carries the deadline the run budgeted.
+  it.each([
+    { name: 'a 600 s launcher entry in ~/.claude beside an 1800 s project entry', home: 600, deadlineMs: 570_000 },
+    { name: 'only the regenerated 1800 s project entry', home: null, deadlineMs: 1_770_000 },
+  ])('budgets the spawned gate from the settings: $name', ({ home, deadlineMs }) => {
+    const project = makeScratchProject('exit 0')
+    const dir = scratch(project.dir)
+    const logDir = freshLogDir()
+
+    try {
+      dir.write('settings', stopHooks(entry('ik-hook subagent-qa', 1800)))
+      if (home !== null) dir.write('home', stopHooks(entry(LAUNCHER_FORM, home)))
+
+      const res = runGateSync(
+        entryPath,
+        gateEnv({ CLAUDE_PROJECT_DIR: project.dir, HOME: dir.home, CLAUDE_HOOK_LOG_DIR: logDir }),
+      )
+
+      expect(res.status, res.stderr).toBe(0)
+      expect(
+        readWaits(logDir).find(({ event }) => {
+          return event === 'start'
+        })?.deadlineMs,
+      ).toBe(deadlineMs)
+    } finally {
+      rmSync(logDir, { recursive: true, force: true })
+      dir.cleanup()
+      project.cleanup()
+    }
+  })
+
+  it('budgets the spawned gate at 570 s when no settings file names the lane', () => {
+    const project = makeScratchProject('exit 0')
+    const dir = scratch(project.dir)
+    const logDir = freshLogDir()
+
+    try {
+      const res = runGateSync(
+        entryPath,
+        gateEnv({ CLAUDE_PROJECT_DIR: project.dir, HOME: dir.home, CLAUDE_HOOK_LOG_DIR: logDir }),
+      )
+
+      expect(res.status, res.stderr).toBe(0)
+      expect(
+        readWaits(logDir).find(({ event }) => {
+          return event === 'start'
+        })?.deadlineMs,
+      ).toBe(570_000)
+    } finally {
+      rmSync(logDir, { recursive: true, force: true })
+      dir.cleanup()
+      project.cleanup()
+    }
+  })
+})
+
 describe('lock call sites (successor of the settings.json staleMs reader)', () => {
   // PER CALL SITE, not global: quantifying over constants passes while a 600 s site sits on a 120 s
   // staleMs. Each site spreads its lane's exported lock constant, so the constant IS the site.
@@ -610,5 +889,7 @@ describe('lock call sites (successor of the settings.json staleMs reader)', () =
       expect(timeout, `${lane} must declare a harness timeout in the lane table`).not.toBeNull()
       expect(lock.staleMs, `${lane}: staleMs must exceed its OWN harness timeout`).toBeGreaterThan(timeout! * 1000)
     }
+
+    expect(QA_LOCK.staleMs).toBe(2_100_000)
   })
 })
