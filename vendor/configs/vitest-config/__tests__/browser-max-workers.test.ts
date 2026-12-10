@@ -17,6 +17,11 @@ describe('browser worker cap', () => {
     expect(defineReactBrowserConfig(dirname, { test: { maxWorkers: 8 } }).test?.maxWorkers).toBe(8)
   })
 
+  it('puts browser projects in their own group, so a node project can sit beside them', () => {
+    expect(defineReactBrowserConfig(dirname).test?.sequence?.groupOrder).toBe(1)
+    expect(defineNodeConfig(dirname).test?.sequence?.groupOrder).toBeUndefined()
+  })
+
   it('leaves node projects uncapped', () => {
     expect(defineNodeConfig(dirname).test?.maxWorkers).toBeUndefined()
   })

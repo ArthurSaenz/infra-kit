@@ -77,6 +77,9 @@ export const defineBrowserConfig = (dirname: string, overrides: ViteUserConfig =
         setupFiles: setupFilesFor(dirname),
         globalSetup: [ENSURE_BROWSERS],
         maxWorkers: BROWSER_MAX_WORKERS,
+        // Vitest refuses projects that share a group and differ in maxWorkers, which is every config
+        // holding a node project beside this one. The browser group runs after the node group.
+        sequence: { groupOrder: 1 },
         browser: {
           enabled: true,
           provider: playwright(),
