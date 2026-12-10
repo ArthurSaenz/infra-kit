@@ -2,6 +2,7 @@ import type { Command } from 'commander'
 import process from 'node:process'
 
 import { deployRun } from 'src/commands/deploy-run'
+import { deployShadowReport } from 'src/commands/deploy-shadow-report'
 import { deploySync } from 'src/commands/deploy-sync'
 import {
   localDeployAll,
@@ -68,7 +69,7 @@ export const registerDeprecatedLocalCommands = (program: Command): void => {
     })
 }
 
-/** `deploy-run` and `deploy-sync`. */
+/** `deploy-run`, `deploy-sync` and `deploy-shadow-report`. */
 export const registerDeployCommands = (program: Command): void => {
   program
     .command('deploy-run')
@@ -86,6 +87,21 @@ export const registerDeployCommands = (program: Command): void => {
     .option('--check', 'Compare only; exit 1 when the committed workflows differ from the manifest')
     .action(async (options) => {
       const result = await deploySync({ check: options.check })
+
+      emit(result)
+
+      if (!result.structuredContent.ok) {
+        process.exitCode = 1
+      }
+    })
+
+  program
+    .command('deploy-shadow-report')
+    .description('Compare one Doppler config with the GitHub secrets a deploy job uses, by key name and status only')
+    .argument('<project>', 'The Doppler project DOPPLER_TOKEN is expected to read, e.g. hulyo')
+    .argument('<config>', 'The Doppler config DOPPLER_TOKEN is expected to read, e.g. dev')
+    .action(async (project: string, config: string) => {
+      const result = await deployShadowReport({ project, config })
 
       emit(result)
 
@@ -144,5 +160,15 @@ export const deployCatalog: CommandCatalogEntry[] = [
     mcpExposed: false,
     mutating: true,
     groupPath: ['deploy-sync'],
+  },
+  // Reads one Doppler config and the job's own secrets from its environment and prints key names with a
+  // status. No palette row: it means nothing outside a workflow that passes those values in.
+  {
+    cliName: 'deploy-shadow-report',
+    menuGroup: null,
+    mcpTool: null,
+    mcpExposed: false,
+    mutating: false,
+    groupPath: ['deploy-shadow-report'],
   },
 ]

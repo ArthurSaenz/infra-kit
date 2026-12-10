@@ -12,6 +12,7 @@ import { configEditOutputSchema, configPathOutputSchema } from 'src/commands/con
 import { configSetOutputSchema } from 'src/commands/config-set'
 import { configUnsetOutputSchema } from 'src/commands/config-unset'
 import { deployRunOutputSchema } from 'src/commands/deploy-run'
+import { deployShadowReportOutputSchema } from 'src/commands/deploy-shadow-report'
 import { deploySyncOutputSchema } from 'src/commands/deploy-sync'
 import { envTokenRemoveOutputSchema } from 'src/commands/env-token-remove'
 import { envTokenSetFromFileOutputSchema, envTokenSetOutputSchema } from 'src/commands/env-token-set'
@@ -54,6 +55,7 @@ const EXPLICIT: Record<string, z.ZodType> = {
   'heavy-status': enveloped(heavyStatusOutputSchema),
   'deploy-run': enveloped(deployRunOutputSchema),
   'deploy-sync': enveloped(deploySyncOutputSchema),
+  'deploy-shadow-report': enveloped(deployShadowReportOutputSchema),
   'vendor sync': enveloped(vendorSyncOutputSchema),
   'env-token-remove': enveloped(envTokenRemoveOutputSchema),
   // Two actions behind one leaf: `<env>` stores one token, `--from-file` imports many.

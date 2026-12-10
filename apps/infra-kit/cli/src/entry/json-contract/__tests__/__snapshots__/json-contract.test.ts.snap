@@ -903,6 +903,88 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
       ],
       "type": "object",
     },
+    "deploy-shadow-report": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The grouped command path that ran, e.g. \`release create\`",
+          "type": "string",
+        },
+        "config": {
+          "type": "string",
+        },
+        "ok": {
+          "type": "boolean",
+        },
+        "project": {
+          "type": "string",
+        },
+        "rows": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+              },
+              "note": {
+                "type": "string",
+              },
+              "status": {
+                "enum": [
+                  "same",
+                  "different",
+                  "doppler-missing",
+                  "legacy-missing",
+                ],
+                "type": "string",
+              },
+            },
+            "required": [
+              "key",
+              "status",
+            ],
+            "type": "object",
+          },
+          "type": "array",
+        },
+        "schemaVersion": {
+          "const": 1,
+          "type": "number",
+        },
+        "status": {
+          "enum": [
+            "compared",
+            "config-mismatch",
+          ],
+          "type": "string",
+        },
+        "unwatched": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "vite": {
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "status",
+        "ok",
+        "project",
+        "config",
+        "rows",
+        "unwatched",
+        "vite",
+      ],
+      "type": "object",
+    },
     "deploy-sync": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
