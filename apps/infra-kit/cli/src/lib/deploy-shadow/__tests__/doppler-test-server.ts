@@ -1,12 +1,21 @@
+import { Buffer } from 'node:buffer'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 type Reply = { status: number; body: string } | 'hang'
 
+interface SeenRequest {
+  method: string | undefined
+  authorization: string | undefined
+  /** Path with its query string. */
+  path: string | undefined
+  body: string
+}
+
 export interface DopplerTestServer {
   url: string
-  /** The `authorization` header and path of every request, in order. */
-  requests: { authorization: string | undefined; path: string | undefined }[]
+  /** Every request, in order. */
+  requests: SeenRequest[]
   close: () => Promise<void>
 }
 
@@ -14,16 +23,35 @@ export interface DopplerTestServer {
  * A real loopback HTTP server standing in for api.doppler.com: the fetch code under test runs
  * unmodified, where an injected fetch fake would also replace the part that can be wrong.
  */
-export const startDopplerTestServer = async (reply: Reply): Promise<DopplerTestServer> => {
-  const requests: DopplerTestServer['requests'] = []
+export const startDopplerTestServer = async (
+  reply: Reply | ((request: SeenRequest) => Reply),
+): Promise<DopplerTestServer> => {
+  const requests: SeenRequest[] = []
 
   const server = http.createServer((request, response) => {
-    requests.push({ authorization: request.headers.authorization, path: request.url })
+    const chunks: Buffer[] = []
 
-    if (reply === 'hang') return
+    request.on('data', (chunk: Buffer) => {
+      chunks.push(chunk)
+    })
 
-    response.writeHead(reply.status, { 'content-type': 'application/json' })
-    response.end(reply.body)
+    request.on('end', () => {
+      const seen: SeenRequest = {
+        method: request.method,
+        authorization: request.headers.authorization,
+        path: request.url,
+        body: Buffer.concat(chunks).toString('utf-8'),
+      }
+
+      requests.push(seen)
+
+      const answer = typeof reply === 'function' ? reply(seen) : reply
+
+      if (answer === 'hang') return
+
+      response.writeHead(answer.status, { 'content-type': 'application/json' })
+      response.end(answer.body)
+    })
   })
 
   await new Promise<void>((resolve) => {

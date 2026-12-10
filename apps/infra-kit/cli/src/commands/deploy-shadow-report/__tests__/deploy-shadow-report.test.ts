@@ -130,6 +130,7 @@ describe('deployShadowReport', () => {
     const masks = logged.slice(0, firstReportLine)
 
     expect(masks).toContain(`::add-mask::${SECRETS.dopplerSecret}`)
+    expect(masks).toContain(`::add-mask::${SECRETS.token}`)
     expect(masks).toContain(`::add-mask::${SECRETS.legacySecret}`)
     expect(masks).toContain('::add-mask::PEM-LINE-TWO-55ee')
     expect(masks).toContain('::add-mask::pct%2541VALUE-66ff')
@@ -193,6 +194,68 @@ describe('deployShadowReport', () => {
 
     expect(written).toContain('config-mismatch')
     expect(written).not.toContain('| Key |')
+  })
+
+  it('signs in with OIDC when an identity is set, and masks both tokens first', async () => {
+    const idToken = 'eyJ.GITHUB-ID-TOKEN-3c4d.sig'
+    const shortLived = 'dp.said.SHORT-LIVED-5e6f'
+
+    server = await startDopplerTestServer((request) => {
+      if (request.path === '/idtoken') return { status: 200, body: JSON.stringify({ value: idToken }) }
+      if (request.path === '/v3/auth/oidc') return { status: 200, body: JSON.stringify({ token: shortLived }) }
+
+      return { status: 200, body: dopplerBody(doppler) }
+    })
+
+    const { structuredContent } = await deployShadowReport({
+      project: 'hulyo',
+      config: 'arthur',
+      env: {
+        ...env(),
+        DOPPLER_TOKEN: undefined,
+        DOPPLER_IDENTITY_ID: 'identity-uuid',
+        ACTIONS_ID_TOKEN_REQUEST_URL: `${server.url}/idtoken`,
+        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'RUNNER-REQUEST-TOKEN-1a2b',
+      },
+      apiBase: server.url,
+      log,
+    })
+
+    expect(structuredContent).toMatchObject({ status: 'compared', ok: true, config: 'arthur' })
+
+    expect(
+      server.requests.map((request) => {
+        return `${request.method} ${request.path}`
+      }),
+    ).toEqual(['GET /idtoken', 'POST /v3/auth/oidc', 'GET /v3/configs/config/secrets?project=hulyo&config=arthur'])
+
+    expect(JSON.parse(server.requests[1]!.body)).toEqual({ identity: 'identity-uuid', token: idToken })
+
+    const firstReportLine = logged.findIndex((line) => {
+      return !line.startsWith('::add-mask::')
+    })
+
+    expect(logged.indexOf(`::add-mask::${idToken}`)).toBeGreaterThanOrEqual(0)
+    expect(logged.indexOf(`::add-mask::${idToken}`)).toBeLessThan(logged.indexOf(`::add-mask::${shortLived}`))
+    expect(logged.indexOf(`::add-mask::${shortLived}`)).toBeLessThan(firstReportLine)
+    expect(withoutMaskLines()).not.toContain('GITHUB-ID-TOKEN-3c4d')
+    expect(withoutMaskLines()).not.toContain('SHORT-LIVED-5e6f')
+  })
+
+  it('refuses two credentials at once, before any request', async () => {
+    server = await startDopplerTestServer({ status: 200, body: dopplerBody(doppler) })
+
+    await expect(
+      deployShadowReport({
+        project: 'hulyo',
+        config: 'arthur',
+        env: { ...env(), DOPPLER_IDENTITY_ID: 'identity-uuid' },
+        apiBase: server.url,
+        log,
+      }),
+    ).rejects.toThrow(/two credentials/)
+
+    expect(server.requests).toHaveLength(0)
   })
 
   it('refuses to run without a token, before any request', async () => {

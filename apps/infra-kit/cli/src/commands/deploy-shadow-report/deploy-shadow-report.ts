@@ -5,7 +5,9 @@ import { z } from 'zod'
 import {
   SHADOW_WATCH_KEYS,
   compareShadow,
+  dopplerOidcToken,
   fetchDopplerConfig,
+  githubIdToken,
   renderShadowReport,
   shadowMaskLines,
 } from 'src/lib/deploy-shadow'
@@ -57,12 +59,31 @@ const extraEnvEntries = (lines: string | undefined): Record<string, string> => {
   )
 }
 
+/** Sign in with the job's GitHub OIDC token. Both tokens are masked before anything else is written. */
+const oidcToken = async (
+  identity: string,
+  options: DeployShadowReportOptions,
+  log: (line: string) => void,
+): Promise<string> => {
+  const { env = process.env, apiBase, timeoutMs } = options
+  const idToken = await githubIdToken({ env, timeoutMs })
+
+  for (const line of shadowMaskLines({ idToken })) log(line)
+
+  const token = await dopplerOidcToken({ identity, idToken, apiBase, timeoutMs })
+
+  for (const line of shadowMaskLines({ token })) log(line)
+
+  return token
+}
+
 /**
  * Compare one Doppler config with the GitHub secrets that deploy today and report, per job-level key,
  * whether the two agree. Reads only: nothing is exported, deployed or written but the report.
  *
- * Reads `DOPPLER_TOKEN`, a `LEGACY_<KEY>` per watched key and `INFRA_KIT_EXTRA_ENV` from the
- * environment. Every value is masked before the first report line, and no value is ever printed.
+ * Signs in with one of two credentials from the environment: `DOPPLER_TOKEN`, a service token, or
+ * `DOPPLER_IDENTITY_ID`, a Service Account Identity the job's GitHub OIDC token is exchanged for (the
+ * job needs `id-token: write`). Reads a `LEGACY_<KEY>` per watched key and `INFRA_KIT_EXTRA_ENV` too. Every value is masked before the first report line, and no value is ever printed.
  *
  * @example
  * await deployShadowReport({ project: 'hulyo', config: 'arthur' })
@@ -79,13 +100,17 @@ export const deployShadowReport = async (options: DeployShadowReportOptions) => 
       stream.write(`${line}\n`)
     })
 
-  const token = env.DOPPLER_TOKEN ?? ''
+  const identity = env.DOPPLER_IDENTITY_ID ?? ''
+  const staticToken = env.DOPPLER_TOKEN ?? ''
 
-  if (token === '') {
+  if ((identity === '') === (staticToken === '')) {
     throw new OperationError(undefined, {
       operation: 'deploy-shadow-report',
-      remediation: "pass the config's Doppler service token as DOPPLER_TOKEN",
-      stderrExcerpt: 'no token: DOPPLER_TOKEN is empty',
+      remediation: 'set DOPPLER_TOKEN to a service token, or DOPPLER_IDENTITY_ID to sign in with OIDC',
+      stderrExcerpt:
+        identity === ''
+          ? 'no token: DOPPLER_TOKEN and DOPPLER_IDENTITY_ID are both empty'
+          : 'two credentials: DOPPLER_TOKEN and DOPPLER_IDENTITY_ID are both set',
     })
   }
 
@@ -105,7 +130,19 @@ export const deployShadowReport = async (options: DeployShadowReportOptions) => 
   // Before the fetch: a multi-line GitHub secret is masked by the runner line by line, as `KEY=value`.
   for (const line of shadowMaskLines(legacy, shown)) log(line)
 
-  const doppler = await fetchDopplerConfig({ token, apiBase: options.apiBase, timeoutMs: options.timeoutMs })
+  // A GitHub secret is masked by the runner already; a token passed any other way is not.
+  if (identity === '') {
+    for (const line of shadowMaskLines({ staticToken })) log(line)
+  }
+
+  const token = identity === '' ? staticToken : await oidcToken(identity, options, log)
+
+  const doppler = await fetchDopplerConfig({
+    token,
+    target: { project, config },
+    apiBase: options.apiBase,
+    timeoutMs: options.timeoutMs,
+  })
 
   // On a mismatch the report names the config the token really reads, so that name stays readable too.
   const found = [doppler.DOPPLER_PROJECT ?? '', doppler.DOPPLER_CONFIG ?? '']

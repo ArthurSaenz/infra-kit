@@ -6,6 +6,7 @@ import { dopplerBody, startDopplerTestServer } from './doppler-test-server'
 import type { DopplerTestServer } from './doppler-test-server'
 
 const TOKEN = 'dp.st.arthur.TOKEN-VALUE-4d2e'
+const target = { project: 'hulyo', config: 'arthur' }
 
 let server: DopplerTestServer | undefined
 
@@ -35,7 +36,7 @@ describe('fetchDopplerConfig', () => {
     })
 
     const credential = Buffer.from(`${TOKEN}:`).toString('base64')
-    const config = await fetchDopplerConfig({ token: TOKEN, apiBase: server.url })
+    const config = await fetchDopplerConfig({ token: TOKEN, target, apiBase: server.url })
 
     expect(config).toEqual({
       DOPPLER_PROJECT: 'hulyo',
@@ -44,17 +45,28 @@ describe('fetchDopplerConfig', () => {
       EMPTY: '',
     })
     expect(server.requests).toEqual([
-      {
-        authorization: `Basic ${credential}`,
-        path: '/v3/configs/config/secrets',
-      },
+      { method: 'GET', authorization: `Basic ${credential}`, path: '/v3/configs/config/secrets', body: '' },
     ])
+  })
+
+  it('names the project and config with a token that can read many configs', async () => {
+    server = await startDopplerTestServer({ status: 200, body: dopplerBody({ AWS_REGION: 'eu-west-1' }) })
+
+    for (const token of ['dp.said.short-lived', 'dp.sa.account', 'dp.pt.personal']) {
+      await fetchDopplerConfig({ token, target, apiBase: server.url })
+    }
+
+    expect(
+      server.requests.map((request) => {
+        return request.path
+      }),
+    ).toEqual(Array.from({ length: 3 }).fill('/v3/configs/config/secrets?project=hulyo&config=arthur'))
   })
 
   it('reports the status of a refused token, and neither the token nor the body', async () => {
     server = await startDopplerTestServer({ status: 401, body: '{"messages":["BODY-TEXT-77aa invalid token"]}' })
 
-    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, apiBase: server.url }))
+    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, target, apiBase: server.url }))
 
     expect(failure).toContain('Doppler answered HTTP 401')
     expect(failure).not.toContain('TOKEN-VALUE-4d2e')
@@ -64,7 +76,7 @@ describe('fetchDopplerConfig', () => {
   it('refuses a body that is not JSON without echoing it', async () => {
     server = await startDopplerTestServer({ status: 200, body: 'BODY-TEXT-77aa <html>' })
 
-    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, apiBase: server.url }))
+    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, target, apiBase: server.url }))
 
     expect(failure).toContain('the Doppler response is not JSON')
     expect(failure).not.toContain('BODY-TEXT-77aa')
@@ -74,7 +86,7 @@ describe('fetchDopplerConfig', () => {
   it('refuses JSON of another shape without echoing it', async () => {
     server = await startDopplerTestServer({ status: 200, body: '{"AWS_REGION":"BODY-TEXT-77aa"}' })
 
-    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, apiBase: server.url }))
+    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, target, apiBase: server.url }))
 
     expect(failure).toContain('unexpected shape')
     expect(failure).not.toContain('BODY-TEXT-77aa')
@@ -84,7 +96,7 @@ describe('fetchDopplerConfig', () => {
     server = await startDopplerTestServer('hang')
 
     const started = Date.now()
-    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, apiBase: server.url, timeoutMs: 200 }))
+    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, target, apiBase: server.url, timeoutMs: 200 }))
 
     expect(failure).toContain('Doppler did not answer within 200 ms')
     expect(Date.now() - started).toBeLessThan(5000)
@@ -99,7 +111,7 @@ describe('fetchDopplerConfig', () => {
     await server.close()
     server = undefined
 
-    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, apiBase: url }))
+    const failure = await failureOf(fetchDopplerConfig({ token: TOKEN, target, apiBase: url }))
 
     expect(failure).toContain('the request to Doppler failed')
     expect(failure).not.toContain('TOKEN-VALUE-4d2e')
