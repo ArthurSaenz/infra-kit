@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "source": "starter-workspace",
-  "commit": "3a635de634d913482924af1d84ae9b9d3478f5a7",
-  "syncedAt": "2026-12-10T15:04:11.787Z",
+  "commit": "4467753603541ee80da485ef8106f4e9d1d8f746",
+  "syncedAt": "2026-12-10T23:09:46.666Z",
   "fileCount": 70,
   "files": {
     "README.md": "0bed88c32d333f3f57105c60aaf0540b562652ef10ee2f31cc3192b3d9d6592e",
@@ -57,9 +57,9 @@
     "configs/prettier-config/package.json": "fbf306329d9660780cbefde197057feb376a4fdc2ae511410eb6d8feeae5973e",
     "configs/storybook-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
     "configs/storybook-config/package.json": "1b56d3e4b84215cac52f1520863d341c8669b51da73803eec635da8c8e0a2c9d",
-    "configs/ts-config/bin/tsgo.mjs": "b3b332663ca0701dc8557cc49cfb52b345b162f20834e574e8ea8f841ea74aa4",
+    "configs/ts-config/bin/tsgo.mjs": "fb5b0c8f16f7580cab0141fa588acb0f897053c26747c2616b4eab79fef93da8",
     "configs/ts-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
-    "configs/ts-config/package.json": "1bdafa0c45e282ff194b3a5ffd1be1d495f9702cebe86de9d8ef361957b467c8",
+    "configs/ts-config/package.json": "8fe6c19f8faf47b1ef8ce807f0845751dfa6009d0b272d3a7f03f65045a5f852",
     "configs/ts-config/tsconfig.service.json": "ca3bfc1ad6ef87044b2bc670f57254ac397fca83135c77af2cd036e73b0c10a3",
     "configs/vitest-config/README.md": "d915e965d9ab7562641af4f9a70b3ea371ef597db36b2f2ece6d47163d43f77a",
     "configs/vitest-config/__tests__/browser-instances.test.ts": "72f33a50b64b0d948c63f4c6967a48691204100610935d03d1f476b8067232dd",

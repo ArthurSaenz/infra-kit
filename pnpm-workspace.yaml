@@ -69,7 +69,7 @@ catalog:
   typescript: ^6.0.3
   # The native compiler, for `ts-check` only (the `tsgo` bin of @wl/ts-config). `typescript` stays on 6:
   # typescript-eslint and vite-plugin-dts need the JS compiler API that 7 does not ship.
-  typescript-native: npm:typescript@^7.0.2
+  tsgo-native: npm:typescript@^7.0.2
   typescript-plugin-css-modules: ^5.2.0
 
   vite: 8.3.0

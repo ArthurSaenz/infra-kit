@@ -8,7 +8,7 @@
     "tsgo": "./bin/tsgo.mjs"
   },
   "dependencies": {
-    "typescript-native": "catalog:"
+    "tsgo-native": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",
