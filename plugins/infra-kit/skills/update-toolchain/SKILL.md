@@ -1,28 +1,32 @@
 ---
 name: update-toolchain
-description: Bump pnpm, Node.js, Turbo, the @slip-stream-kit packages, and the infra-kit version the CI deploy workflows run to their latest stable versions on dev, refresh the infra-kit generated files, then commit and push
+description: Bump pnpm, Node.js, Turbo, the @slip-stream-kit packages, and the infra-kit version the CI deploy workflows run to their latest stable versions on the integration branch (dev, or main under gitFlow main), refresh the infra-kit generated files, bump the GitHub Actions pins in the workflows, then commit and push
 disable-model-invocation: true
 ---
 
-# Update toolchain: pnpm, Node.js, Turbo, @slip-stream-kit, CI infra-kit, and the generated files
+# Update toolchain: pnpm, Node.js, Turbo, @slip-stream-kit, CI infra-kit, the generated files, and the GitHub Actions pins
 
 Run every phase in order. Skip a phase when its component is already up-to-date. The run commits and
-pushes to `dev` on its own in Finalize — do not ask for confirmation. The human typing
-`/infra-kit:update-toolchain` is the approval, which is why the skill is human-invoked only.
+pushes to the integration branch on its own in Finalize — do not ask for confirmation. The human
+typing `/infra-kit:update-toolchain` is the approval, which is why the skill is human-invoked only.
 
 ## Phase 0: Preflight
 
-1. `git branch --show-current` must print `dev`. On any other branch, stop and report — never switch
-   branches yourself.
-2. `git status --porcelain` must be empty. If it is not, stop and report the dirty paths: the
+1. Resolve the integration branch — every later step calls it `<branch>`. Run
+   `infra-kit config-get gitFlow --json` and read `value`: `"main"` means `<branch>` is `main`;
+   `"dev"` or `null` (the key is absent) means `dev`. If the command fails, stop and report — never
+   guess the branch.
+2. `git branch --show-current` must print `<branch>`. On any other branch, stop and report — never
+   switch branches yourself.
+3. `git status --porcelain` must be empty. If it is not, stop and report the dirty paths: the
    Finalize commit must hold only this run's changes.
-3. Run `git pull --ff-only` so the bump lands on top of the latest `dev`. If it fails, stop and
+4. Run `git pull --ff-only` so the bump lands on top of the latest `<branch>`. If it fails, stop and
    report.
 
 ## Phase 1: Update pnpm
 
-> `pnpm/action-setup@v5` reads the version from the `packageManager` field in `package.json`
-> automatically, so GitHub workflows do not need separate version updates.
+> `pnpm/action-setup` reads the pnpm version from the `packageManager` field in `package.json`, so
+> the workflows need no pnpm version edit. Phase 7 bumps the action itself.
 
 1. Read the current pnpm version from `packageManager` in `package.json` (this is the OLD version).
 2. Run `pnpm run upgrade-pnpm` — this updates the `packageManager` field in root `package.json`
@@ -35,8 +39,8 @@ pushes to `dev` on its own in Finalize — do not ask for confirmation. The huma
 
 ## Phase 2: Update Node.js
 
-> `actions/setup-node@v6` reads the version from the `.node-version` file automatically, so GitHub
-> workflows do not need separate version updates.
+> `actions/setup-node` reads the Node.js version from the `.node-version` file, so the workflows
+> need no Node.js version edit. Phase 7 bumps the action itself.
 
 1. Read the current Node.js version from the `.node-version` file (this is the OLD version).
 2. Run `pnpm runtime set node 24 --global`. A bare major resolves to the exact latest release in that
@@ -114,7 +118,7 @@ pushes to `dev` on its own in Finalize — do not ask for confirmation. The huma
 > workspace package's `CLAUDE.md`. The CLI that runs them renders the text, and nothing else writes
 > these files — a CLI update alone leaves them stale. So this phase runs on the latest CLI.
 
-1. If the repo root has no `infra-kit.json`, skip to Finalize.
+1. If the repo root has no `infra-kit.json`, skip to Phase 7.
 2. Run `pnpm view infra-kit version` for the latest, then `infra-kit version`. If the global CLI is
    not on the latest, install it exactly as Phase 5 step 4 does, and stop if it still is not.
 3. Run `infra-kit audit --fix --root`. If it reports a `failed` entry, stop and report it — a human
@@ -123,15 +127,51 @@ pushes to `dev` on its own in Finalize — do not ask for confirmation. The huma
    on a `failed` entry.
 5. Verify: re-run the commands from steps 3 and 4 — each must report `0 created, 0 updated`.
 
+## Phase 7: Update the GitHub Actions pins
+
+> Every third-party action is pinned to a full commit SHA with the release tag in a trailing comment
+> (`uses: actions/checkout@<40-hex sha> # v7.0.1`): a tag can be moved to other code, a SHA cannot.
+> A release must be at least 7 days old before it is pinned — a compromised release is usually
+> pulled within days, and 7 is the cooldown the Dependabot config and zizmor's `dependabot-cooldown`
+> audit use. Never pin a younger release, even when it is the only newer one.
+
+1. If the repo has no `.github/workflows/` directory, skip to Finalize.
+2. Run `gh auth status`. If it fails, stop and report — the lookups below need the GitHub API.
+3. List every `uses:` line in `.github/workflows/*.yml`, `.github/workflows/*.yaml` and
+   `.github/actions/**/action.yml`. Leave these out:
+   - a file whose first line starts with ``# Generated by `infra-kit deploy-sync` `` — Phase 5 owns
+     it, and a hand edit is overwritten;
+   - a local reference (`uses: ./…`) and a `docker://` reference;
+   - an `ArthurSaenz/infra-kit/.github/workflows/…` reference — Phase 5 pins it.
+4. For each distinct `<owner>/<repo>` (drop any `/<path>` after the repo name), find the NEW release:
+   run `gh api repos/<owner>/<repo>/releases --jq '.[] | select(.draft or .prerelease | not) | [.tag_name, .published_at] | @tsv'`
+   and take the highest version whose `published_at` is at least 7 days before today. A repo with no
+   such release keeps its pin — list it in the summary.
+5. The OLD version is the tag in the line's trailing comment, or the ref itself when the line is
+   pinned to a tag (`@v6`). If the NEW tag is not higher than the OLD version, the action is
+   up-to-date. If every action is up-to-date and every line already holds a SHA, skip to Finalize.
+6. Resolve the NEW tag to its commit: `gh api repos/<owner>/<repo>/commits/<new tag> --jq .sha`. It
+   must print 40 hex characters; otherwise leave the action alone and list it in the summary.
+7. Rewrite every line of that action to `uses: <owner>/<repo>[/<path>]@<sha> # <new tag>`, keeping
+   the indentation and any `- ` prefix. A line pinned to a tag becomes a SHA pin in the same edit.
+   Change nothing else in the file.
+8. For each action whose major version changed, read the release notes
+   (`gh release view <new tag> --repo <owner>/<repo>`) and compare the removed or renamed inputs with
+   the `with:` keys the workflows pass. Fix a renamed input; if a breaking change needs a decision,
+   put that action back on its OLD pin and list it in the summary.
+9. Verify: `git diff -- .github/` changes only `uses:` lines (and the `with:` keys step 8 fixed), and
+   a grep of `.github/` for each replaced OLD SHA — outside the files step 3 left out — has zero hits.
+
 ## Finalize
 
 1. If no phase made changes, report that everything is already up-to-date and stop.
 2. Commit every changed file with the message
-   `Update pnpm <old> → <new>, Node.js <old> → <new>, Turbo <old> → <new>, @slip-stream-kit <old> → <new>, CI infra-kit <old> → <new>, infra-kit generated files`
+   `Update pnpm <old> → <new>, Node.js <old> → <new>, Turbo <old> → <new>, @slip-stream-kit <old> → <new>, CI infra-kit <old> → <new>, infra-kit generated files, GitHub Actions pins`
    (omit whichever components were already up-to-date). If a commit hook rejects it, stop and report
    the hook's output — never bypass it with `--no-verify`.
-3. Push to `origin dev`. If the push is rejected because `dev` moved, run `git pull --rebase`, re-run
-   `pnpm install`, and push once more; if that also fails, stop and report.
+3. Push to `origin <branch>`. If the push is rejected because `<branch>` moved, run
+   `git pull --rebase`, re-run `pnpm install`, and push once more; if that also fails, stop and
+   report.
 4. Report the components that changed (old → new), the commit hash, any skipped `vendor/` ranges
-   from Phase 4, the regenerated workflow files from Phase 5, the files Phase 6 rewrote, and the push
-   result.
+   from Phase 4, the regenerated workflow files from Phase 5, the files Phase 6 rewrote, the actions Phase 7 bumped
+   (old → new tag, major bumps marked) with the ones it kept and why, and the push result.
