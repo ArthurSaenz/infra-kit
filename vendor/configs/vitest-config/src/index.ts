@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
 import { existsSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { type ViteUserConfig, mergeConfig } from 'vitest/config'
@@ -28,6 +29,14 @@ const setupFilesFor = (dirname: string): string[] => {
 }
 
 const ENSURE_BROWSERS = fileURLToPath(new URL('./ensure-browsers.js', import.meta.url))
+
+/**
+ * Each browser worker is a Chromium page beside the node pool. With one worker per core, a full
+ * suite peaks near 20 processes and 5 GB, and runs that overlap (turbo, a second checkout) fail on
+ * interaction timeouts. Four finished no slower with about 40% less memory. A machine with fewer
+ * cores keeps its own count.
+ */
+const BROWSER_MAX_WORKERS = Math.min(4, availableParallelism())
 
 const rootAliasFor = (dirname: string) => ({
   '#root': resolve(dirname, 'src'),
@@ -67,6 +76,7 @@ export const defineBrowserConfig = (dirname: string, overrides: ViteUserConfig =
         exclude: EXCLUDE,
         setupFiles: setupFilesFor(dirname),
         globalSetup: [ENSURE_BROWSERS],
+        maxWorkers: BROWSER_MAX_WORKERS,
         browser: {
           enabled: true,
           provider: playwright(),

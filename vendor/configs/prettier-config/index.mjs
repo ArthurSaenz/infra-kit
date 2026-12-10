@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 /**
  * Prettier configuration
  *
@@ -50,7 +52,9 @@ const config = (options = {}) => {
     ],
     importOrderSeparation: true,
     importOrderSortSpecifiers: true,
-    plugins: basePlugins,
+    // Absolute paths, not bare names: Prettier's --cache key hashes this option, and the pnpm store path
+    // carries the plugin version, so a plugin bump invalidates the cache instead of giving a stale pass.
+    plugins: basePlugins.map((name) => fileURLToPath(import.meta.resolve(name))),
   }
 
   // Add overrides for Svelte and Astro files

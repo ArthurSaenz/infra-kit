@@ -4,7 +4,14 @@
   "author": "Asaf Semo",
   "private": true,
   "type": "module",
+  "bin": {
+    "tsgo": "./bin/tsgo.mjs"
+  },
+  "dependencies": {
+    "typescript-native": "catalog:"
+  },
   "devDependencies": {
+    "typescript": "catalog:",
     "typescript-plugin-css-modules": "catalog:"
   },
   "engines": {

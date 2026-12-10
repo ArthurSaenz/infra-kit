@@ -26,7 +26,7 @@
     "prettier-check": "pnpm exec prettier **/* --check --no-error-on-unmatched-pattern --log-level silent --ignore-path ../../.prettierignore",
     "eslint-check": "ik-heavy -- pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src",
     "eslint-fix": "pnpm exec eslint --cache --quiet --report-unused-disable-directives ./src --fix",
-    "ts-check": "ik-heavy -- tsc --noEmit",
+    "ts-check": "ik-heavy -- tsgo --noEmit",
     "test": "ik-heavy -- pnpm exec vitest run --reporter=minimal",
     "test-mutation": "wl-stryker run",
     "test-mutation-check": "wl-stryker run --dryRunOnly",
@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@wl/eslint-config": "workspace:*",
+    "@wl/ts-config": "workspace:*",
     "@wl/vitest-config": "workspace:*",
     "typescript": "catalog:",
     "vite": "catalog:",
