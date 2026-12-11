@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/infra-kit@0.57.0/dist/infra-kit.schema.json",
+  "$schema": "https://unpkg.com/infra-kit@0.58.0/dist/infra-kit.schema.json",
   "configVersion": 1,
   "envManagement": {
     "provider": "doppler",

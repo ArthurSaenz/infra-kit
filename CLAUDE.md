@@ -15,7 +15,7 @@ Tickets are prefixed by area:
 
 Pick one — the dominant area.
 <!-- infra-kit:begin -->
-<!-- infra-kit:version 0.57.0 -->
+<!-- infra-kit:version 0.58.0 -->
 
 # infra-kit
 

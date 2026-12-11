@@ -221,7 +221,7 @@ The lane is named `subagent-qa`, not `task-qa`, on purpose. A CLI older than thi
 unknown lane with exit 64, which blocks nothing. Under the old name it would have run the old gate on
 every subagent, with neither cut.
 
-### `waitMs` means what it says (`src/lib/claude-hooks/lock.ts:233`)
+### `waitMs` means what it says (`src/lib/claude-hooks/lock.ts:234`)
 
 The legacy acquire loop was bounded by an attempt count as well as by the deadline. The count was
 almost always smaller: 100 attempts × a 50 ms poll capped every wait at about 5 s. Measured: at
