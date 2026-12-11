@@ -20,6 +20,14 @@ const localWorkflowFile = z
 
 const secretName = z.string().regex(/^[A-Z_][A-Z0-9_]*$/, 'must be an upper-case secret name, e.g. MONITORING_IP')
 
+/**
+ * The id lands inside a single-quoted `fromJSON('…')` expression of the generated workflow, so the
+ * charset is also what keeps a quote or a `${{` out of it.
+ */
+const dopplerIdentityId = z
+  .string()
+  .regex(/^[a-z0-9][\w-]{0,127}$/i, 'must be a Doppler identity id: letters, digits, dashes and underscores')
+
 /** Service names become dispatch inputs, so they must not shadow the ones every workflow has. */
 const RESERVED_SERVICE_NAMES = new Set(['environment'])
 
@@ -126,6 +134,38 @@ const checkServiceOrder = (services: ServiceMap, ctx: z.RefinementCtx): void => 
   for (const name of dependencies.keys()) visit(name, [])
 }
 
+/**
+ * A partial map would deploy the listed environments and fail the others at the Doppler sign-in, mid-run;
+ * an entry for an unknown environment is a typo that leaves the intended one without an id.
+ */
+const checkIdentityIds = (
+  environments: string[],
+  identityIds: Record<string, string> | undefined,
+  ctx: z.RefinementCtx,
+): void => {
+  if (identityIds === undefined) return
+
+  for (const environment of Object.keys(identityIds)) {
+    if (!environments.includes(environment)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['doppler', 'identityIds', environment],
+        message: `must be one of environments (${environments.join(', ')})`,
+      })
+    }
+  }
+
+  for (const environment of environments) {
+    if (!(environment in identityIds)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['doppler', 'identityIds'],
+        message: `no identity id for environment '${environment}'`,
+      })
+    }
+  }
+}
+
 export const deployConfigSchema = z
   .strictObject({
     /**
@@ -167,13 +207,24 @@ export const deployConfigSchema = z
      */
     replaceV1: z.boolean().optional(),
     /**
-     * The deploy job reads its environment from this Doppler project, config = the dispatched environment,
-     * with the token in the `<env>_DOPPLER_TOKEN` secret: AWS keys (and an `AWS_DEPLOY_ROLE_ARN` to
-     * assume), Slack and every secret the deploy scripts read. No AWS secrets are passed then.
+     * The deploy job also reads its environment from this Doppler project, config = the dispatched
+     * environment. A GitHub secret the job is passed wins (`<env>_AWS_*`, `SERVERLESS_ACCESS_KEY`, Slack,
+     * `extraEnv`); Doppler supplies the values GitHub has no secret for, an `AWS_DEPLOY_ROLE_ARN` to
+     * assume, and every other variable the deploy scripts read.
+     *
+     * The job signs in with the `<env>_DOPPLER_TOKEN` secret, or with OIDC when `identityIds` is set.
      */
     doppler: z
       .strictObject({
         project: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, 'must be a Doppler project name, e.g. nomadream'),
+        /**
+         * Sign in with GitHub OIDC instead of a stored token: the Doppler Service Account Identity per
+         * environment, one entry for every name in `environments`. The same id may repeat, but an identity
+         * of its own for `prod` is what stops a job in another environment from reading the prod config.
+         * An id is not a secret: Doppler honours it only for a GitHub token whose claims match the identity.
+         * The deploy jobs then get `id-token: write` and no Doppler token is passed.
+         */
+        identityIds: z.record(kebabName, dopplerIdentityId).optional(),
       })
       .optional(),
   })
@@ -203,6 +254,8 @@ export const deployConfigSchema = z
         ctx.addIssue({ code: 'custom', path: ['preDeploy', index], message: 'already listed under terraform' })
       }
     }
+
+    checkIdentityIds(config.environments, config.doppler?.identityIds, ctx)
 
     if (config.defaultEnvironment !== undefined && !config.environments.includes(config.defaultEnvironment)) {
       ctx.addIssue({

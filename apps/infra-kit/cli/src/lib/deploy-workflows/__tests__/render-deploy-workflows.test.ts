@@ -9,11 +9,17 @@ import yaml from 'yaml'
 import { readWorkflowGates } from 'src/lib/workflow-gates'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
-import { SHARED_DEPLOY_JOB, SHARED_INSTALL_JOB, renderDeployWorkflows } from '../render-deploy-workflows'
+import {
+  SHARED_DEPLOY_JOB,
+  SHARED_DEPLOY_OIDC_JOB,
+  SHARED_INSTALL_JOB,
+  renderDeployWorkflows,
+} from '../render-deploy-workflows'
 
 interface Job {
   needs?: string[]
   if?: string
+  permissions?: Record<string, string>
   uses: string
   with?: Record<string, unknown>
   secrets?: Record<string, string> | 'inherit'
@@ -23,6 +29,7 @@ interface Workflow {
   name: string
   'run-name': string
   concurrency: { group: string }
+  permissions: Record<string, string>
   on: { workflow_dispatch: { inputs: Record<string, { type: string; default?: unknown; options?: string[] }> } }
   jobs: Record<string, Job>
 }
@@ -412,16 +419,97 @@ describe('renderDeployWorkflows', () => {
       expect(all.parsed.jobs['deploy-ai-be']!.needs).toEqual(['install-deps'])
     })
 
-    it('passes the Doppler project and token instead of the AWS secrets', () => {
+    const AWS_SECRETS = {
+      'aws-access-key-id': "${{ secrets[format('{0}_AWS_ACCESS_KEY_ID', inputs.environment)] }}",
+      'aws-secret-access-key': "${{ secrets[format('{0}_AWS_SECRET_ACCESS_KEY', inputs.environment)] }}",
+      'aws-region': "${{ secrets[format('{0}_AWS_REGION', inputs.environment)] }}",
+    }
+
+    it('passes the Doppler project and token beside the AWS secrets, which win when they are set', () => {
       const { selected } = render(ORDERED)
       const job = selected.parsed.jobs['deploy-client-be']!
 
+      expect(job.uses).toBe(SHARED_DEPLOY_JOB)
       expect(job.with).toMatchObject({ 'doppler-project': 'nomadream' })
+      expect(job.with).not.toHaveProperty('doppler-identity-id')
       expect(job.secrets).toMatchObject({
+        ...AWS_SECRETS,
         'doppler-token': "${{ secrets[format('{0}_DOPPLER_TOKEN', inputs.environment)] }}",
       })
-      expect(job.secrets).not.toHaveProperty('aws-access-key-id')
+      expect(job.permissions).toBeUndefined()
       expect(render().selected.parsed.jobs['deploy-client-be']!.with).not.toHaveProperty('doppler-project')
+    })
+
+    describe('with identityIds (OIDC)', () => {
+      /** Shaped like hulyo after the cutover: a shared non-prod identity, prod on its own, one local-workflow service. */
+      const OIDC: DeployConfig = {
+        ...ORDERED,
+        services: { ...ORDERED.services, grafana: { envs: ['prod'], workflow: '_deploy-grafana-jobs.yml' } },
+        terraform: ['_terraform-infrastructure-jobs.yml'],
+        preDeploy: ['_publish-layer-jobs.yml'],
+        notifySuccess: '_notify-success-jobs.yml',
+        doppler: { project: 'hulyo', identityIds: { dev: 'id-nonprod', prod: 'id-prod' } },
+      }
+
+      const SHARED = [
+        'deploy-db-migrate',
+        'deploy-client-be',
+        'deploy-ai-be',
+        'deploy-backoffice-be',
+        'deploy-client-fe',
+      ]
+
+      it('calls the OIDC job with the identity of the dispatched environment and no Doppler token', () => {
+        for (const workflow of Object.values(render(OIDC))) {
+          for (const name of SHARED) {
+            const job = workflow.parsed.jobs[name]!
+
+            expect(job.uses).toBe(SHARED_DEPLOY_OIDC_JOB)
+            expect(job.with).toMatchObject({
+              'doppler-project': 'hulyo',
+              'doppler-identity-id': '${{ fromJSON(\'{"dev":"id-nonprod","prod":"id-prod"}\')[inputs.environment] }}',
+            })
+            expect(job.secrets).toMatchObject(AWS_SECRETS)
+            expect(job.secrets).not.toHaveProperty('doppler-token')
+          }
+        }
+      })
+
+      it('grants id-token: write to the jobs that sign in, and to nothing else', () => {
+        for (const workflow of Object.values(render(OIDC))) {
+          const jobs = workflow.parsed.jobs
+
+          const granted = Object.keys(jobs).filter((name) => {
+            return jobs[name]!.permissions !== undefined
+          })
+
+          expect(granted).toEqual(SHARED)
+
+          for (const name of SHARED) {
+            expect(jobs[name]!.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
+          }
+
+          expect(Object.keys(jobs)).toEqual(
+            expect.arrayContaining([
+              'install-deps',
+              'terraform-infrastructure',
+              'publish-layer',
+              'deploy-grafana',
+              'notify-success',
+            ]),
+          )
+          expect(workflow.parsed.permissions).toEqual({ contents: 'read' })
+        }
+      })
+
+      it('grants nothing when the repo signs in with a token or uses no Doppler', () => {
+        for (const config of [ORDERED, MANIFEST]) {
+          for (const workflow of Object.values(render(config))) {
+            expect(workflow.content).not.toContain('id-token')
+            expect(workflow.content).not.toContain('ik-deploy-service-oidc.yml')
+          }
+        }
+      })
     })
   })
 })

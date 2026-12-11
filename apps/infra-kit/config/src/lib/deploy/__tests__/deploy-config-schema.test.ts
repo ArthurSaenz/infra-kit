@@ -136,4 +136,59 @@ describe('deployConfigSchema', () => {
 
     expect(deployConfigSchema.safeParse({ ...minimal, services }).success).toBe(false)
   })
+
+  describe('doppler.identityIds', () => {
+    const withIds = (identityIds: unknown, extra: Record<string, unknown> = {}) => {
+      return deployConfigSchema.safeParse({ ...minimal, doppler: { project: 'hulyo', identityIds, ...extra } })
+    }
+
+    const issues = (identityIds: unknown, extra?: Record<string, unknown>): string[] => {
+      const result = withIds(identityIds, extra)
+
+      return result.success
+        ? []
+        : result.error.issues.map((issue) => {
+            return `${issue.path.join('.')}: ${issue.message}`
+          })
+    }
+
+    it('accepts one id per environment, and the same id under several environments', () => {
+      expect(withIds({ dev: 'a1b2-c3', stage: '0f8fad5b-d9cb-469f-a165-70867728950e' }).success).toBe(true)
+      expect(withIds({ dev: 'shared', stage: 'shared' }).success).toBe(true)
+    })
+
+    it('still accepts the token form, where identityIds is absent', () => {
+      const result = deployConfigSchema.safeParse({ ...minimal, doppler: { project: 'nomadream' } })
+
+      expect(result.success && result.data.doppler).toEqual({ project: 'nomadream' })
+    })
+
+    it('refuses an entry for an environment the manifest does not declare', () => {
+      expect(issues({ dev: 'a', stage: 'b', prod: 'c' })).toEqual([
+        'doppler.identityIds.prod: must be one of environments (dev, stage)',
+      ])
+    })
+
+    it('refuses a declared environment without an id, including an empty map', () => {
+      expect(issues({ dev: 'a' })).toEqual(["doppler.identityIds: no identity id for environment 'stage'"])
+      expect(issues({})).toEqual([
+        "doppler.identityIds: no identity id for environment 'dev'",
+        "doppler.identityIds: no identity id for environment 'stage'",
+      ])
+    })
+
+    it('refuses an id that could break out of the generated workflow expression', () => {
+      // eslint-disable-next-line no-template-curly-in-string -- a literal GitHub expression, the injection the charset refuses
+      for (const id of ["x'y", '${{ secrets.X }}', '', 'a b', '-lead']) {
+        expect(issues({ dev: id, stage: 'ok' })).toEqual([
+          'doppler.identityIds.dev: must be a Doppler identity id: letters, digits, dashes and underscores',
+        ])
+      }
+    })
+
+    it('refuses an unknown key beside it, so a guessed auth or identity key is never ignored', () => {
+      expect(issues({ dev: 'a', stage: 'b' }, { auth: 'oidc' })).toEqual(['doppler: Unrecognized key: "auth"'])
+      expect(issues(undefined, { identity: 'a' })).toEqual(['doppler: Unrecognized key: "identity"'])
+    })
+  })
 })

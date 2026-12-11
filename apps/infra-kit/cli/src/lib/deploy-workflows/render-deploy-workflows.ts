@@ -4,14 +4,21 @@ import { serviceDependencies } from '@slip-stream-kit/config/internal'
 import packageJson from '../../../package.json' with { type: 'json' }
 
 /**
- * The commit both shared jobs are pinned to: callers live in other orgs, where a moving ref would let
+ * The commit every shared job is pinned to: callers live in other orgs, where a moving ref would let
  * any push to this repo change what their deploys run. Bump it (and release) whenever
- * `.github/workflows/ik-deploy-service.yml` or `ik-install-deps.yml` changes; `deploy-sync` then moves
- * every consumer forward.
+ * `.github/workflows/ik-deploy-service.yml`, `ik-deploy-service-oidc.yml` or `ik-install-deps.yml`
+ * changes; `deploy-sync` then moves every consumer forward.
  */
 const SHARED_JOBS_SHA = '28aac6de980c6073d37a872c78309134bf62c47c'
 
 export const SHARED_DEPLOY_JOB = `ArthurSaenz/infra-kit/.github/workflows/ik-deploy-service.yml@${SHARED_JOBS_SHA}`
+
+/**
+ * The deploy job for a repo that signs in to Doppler with OIDC. A file of its own because it asks for
+ * `id-token: write`, which a called workflow only gets when its caller grants it: one file would make
+ * every token repo grant a permission it never uses.
+ */
+export const SHARED_DEPLOY_OIDC_JOB = `ArthurSaenz/infra-kit/.github/workflows/ik-deploy-service-oidc.yml@${SHARED_JOBS_SHA}`
 
 export const SHARED_INSTALL_JOB = `ArthurSaenz/infra-kit/.github/workflows/ik-install-deps.yml@${SHARED_JOBS_SHA}`
 
@@ -230,8 +237,38 @@ const localWorkflowCall = (file: string): string[] => {
   ]
 }
 
+interface DopplerCall {
+  job: string
+  inputs: string[]
+  secrets: string[]
+}
+
+/**
+ * How the job signs in to Doppler. The identity is looked up per run because one workflow file serves
+ * every environment; the manifest schema keeps the ids free of quotes, so the JSON sits safely inside
+ * the expression's single-quoted string.
+ */
+const dopplerCall = (doppler: DeployConfig['doppler']): DopplerCall => {
+  if (doppler === undefined) return { job: SHARED_DEPLOY_JOB, inputs: [], secrets: [] }
+
+  const project = `      doppler-project: ${doppler.project}`
+
+  if (doppler.identityIds === undefined) {
+    return {
+      job: SHARED_DEPLOY_JOB,
+      inputs: [project],
+      secrets: [`      doppler-token: ${envSecret('DOPPLER_TOKEN')}`],
+    }
+  }
+
+  const identity = gh(`fromJSON('${JSON.stringify(doppler.identityIds)}')[inputs.environment]`)
+
+  return { job: SHARED_DEPLOY_OIDC_JOB, inputs: [project, `      doppler-identity-id: ${identity}`], secrets: [] }
+}
+
 const sharedJobCall = (planned: PlannedService, config: DeployConfig): string[] => {
   const extraEnv = config.extraEnv ?? []
+  const doppler = dopplerCall(config.doppler)
   const runner = planned.service.runner === undefined ? [] : [`      runner: ${planned.service.runner}`]
 
   const timeout =
@@ -250,7 +287,7 @@ const sharedJobCall = (planned: PlannedService, config: DeployConfig): string[] 
         ]
 
   return [
-    `    uses: ${SHARED_DEPLOY_JOB}`,
+    `    uses: ${doppler.job}`,
     '    with:',
     `      environment: ${gh('inputs.environment')}`,
     `      ref: ${gh('github.ref')}`,
@@ -260,15 +297,14 @@ const sharedJobCall = (planned: PlannedService, config: DeployConfig): string[] 
     `      infra-kit-version: ${packageJson.version}`,
     ...runner,
     ...timeout,
-    ...(config.doppler === undefined ? [] : [`      doppler-project: ${config.doppler.project}`]),
+    ...doppler.inputs,
     '    secrets:',
-    ...(config.doppler === undefined
-      ? [
-          `      aws-access-key-id: ${envSecret('AWS_ACCESS_KEY_ID')}`,
-          `      aws-secret-access-key: ${envSecret('AWS_SECRET_ACCESS_KEY')}`,
-          `      aws-region: ${envSecret('AWS_REGION')}`,
-        ]
-      : [`      doppler-token: ${envSecret('DOPPLER_TOKEN')}`]),
+    // Passed with Doppler too: the shared job takes a GitHub secret first and the Doppler value only when
+    // that secret is empty, so adding Doppler to a repo never swaps the AWS keys its deploys run with.
+    `      aws-access-key-id: ${envSecret('AWS_ACCESS_KEY_ID')}`,
+    `      aws-secret-access-key: ${envSecret('AWS_SECRET_ACCESS_KEY')}`,
+    `      aws-region: ${envSecret('AWS_REGION')}`,
+    ...doppler.secrets,
     `      serverless-access-key: ${gh('secrets.SERVERLESS_ACCESS_KEY')}`,
     `      slack-token: ${gh('secrets.SLACK_TOKEN')}`,
     `      slack-channel: ${gh('secrets.SLACK_CHANNEL')}`,
@@ -283,16 +319,21 @@ const serviceJob = (
   config: DeployConfig,
   dependencies: string[],
 ): string[] => {
-  const call =
-    planned.service.workflow === undefined
-      ? sharedJobCall(planned, config)
-      : localWorkflowCall(planned.service.workflow)
+  const { workflow } = planned.service
+  const signsInWithOidc = workflow === undefined && config.doppler?.identityIds !== undefined
+
+  const call = workflow === undefined ? sharedJobCall(planned, config) : localWorkflowCall(workflow)
+
+  // A job-level block replaces the workflow-level one, so `contents: read` is repeated. Only the jobs
+  // that sign in with OIDC get the grant.
+  const permissions = signsInWithOidc ? ['    permissions:', '      contents: read', '      id-token: write'] : []
 
   return [
     '',
     `  ${deployJob(planned.name)}:`,
     ...needsLine([...upstreamJobs(upstream), ...dependencies.map(deployJob)]),
     ...ifLine(serviceCondition(planned, kind, upstream, dependencies)),
+    ...permissions,
     ...call,
   ]
 }
