@@ -148,6 +148,7 @@ export const ghReleaseDeployAll = async (args: GhReleaseDeployAllArgs) => {
     }
   } catch (error: unknown) {
     logger.error({ error }, '❌ Error launching workflow')
+
     throw new OperationError(error, {
       operation: 'launch deploy-all workflow',
       remediation: "check 'gh workflow list' and that deploy-all.yml exists on the target ref",

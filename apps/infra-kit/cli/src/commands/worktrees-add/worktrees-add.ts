@@ -259,6 +259,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
     // lines. Kept (demoted, not deleted) because the wrapped message renders only the operation
     // and remediation; the cause's stack survives here and is reachable with `--debug`.
     logger.debug({ err: error }, 'Error managing worktrees')
+
     throw new OperationError(error, {
       operation: OPERATION,
       // An inner OperationError already knows the fix; this hint is the guess.

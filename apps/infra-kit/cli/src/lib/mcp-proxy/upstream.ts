@@ -299,6 +299,7 @@ export const createUpstream = (spec: ProxySpec, options: UpstreamOptions = {}): 
       session.handshake = await withDeadline(sendRequest(session, { method: 'initialize', params: initializeParams }))
     } catch (error) {
       closeSession(session, 'handshake failed')
+
       throw error
     }
 
@@ -328,6 +329,7 @@ export const createUpstream = (spec: ProxySpec, options: UpstreamOptions = {}): 
       // would serve the OLD credentials for the rest of the session.
       if (gen !== generation) {
         closeSession(session, 'superseded by a newer target')
+
         throw new Error(`${spec.name} upstream superseded by a newer target`)
       }
 

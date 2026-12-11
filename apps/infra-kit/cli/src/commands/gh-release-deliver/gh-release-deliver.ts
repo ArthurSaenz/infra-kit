@@ -68,6 +68,7 @@ const runStep = async <T>(operation: string, remediation: string, fn: () => Prom
     // lines. Kept (demoted, not deleted) because the wrapped message renders only the operation
     // and remediation; the cause's stack survives here and is reachable with `--debug`.
     logger.debug({ err: formatZxError(error) }, `Failed to ${operation}`)
+
     throw new OperationError(error, { operation, remediation })
   }
 }
@@ -139,6 +140,7 @@ const resolveTargetFromVersion = async (version: string, flow: GitFlow): Promise
 
   if (!pr) {
     logger.error(`❌ No PR found for branch ${selectedReleaseBranch}.`)
+
     throw new OperationError(undefined, {
       operation: `deliver release ${selectedReleaseBranch}`,
       remediation: `confirm a PR exists ('gh pr list --head ${selectedReleaseBranch} --state all')`,
@@ -202,6 +204,7 @@ const resolveTargetInteractively = async (): Promise<ResolvedTarget> => {
 
   if (!prInfo) {
     logger.error(`❌ Release branch ${selectedReleaseBranch} not found in open PRs.`)
+
     throw new OperationError(undefined, {
       operation: `deliver release ${selectedReleaseBranch}`,
       remediation: `confirm an open PR exists for ${selectedReleaseBranch} ('gh pr list')`,

@@ -50,6 +50,7 @@ const tryCreate = (lockPath: string, command: string): boolean => {
     return true
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false
+
     throw error
   }
 }

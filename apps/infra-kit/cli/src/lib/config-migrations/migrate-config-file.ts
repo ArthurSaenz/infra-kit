@@ -116,6 +116,7 @@ export const writeConfigFileText = async ({
     await fs.rename(tmp, target)
   } catch (err) {
     await fs.rm(tmp, { force: true })
+
     throw err
   }
 }

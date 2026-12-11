@@ -297,6 +297,7 @@ export const worktreesRemove = async (options: WorktreeManagementArgs) => {
     if (error instanceof OperationError) throw error
 
     logger.error({ error }, '❌ Error managing worktrees')
+
     throw new OperationError(error, {
       operation: 'remove worktrees',
       remediation: "check 'git worktree list' for the path; uncommitted changes block removal",

@@ -67,6 +67,7 @@ export const overrides: TypedFlatConfigItem = {
     'style/padding-line-between-statements': [
       'error',
       { blankLine: 'always', prev: '*', next: 'return' },
+      { blankLine: 'always', prev: '*', next: 'throw' },
       { blankLine: 'always', prev: ['const', 'let'], next: '*' },
       { blankLine: 'any', prev: ['const', 'let'], next: ['const', 'let'] },
       // Later entries win, so these carve multi-line declarations out of the `any` above.

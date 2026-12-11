@@ -58,6 +58,7 @@ const rotateIfLarge = (dir: string, path: string): void => {
     renameSync(path, join(dir, `waits.${Date.now()}.${process.pid}.jsonl`))
   } catch (err) {
     if (errorCode(err) === 'ENOENT') return // nothing to rotate, or another gate already did
+
     throw err
   }
 

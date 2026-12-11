@@ -107,6 +107,7 @@ export const trySteal = (lockPath: string, staleMs: number, { onClaimed }: Steal
     renameSync(lockPath, claim)
   } catch (err) {
     if (errorCode(err) === 'ENOENT') return true // another contender moved it first; let `wx` decide
+
     throw err
   }
 

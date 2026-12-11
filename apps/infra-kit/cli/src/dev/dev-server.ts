@@ -962,6 +962,7 @@ export class DevServerRunner {
     this.renderer.log('\n💡 Tip: give each app a distinct port via `{APP}_PORT` env (e.g. `CLIENT_PORT=`,', 'error')
     this.renderer.log('   `SEARCH_ENGINE_PORT=`); or run a subset with', 'error')
     this.renderer.log('   `--app=<name>,<name>`.\n', 'error')
+
     throw new Error(`Port conflict detected: ${duplicatePorts.join(', ')}`)
   }
 
@@ -989,6 +990,7 @@ export class DevServerRunner {
 
       if (err.stdout) this.renderer.log(`   stdout: ${err.stdout.trim()}`, 'error')
       if (err.stderr) this.renderer.log(`   stderr: ${err.stderr.trim()}`, 'error')
+
       throw buildError
     }
   }
@@ -1174,6 +1176,7 @@ export class DevServerRunner {
       alias = await this.registerAppAlias(app.packageName, app.path, boundPort)
     } catch (error) {
       await server.close().catch(() => {})
+
       throw error
     }
 
@@ -2777,6 +2780,7 @@ export async function run(options: DevServerOptions, createDevUi: CreateDevUi): 
     await runner.start()
   } catch (error) {
     await runner.shutdown().catch(() => {})
+
     throw error
   }
 

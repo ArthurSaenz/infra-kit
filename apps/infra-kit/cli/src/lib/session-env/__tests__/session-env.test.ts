@@ -403,6 +403,7 @@ describe('applySessionEnv', () => {
     vi.spyOn(fs, 'readFileSync').mockImplementation(((target: fs.PathOrFileDescriptor, ...rest: never[]) => {
       if (target === file && !raced) {
         raced = true
+
         throw enoent
       }
 

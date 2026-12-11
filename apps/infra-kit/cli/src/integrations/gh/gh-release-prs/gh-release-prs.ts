@@ -315,6 +315,7 @@ export const updateReleasePRBody = async (args: UpdateReleasePRBodyArgs): Promis
     await $({ quiet: true })`gh pr edit ${branch} --body ${body}`
   } catch (error: unknown) {
     logger.error({ error, branch }, `Error updating release PR body for ${branch}`)
+
     throw error
   }
 }

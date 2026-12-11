@@ -257,6 +257,7 @@ export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs)
     return buildResult(true)
   } catch (error: unknown) {
     logger.error({ error }, '❌ Error launching workflow')
+
     throw new OperationError(error, {
       operation: 'launch deploy-selected workflow',
       remediation: "check 'gh workflow list' and that deploy-selected-services.yml exists on the target ref",

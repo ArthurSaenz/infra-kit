@@ -263,6 +263,7 @@ const publishNode = (execPath: string, node: string, nodeFs: PortlessNodeFs): 'h
     return method
   } catch (error) {
     discard(tmp, nodeFs)
+
     throw error
   }
 }
@@ -275,6 +276,7 @@ const publishSidecar = (sidecarPath: string, sidecar: PortlessNodeSidecar, nodeF
     nodeFs.renameSync(tmp, sidecarPath)
   } catch (error) {
     discard(tmp, nodeFs)
+
     throw error
   }
 }

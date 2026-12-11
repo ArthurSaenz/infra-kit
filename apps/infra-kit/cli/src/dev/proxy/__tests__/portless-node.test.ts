@@ -319,6 +319,7 @@ describe('ensurePortlessNode — the copy fallback', () => {
         ...refusingLink(withCode('EXDEV')),
         copyFileSync: (_src, dest) => {
           nodeFs.tree.set(dest, fileEntry({ size: 1024 }))
+
           throw withCode('ENOSPC')
         },
       },
@@ -382,6 +383,7 @@ describe('ensurePortlessNode — failure containment', () => {
 
     nodeFs.renameSync = (from, to) => {
       nodeFs.calls.push(`rename ${from} -> ${to}`)
+
       throw new Error('EBUSY')
     }
 
@@ -400,6 +402,7 @@ describe('ensurePortlessNode — failure containment', () => {
     nodeFs.renameSync = (from, to) => {
       if (to === SIDECAR) {
         nodeFs.calls.push(`rename ${from} -> ${to}`)
+
         throw new Error('EIO')
       }
       realRename(from, to)

@@ -914,6 +914,7 @@ export const releaseRemove = async (options: ReleaseRemoveArgs) => {
     if (error instanceof OperationError) throw error
 
     logger.error({ err: formatZxError(error) }, '❌ Error removing release')
+
     throw new OperationError(error, {
       operation: OPERATION,
       remediation: 'check `gh auth status`, `git worktree list` and the Jira credentials, then re-run',

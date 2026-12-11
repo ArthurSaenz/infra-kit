@@ -11,6 +11,7 @@ export const validateGitHubCliAndAuth = async () => {
     await $`gh --version`
   } catch (error: unknown) {
     logger.error({ error }, 'Error: GitHub CLI (gh) is not installed.')
+
     throw new OperationError(error, {
       operation: 'verify GitHub CLI is installed',
       remediation: 'install gh from https://cli.github.com/',
@@ -21,6 +22,7 @@ export const validateGitHubCliAndAuth = async () => {
     await $`gh auth status`
   } catch (error: unknown) {
     logger.error({ error }, 'Error: GitHub CLI (gh) is not authenticated.')
+
     throw new OperationError(error, {
       operation: 'verify GitHub CLI authentication',
       remediation: 'run "gh auth login" (https://cli.github.com/manual/gh_auth_login)',

@@ -271,6 +271,7 @@ export const atomicWriteFileSync = (filePath: string, content: string, mode?: nu
     fs.renameSync(tmpPath, target)
   } catch (error) {
     fs.rmSync(tmpPath, { force: true })
+
     throw error
   }
 }

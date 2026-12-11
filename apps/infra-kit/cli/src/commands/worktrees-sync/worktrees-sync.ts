@@ -98,6 +98,7 @@ export const worktreesSync = async (options: WorktreeSyncArgs) => {
     if (error instanceof OperationError) throw error
 
     logger.error({ error }, '❌ Error managing worktrees')
+
     throw new OperationError(error, {
       operation: 'sync worktrees with remote',
       remediation: "ensure 'gh auth status' is ok and you can reach origin",

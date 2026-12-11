@@ -413,6 +413,7 @@ export const releaseRename = async (options: ReleaseRenameArgs) => {
     if (error instanceof OperationError) throw error
 
     logger.error({ err: formatZxError(error) }, '❌ Error renaming release')
+
     throw new OperationError(error, {
       operation: OPERATION,
       remediation: 'check `gh auth status`, `git worktree list` and the Jira credentials, then re-run',
