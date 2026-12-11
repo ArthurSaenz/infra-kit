@@ -244,24 +244,31 @@ interface DopplerCall {
 }
 
 /**
- * How the job signs in to Doppler. The identity is looked up per run because one workflow file serves
- * every environment; the manifest schema keeps the ids free of quotes, so the JSON sits safely inside
- * the expression's single-quoted string.
+ * The `doppler-identity-id` value of an OIDC repo, undefined for a token repo. A per-environment map is
+ * looked up per run because one workflow file serves every environment. The manifest schema keeps the
+ * ids free of quotes, so an id sits safely inside the single-quoted YAML scalar or expression string.
  */
+const dopplerIdentity = (doppler: NonNullable<DeployConfig['doppler']>): string | undefined => {
+  if (doppler.identityId !== undefined) return `'${doppler.identityId}'`
+
+  if (doppler.identityIds === undefined) return undefined
+
+  return gh(`fromJSON('${JSON.stringify(doppler.identityIds)}')[inputs.environment]`)
+}
+
 const dopplerCall = (doppler: DeployConfig['doppler']): DopplerCall => {
   if (doppler === undefined) return { job: SHARED_DEPLOY_JOB, inputs: [], secrets: [] }
 
   const project = `      doppler-project: ${doppler.project}`
+  const identity = dopplerIdentity(doppler)
 
-  if (doppler.identityIds === undefined) {
+  if (identity === undefined) {
     return {
       job: SHARED_DEPLOY_JOB,
       inputs: [project],
       secrets: [`      doppler-token: ${envSecret('DOPPLER_TOKEN')}`],
     }
   }
-
-  const identity = gh(`fromJSON('${JSON.stringify(doppler.identityIds)}')[inputs.environment]`)
 
   return { job: SHARED_DEPLOY_OIDC_JOB, inputs: [project, `      doppler-identity-id: ${identity}`], secrets: [] }
 }
@@ -320,7 +327,9 @@ const serviceJob = (
   dependencies: string[],
 ): string[] => {
   const { workflow } = planned.service
-  const signsInWithOidc = workflow === undefined && config.doppler?.identityIds !== undefined
+
+  const signsInWithOidc =
+    workflow === undefined && config.doppler !== undefined && dopplerIdentity(config.doppler) !== undefined
 
   const call = workflow === undefined ? sharedJobCall(planned, config) : localWorkflowCall(workflow)
 

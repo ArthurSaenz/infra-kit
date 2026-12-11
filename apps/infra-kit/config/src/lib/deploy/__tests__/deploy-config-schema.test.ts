@@ -173,6 +173,16 @@ describe('deployConfigSchema', () => {
       expect(withIds({ dev: '211baa49-5ca2-4ea0-8e21-9a02be224d16' }).success).toBe(true)
     })
 
+    it('accepts one identityId for every environment, and refuses it beside the map', () => {
+      const one = { project: 'hulyo', identityId: '211baa49-5ca2-4ea0-8e21-9a02be224d16' }
+
+      expect(deployConfigSchema.safeParse({ ...minimal, doppler: one }).success).toBe(true)
+      expect(issues({ dev: 'a' }, { identityId: 'a' })).toEqual(['doppler: set identityId or identityIds, not both'])
+      expect(
+        deployConfigSchema.safeParse({ ...minimal, doppler: { project: 'hulyo', identityId: "x'y" } }).success,
+      ).toBe(false)
+    })
+
     it('refuses an empty map, which would grant id-token: write and sign in nowhere', () => {
       expect(issues({})).toEqual([
         'doppler.identityIds: name at least one environment, or remove identityIds to sign in with the token',
@@ -190,7 +200,7 @@ describe('deployConfigSchema', () => {
 
     it('refuses an unknown key beside it, so a guessed auth or identity key is never ignored', () => {
       expect(issues({ dev: 'a', stage: 'b' }, { auth: 'oidc' })).toEqual(['doppler: Unrecognized key: "auth"'])
-      expect(issues(undefined, { identity: 'a' })).toEqual(['doppler: Unrecognized key: "identity"'])
+      expect(issues(undefined, { identities: 'a' })).toEqual(['doppler: Unrecognized key: "identities"'])
     })
   })
 })

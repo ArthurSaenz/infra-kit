@@ -502,6 +502,23 @@ describe('renderDeployWorkflows', () => {
         }
       })
 
+      it('passes one identityId as it is, to every environment', () => {
+        const config: DeployConfig = { ...OIDC, doppler: { project: 'hulyo', identityId: '211baa49-5ca2-4ea0' } }
+
+        for (const workflow of Object.values(render(config))) {
+          for (const name of SHARED) {
+            const job = workflow.parsed.jobs[name]!
+
+            expect(job.uses).toBe(SHARED_DEPLOY_OIDC_JOB)
+            expect(job.with).toMatchObject({ 'doppler-project': 'hulyo', 'doppler-identity-id': '211baa49-5ca2-4ea0' })
+            expect(job.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
+            expect(job.secrets).not.toHaveProperty('doppler-token')
+          }
+
+          expect(workflow.parsed.jobs['deploy-grafana']!.permissions).toBeUndefined()
+        }
+      })
+
       it('grants nothing when the repo signs in with a token or uses no Doppler', () => {
         for (const config of [ORDERED, MANIFEST]) {
           for (const workflow of Object.values(render(config))) {

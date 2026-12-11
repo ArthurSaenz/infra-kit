@@ -140,10 +140,16 @@ const checkServiceOrder = (services: ServiceMap, ctx: z.RefinementCtx): void => 
  */
 const checkIdentityIds = (
   environments: string[],
-  identityIds: Record<string, string> | undefined,
+  doppler: { identityId?: string; identityIds?: Record<string, string> } | undefined,
   ctx: z.RefinementCtx,
 ): void => {
+  const identityIds = doppler?.identityIds
+
   if (identityIds === undefined) return
+
+  if (doppler?.identityId !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['doppler'], message: 'set identityId or identityIds, not both' })
+  }
 
   for (const environment of Object.keys(identityIds)) {
     if (!environments.includes(environment)) {
@@ -210,18 +216,25 @@ export const deployConfigSchema = z
      * `extraEnv`); Doppler supplies the values GitHub has no secret for, an `AWS_DEPLOY_ROLE_ARN` to
      * assume, and every other variable the deploy scripts read.
      *
-     * The job signs in with the `<env>_DOPPLER_TOKEN` secret, or with OIDC when `identityIds` is set.
+     * The job signs in with the `<env>_DOPPLER_TOKEN` secret, or with GitHub OIDC when `identityId` or
+     * `identityIds` is set. An identity id is not a secret: Doppler honours it only for a GitHub token
+     * whose claims match the identity. With OIDC every deploy job gets `id-token: write` and no Doppler
+     * token is passed.
      */
     doppler: z
       .strictObject({
         project: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, 'must be a Doppler project name, e.g. nomadream'),
         /**
-         * Sign in with GitHub OIDC instead of a stored token: the Doppler Service Account Identity per
-         * environment. An environment without an entry reads nothing from Doppler and deploys on the
-         * GitHub secrets alone, so a repo can move over one environment at a time. The same id may repeat,
-         * but an identity of its own for `prod` is what stops a job in another environment from reading
-         * the prod config. An id is not a secret: Doppler honours it only for a GitHub token whose claims
-         * match the identity. Every deploy job then gets `id-token: write` and no Doppler token is passed.
+         * One Doppler Service Account Identity for every environment. Its subject in Doppler must accept
+         * each of them (`repo:<owner>/<repo>:environment:*`), so any environment's job can read any config
+         * the service account can; use `identityIds` when `prod` needs an identity of its own.
+         */
+        identityId: dopplerIdentityId.optional(),
+        /**
+         * The identity per environment, instead of `identityId`. An environment without an entry reads
+         * nothing from Doppler and deploys on the GitHub secrets alone, so a repo can move over one
+         * environment at a time; an identity of its own for `prod` stops a job in another environment
+         * from reading the prod config.
          */
         identityIds: z.record(kebabName, dopplerIdentityId).optional(),
       })
@@ -254,7 +267,7 @@ export const deployConfigSchema = z
       }
     }
 
-    checkIdentityIds(config.environments, config.doppler?.identityIds, ctx)
+    checkIdentityIds(config.environments, config.doppler, ctx)
 
     if (config.defaultEnvironment !== undefined && !config.environments.includes(config.defaultEnvironment)) {
       ctx.addIssue({
