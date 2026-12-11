@@ -48,9 +48,10 @@ on:
         required: true
         type: string
       doppler-identity-id:
-        description: 'The Doppler Service Account Identity the job''s GitHub OIDC token is exchanged for. Not a secret: it is useless without a token whose claims match the identity'
-        required: true
+        description: 'The Doppler Service Account Identity the job''s GitHub OIDC token is exchanged for. Not a secret: it is useless without a token whose claims match the identity. Empty = an environment the manifest lists no identity for: the job reads nothing from Doppler and runs on the secrets alone'
+        required: false
         type: string
+        default: ''
     secrets:
       # Optional: a secret the caller passes wins, Doppler fills in the ones it leaves empty.
       aws-access-key-id:
@@ -88,23 +89,16 @@ jobs:
       VITE_COMMIT_HASH: ${{ inputs.sha != '' && inputs.sha || github.sha }}
       SLACK_ENABLED: ${{ secrets.slack-token != '' }}
     steps:
-      # `required` only checks that the caller names the input; its lookup is empty for an environment
-      # outside the manifest's map.
-      - name: Check Doppler identity
-        if: inputs.doppler-identity-id == ''
-        run: |
-          echo "::error::no Doppler identity id for environment ${ENVIRONMENT}: add it to doppler.identityIds in infra-kit.deploy.ts and run infra-kit deploy-sync"
-          exit 1
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.sha != '' && inputs.sha || inputs.ref }}
           persist-credentials: false
 
+      # A repo moves to Doppler one environment at a time: the caller's lookup is empty for an environment
+      # its manifest gives no identity, and that environment keeps deploying on the secrets as before.
       - name: Fetch Doppler secrets
+        if: inputs.doppler-identity-id != ''
         uses: DopplerHQ/secrets-fetch-action@451892f16195f9ac360e1a5bcbf0b5fd0e957534 # v2.0.0
         with:
           auth-method: oidc

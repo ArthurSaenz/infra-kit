@@ -169,11 +169,13 @@ describe('deployConfigSchema', () => {
       ])
     })
 
-    it('refuses a declared environment without an id, including an empty map', () => {
-      expect(issues({ dev: 'a' })).toEqual(["doppler.identityIds: no identity id for environment 'stage'"])
+    it('accepts a map that leaves an environment out, so a repo moves to Doppler one at a time', () => {
+      expect(withIds({ dev: '211baa49-5ca2-4ea0-8e21-9a02be224d16' }).success).toBe(true)
+    })
+
+    it('refuses an empty map, which would grant id-token: write and sign in nowhere', () => {
       expect(issues({})).toEqual([
-        "doppler.identityIds: no identity id for environment 'dev'",
-        "doppler.identityIds: no identity id for environment 'stage'",
+        'doppler.identityIds: name at least one environment, or remove identityIds to sign in with the token',
       ])
     })
 

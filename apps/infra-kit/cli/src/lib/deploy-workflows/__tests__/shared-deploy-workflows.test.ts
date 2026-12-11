@@ -36,8 +36,6 @@ const load = async (file: string): Promise<SharedJob> => {
 
 const FETCH_STEP = 'Fetch Doppler secrets'
 
-const CHECK_STEP = 'Check Doppler identity'
-
 const stepNamed = (workflow: SharedJob, name: string): Step => {
   const step = workflow.jobs.deploy.steps.find((candidate) => {
     return candidate.name === name
@@ -61,8 +59,6 @@ const withoutSignIn = (workflow: SharedJob): unknown => {
   const { inputs, secrets } = workflow.on.workflow_call
 
   const steps = workflow.jobs.deploy.steps.flatMap((step): unknown[] => {
-    if (step.name === CHECK_STEP) return []
-
     if (step.name !== FETCH_STEP) return [step]
 
     return [
@@ -113,15 +109,15 @@ describe('the two shared deploy jobs', () => {
 
     expect(oidc.jobs.deploy.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
     expect(inputs['doppler-project']).toMatchObject({ required: true })
-    expect(inputs['doppler-identity-id']).toMatchObject({ required: true })
+    expect(inputs['doppler-identity-id']).toMatchObject({ required: false, default: '' })
     expect(secrets).not.toHaveProperty('doppler-token')
-    expect(stepNamed(oidc, FETCH_STEP)).not.toHaveProperty('if')
     expect(stepNamed(oidc, FETCH_STEP).with).toMatchObject({
       'auth-method': 'oidc',
       'doppler-identity-id': '${{ inputs.doppler-identity-id }}',
       'doppler-project': '${{ inputs.doppler-project }}',
       'doppler-config': '${{ inputs.environment }}',
     })
-    expect(oidc.jobs.deploy.steps[0]).toMatchObject({ name: CHECK_STEP, if: "inputs.doppler-identity-id == ''" })
+    // An environment the manifest lists no identity for skips Doppler and deploys on the secrets.
+    expect(stepNamed(oidc, FETCH_STEP).if).toBe("inputs.doppler-identity-id != ''")
   })
 })

@@ -135,8 +135,8 @@ const checkServiceOrder = (services: ServiceMap, ctx: z.RefinementCtx): void => 
 }
 
 /**
- * A partial map would deploy the listed environments and fail the others at the Doppler sign-in, mid-run;
- * an entry for an unknown environment is a typo that leaves the intended one without an id.
+ * An entry for an unknown environment is a typo that leaves the intended one without an id. A declared
+ * environment may have none: it deploys without Doppler, which is how a repo moves over one at a time.
  */
 const checkIdentityIds = (
   environments: string[],
@@ -155,14 +155,12 @@ const checkIdentityIds = (
     }
   }
 
-  for (const environment of environments) {
-    if (!(environment in identityIds)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['doppler', 'identityIds'],
-        message: `no identity id for environment '${environment}'`,
-      })
-    }
+  if (Object.keys(identityIds).length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['doppler', 'identityIds'],
+      message: 'name at least one environment, or remove identityIds to sign in with the token',
+    })
   }
 }
 
@@ -219,10 +217,11 @@ export const deployConfigSchema = z
         project: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/, 'must be a Doppler project name, e.g. nomadream'),
         /**
          * Sign in with GitHub OIDC instead of a stored token: the Doppler Service Account Identity per
-         * environment, one entry for every name in `environments`. The same id may repeat, but an identity
-         * of its own for `prod` is what stops a job in another environment from reading the prod config.
-         * An id is not a secret: Doppler honours it only for a GitHub token whose claims match the identity.
-         * The deploy jobs then get `id-token: write` and no Doppler token is passed.
+         * environment. An environment without an entry reads nothing from Doppler and deploys on the
+         * GitHub secrets alone, so a repo can move over one environment at a time. The same id may repeat,
+         * but an identity of its own for `prod` is what stops a job in another environment from reading
+         * the prod config. An id is not a secret: Doppler honours it only for a GitHub token whose claims
+         * match the identity. Every deploy job then gets `id-token: write` and no Doppler token is passed.
          */
         identityIds: z.record(kebabName, dopplerIdentityId).optional(),
       })
