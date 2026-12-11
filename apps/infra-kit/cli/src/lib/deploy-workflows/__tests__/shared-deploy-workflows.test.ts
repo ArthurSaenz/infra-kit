@@ -1,8 +1,11 @@
 /* eslint-disable no-template-curly-in-string -- the expected YAML holds literal GitHub `${{ }}` expressions */
+import { execFile } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import yaml from 'yaml'
+
+import { SHARED_DEPLOY_JOB, SHARED_DEPLOY_OIDC_JOB, SHARED_INSTALL_JOB } from '../render-deploy-workflows'
 
 /**
  * `ik-deploy-service-oidc.yml` is `ik-deploy-service.yml` with another Doppler sign-in. GitHub gives a
@@ -35,6 +38,9 @@ const load = async (file: string): Promise<SharedJob> => {
 }
 
 const FETCH_STEP = 'Fetch Doppler secrets'
+
+// Absolute, not `git` off PATH (sonarjs/no-os-command-from-path); same choice as the git-flow test.
+const GIT = '/usr/bin/git'
 
 const stepNamed = (workflow: SharedJob, name: string): Step => {
   const step = workflow.jobs.deploy.steps.find((candidate) => {
@@ -119,5 +125,28 @@ describe('the two shared deploy jobs', () => {
     })
     // An environment the manifest lists no identity for skips Doppler and deploys on the secrets.
     expect(stepNamed(oidc, FETCH_STEP).if).toBe("inputs.doppler-identity-id != ''")
+  })
+})
+
+describe('the pinned commit', () => {
+  /** Exit code of `git cat-file -e`: 0 when the object exists in this clone. */
+  const gitHas = async (object: string): Promise<boolean> => {
+    return new Promise((resolve) => {
+      execFile(GIT, ['cat-file', '-e', object], { cwd: WORKFLOWS }, (error) => {
+        resolve(error === null)
+      })
+    })
+  }
+
+  // A generated caller that names a file the pin does not hold fails every deploy at startup, in the
+  // consumer's repo and not here, so the pin is checked against this repo's own history.
+  it.each([SHARED_DEPLOY_JOB, SHARED_DEPLOY_OIDC_JOB, SHARED_INSTALL_JOB])('holds %s', async (job) => {
+    const [file, sha] = job.replace('ArthurSaenz/infra-kit/', '').split('@')
+
+    expect(
+      await gitHas(`${sha}^{commit}`),
+      'the pinned commit is in this clone (a shallow clone cannot check it)',
+    ).toBe(true)
+    expect(await gitHas(`${sha}:${file}`)).toBe(true)
   })
 })

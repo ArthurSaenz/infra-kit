@@ -9,7 +9,7 @@ import packageJson from '../../../package.json' with { type: 'json' }
  * `.github/workflows/ik-deploy-service.yml`, `ik-deploy-service-oidc.yml` or `ik-install-deps.yml`
  * changes; `deploy-sync` then moves every consumer forward.
  */
-const SHARED_JOBS_SHA = '28aac6de980c6073d37a872c78309134bf62c47c'
+const SHARED_JOBS_SHA = 'ef2b3168d17059842105b3dcfd2d5602f0f091f2'
 
 export const SHARED_DEPLOY_JOB = `ArthurSaenz/infra-kit/.github/workflows/ik-deploy-service.yml@${SHARED_JOBS_SHA}`
 
