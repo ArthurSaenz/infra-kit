@@ -19,9 +19,23 @@ const site = (file: string, name: string, spec: string): DependencySite => {
 
 /**
  * One trigger per check, each the smallest input that produces it. Only the checks `--fix` repairs or
- * the author controls fail; drift a CLI release can cause on its own (lockstep, guidance) stays a warn
- * so a release never reddens every consumer's qa.
+ * the author controls fail; drift a CLI release can cause on its own (lockstep, guidance from another
+ * version) stays a warn so a release never reddens every consumer's qa.
  */
+const guidanceEditedAt = (blockVersion: string): PackageCheck[] => {
+  return [
+    compareGuidance({
+      content: buildManagedBlock(ROOT_MARKER_START, `${buildRootBody(blockVersion)}\nhand edit`, ROOT_MARKER_END),
+      expectedBody: buildRootBody(CURRENT),
+      startMarker: ROOT_MARKER_START,
+      endMarker: ROOT_MARKER_END,
+      versionPrefix: ROOT_VERSION_PREFIX,
+      current: CURRENT,
+      scope: 'root',
+    }),
+  ]
+}
+
 const TRIGGERS: Record<string, () => PackageCheck[]> = {
   'empty-rules': () => {
     return findEmptyRules({ requiredScripts: [] }, DEFAULT_RULES, 'infra-kit.config.ts')
@@ -46,30 +60,24 @@ const TRIGGERS: Record<string, () => PackageCheck[]> = {
   'dependency-drift:infra-kit-pin': () => {
     return findFleetDrift([site('package.json', 'infra-kit', '0.13.0')], { default: {}, named: {} }, CURRENT)
   },
-  'agent-guidance:drift': () => {
-    return [
-      compareGuidance({
-        content: buildManagedBlock(ROOT_MARKER_START, `${buildRootBody('0.1.0')}\nhand edit`, ROOT_MARKER_END),
-        expectedBody: buildRootBody(CURRENT),
-        startMarker: ROOT_MARKER_START,
-        endMarker: ROOT_MARKER_END,
-        versionPrefix: ROOT_VERSION_PREFIX,
-        current: CURRENT,
-        scope: 'root',
-      }),
-    ]
+  'agent-guidance:drift across versions': () => {
+    return guidanceEditedAt('0.1.0')
+  },
+  'agent-guidance:drift at the same version': () => {
+    return guidanceEditedAt(CURRENT)
   },
 }
 
 describe('audit promotion table', () => {
   it.each([
-    ['empty-rules', 'fail'],
-    ['dependency-drift:catalog', 'fail'],
-    ['dependency-drift:lockstep', 'warn'],
-    ['dependency-drift:infra-kit-pin', 'warn'],
-    ['agent-guidance:drift', 'warn'],
-  ] as const)('%s is a %s', (name, status) => {
-    const checks = TRIGGERS[name]!()
+    ['empty-rules', 'empty-rules', 'fail'],
+    ['dependency-drift:catalog', 'dependency-drift:catalog', 'fail'],
+    ['dependency-drift:lockstep', 'dependency-drift:lockstep', 'warn'],
+    ['dependency-drift:infra-kit-pin', 'dependency-drift:infra-kit-pin', 'fail'],
+    ['agent-guidance:drift across versions', 'agent-guidance:drift', 'warn'],
+    ['agent-guidance:drift at the same version', 'agent-guidance:drift', 'fail'],
+  ] as const)('%s: %s is a %s', (trigger, name, status) => {
+    const checks = TRIGGERS[trigger]!()
 
     expect(
       checks.map((check) => {

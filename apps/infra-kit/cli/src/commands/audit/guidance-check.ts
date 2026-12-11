@@ -58,10 +58,14 @@ const withoutVersionLine = (block: string, versionPrefix: string): string => {
 
 /**
  * Version-directional verdict on one guidance block. Equal content passes whatever the version
- * line says. Different content is always a `warn`, never a `fail`: a guidance-text change in a CLI
- * release must not redden every consumer's qa until each one re-runs `--fix`. The direction only
- * picks the remediation — an older block needs a re-fix, a newer block means this CLI is the stale
- * side, and `--fix` would downgrade the block.
+ * line says.
+ *
+ * Different content across versions is a `warn`: a guidance-text change in a CLI release must not
+ * redden every consumer's qa until each one re-runs `--fix`. The direction picks the remediation —
+ * an older block needs a re-fix, a newer block means this CLI is the stale side, and `--fix` would
+ * downgrade the block. Different content at the SAME version is a `fail`: no release can cause it,
+ * only an edit in the repo, and `--fix` repairs it. A block with no version line has an unknown
+ * age, so it stays a `warn`.
  *
  * @example
  * compareGuidance({ content, expectedBody, startMarker, endMarker, versionPrefix, current: '0.35.0', scope: 'all' })
@@ -104,7 +108,7 @@ export const compareGuidance = ({
 
   return {
     name: GUIDANCE_DRIFT_CHECK,
-    status: 'warn',
+    status: blockVersion === null ? 'warn' : 'fail',
     message: `block differs from what infra-kit ${current} generates (edited inside the markers?) — run \`${fixCommand}\``,
   }
 }

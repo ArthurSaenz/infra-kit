@@ -81,10 +81,12 @@ describe('findFleetDrift', () => {
     expect(names(findFleetDrift(sites, NO_CATALOG, '0.34.5'))).toEqual(['dependency-drift'])
   })
 
-  it('(c) warns on any infra-kit dependency', () => {
+  it('(c) fails on any infra-kit dependency', () => {
     const checks = findFleetDrift([site('package.json', 'infra-kit', '0.13.0')], NO_CATALOG, CURRENT)
 
     expect(names(checks)).toEqual(['dependency-drift:infra-kit-pin'])
+    expect(checks[0]!.status).toBe('fail')
+    expect(checks[0]!.message).toContain('ik audit --fix --root')
     expect(checks[0]!.message).toContain('package.json "0.13.0"')
   })
 
@@ -131,26 +133,42 @@ describe('checkFleetDrift --fix', () => {
     const root = makeRepo()
     const before = fs.readFileSync(path.join(root, 'apps/a/package.json'), 'utf-8')
 
-    const { checks, rewritten } = await checkFleetDrift(root, false, CURRENT)
+    const { checks, rewritten, unpinned } = await checkFleetDrift(root, false, CURRENT)
 
     expect(rewritten).toEqual([])
+    expect(unpinned).toEqual([])
     expect(names(checks)).toEqual(['dependency-drift:catalog', 'dependency-drift:infra-kit-pin'])
     expect(fs.readFileSync(path.join(root, 'apps/a/package.json'), 'utf-8')).toBe(before)
   })
 
-  it('rewrites (a) to catalog: and leaves (c) alone', async () => {
+  it('rewrites (a) to catalog: and removes (c)', async () => {
     const root = makeRepo()
 
-    const { checks, rewritten } = await checkFleetDrift(root, true, CURRENT)
+    const { checks, rewritten, unpinned } = await checkFleetDrift(root, true, CURRENT)
 
     expect(rewritten).toEqual([path.join('apps', 'a', 'package.json')])
-    expect(names(checks)).toEqual(['dependency-drift:infra-kit-pin'])
+    expect(unpinned).toEqual(['package.json'])
+    expect(names(checks)).toEqual(['dependency-drift'])
     expect(JSON.parse(fs.readFileSync(path.join(root, 'apps/a/package.json'), 'utf-8'))).toEqual({
       name: 'a',
       dependencies: { '@slip-stream-kit/config': 'catalog:', zod: '^4.0.0' },
     })
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8')).devDependencies).toEqual({
-      'infra-kit': '0.13.0',
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'))).toEqual({ name: 'root' })
+  })
+
+  it('removes only the pin from a section that holds other dependencies', async () => {
+    const root = makeRepo()
+
+    writeJson(path.join(root, 'package.json'), {
+      name: 'root',
+      devDependencies: { 'infra-kit': '0.13.0', zod: '^4.0.0' },
+    })
+
+    await checkFleetDrift(root, true, CURRENT)
+
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'))).toEqual({
+      name: 'root',
+      devDependencies: { zod: '^4.0.0' },
     })
   })
 })

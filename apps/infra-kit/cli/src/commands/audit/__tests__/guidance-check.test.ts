@@ -101,12 +101,23 @@ describe('compareGuidance — version-directional matrix', () => {
     expect(check.message).not.toContain('--fix')
   })
 
-  it('warns when a same-version block differs (edited inside the markers)', () => {
+  it('fails when a same-version block differs (edited inside the markers)', () => {
     const check = compareRoot(rootFile(editedRootBody(CURRENT)))
 
-    expect(check.status).toBe('warn')
+    expect(check.status).toBe('fail')
     expect(check.message).toContain('edited inside the markers')
     expect(check.message).toContain('ik audit --fix --root')
+  })
+
+  it('warns when a differing block has no version line — its age is unknown', () => {
+    const unversioned = editedRootBody(CURRENT)
+      .split('\n')
+      .filter((line) => {
+        return !line.startsWith(ROOT_VERSION_PREFIX)
+      })
+      .join('\n')
+
+    expect(compareRoot(rootFile(unversioned)).status).toBe('warn')
   })
 })
 

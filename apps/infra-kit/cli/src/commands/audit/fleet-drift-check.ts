@@ -87,7 +87,7 @@ const describeSites = (sites: DependencySite[]): string => {
     .join(', ')
 }
 
-/** (a) a kit package not on its catalog entry, or pinned at more than one range. The only `--fix`able kind, so the only one that fails. */
+/** (a) a kit package not on its catalog entry, or pinned at more than one range. */
 const catalogDrift = (kitSites: DependencySite[], catalogs: Catalogs): PackageCheck[] => {
   return [...groupByName(kitSites)].flatMap(([name, sites]): PackageCheck[] => {
     if (catalogs.default[name] !== undefined) {
@@ -155,19 +155,20 @@ const cliPinDrift = (sites: DependencySite[]): PackageCheck[] => {
   return [
     {
       name: `${DRIFT_CHECK}:infra-kit-pin`,
-      status: 'warn',
-      message: `${describeSites(pins)} — the repo runs the global infra-kit CLI; a local dependency is a second copy that can skew from it`,
+      status: 'fail',
+      message: `${describeSites(pins)} — the repo runs the global infra-kit CLI; a local dependency is a second copy that can skew from it — run \`ik audit --fix --root\` to remove it, then pnpm install`,
     },
   ]
 }
 
 /**
  * Every drift row for the repo, or one `pass` row so a `--json` reader can tell "checked, clean"
- * from "not checked". All rows are `warn` until the fleet is converged (plan P1-promote).
+ * from "not checked". Catalog and pin drift fail: the repo's own edit caused them and `--fix`
+ * repairs them. Lockstep drift warns: a CLI release causes it with no commit in the consumer.
  *
  * @example
  * findFleetDrift([{ file: 'package.json', section: 'devDependencies', name: 'infra-kit', spec: '0.13.0' }], { default: {}, named: {} }, '0.34.0')
- * // => [{ name: 'dependency-drift:infra-kit-pin', status: 'warn', message: 'package.json "0.13.0" — …' }]
+ * // => [{ name: 'dependency-drift:infra-kit-pin', status: 'fail', message: 'package.json "0.13.0" — …' }]
  */
 export const findFleetDrift = (sites: DependencySite[], catalogs: Catalogs, current: string): PackageCheck[] => {
   const external = sites.filter((site) => {
@@ -243,36 +244,64 @@ const collectSites = async (root: string): Promise<DependencySite[]> => {
   return sites
 }
 
-/**
- * Rewrite every off-catalog kit dependency that HAS a catalog entry to `catalog:`. The
- * multiple-ranges-without-a-catalog case is left alone: which range wins is a human call.
- * Returns the repo-relative files written.
- */
-const rewriteToCatalog = async (root: string, sites: DependencySite[], catalogs: Catalogs): Promise<string[]> => {
-  const targets = sites.filter((site) => {
-    return (
-      site.name.startsWith(KIT_SCOPE) &&
-      !isLocalSpec(site.spec) &&
-      !isCatalogSpec(site.spec) &&
-      catalogs.default[site.name] !== undefined
-    )
-  })
+/** The repo-relative `package.json` files a `--fix` run wrote, by kind of repair. */
+interface FleetDriftFix {
+  /** Kind (a): kit dependencies rewritten to `catalog:`. */
+  rewritten: string[]
+  /** Kind (c): `infra-kit` dependencies removed. */
+  unpinned: string[]
+}
 
-  const files = [
+const filesOf = (sites: DependencySite[]): string[] => {
+  return [
     ...new Set(
-      targets.map((site) => {
+      sites.map((site) => {
         return site.file
       }),
     ),
   ]
+}
 
-  for (const file of files) {
+type Manifest = Record<string, Record<string, string> | undefined>
+
+/** Drops the pinned CLI; a section it empties is set to `undefined`, which `JSON.stringify` omits. */
+const withoutPin = (manifest: Manifest, section: Section): Manifest[Section] => {
+  const kept = Object.entries(manifest[section] ?? {}).filter(([name]) => {
+    return name !== CLI_NAME
+  })
+
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined
+}
+
+/**
+ * Rewrite every off-catalog kit dependency that HAS a catalog entry to `catalog:`, and remove
+ * every repo-local `infra-kit` dependency. The multiple-ranges-without-a-catalog case is left
+ * alone: which range wins is a human call.
+ */
+const fixManifests = async (root: string, sites: DependencySite[], catalogs: Catalogs): Promise<FleetDriftFix> => {
+  const external = sites.filter((site) => {
+    return !isLocalSpec(site.spec)
+  })
+
+  const offCatalog = external.filter((site) => {
+    return site.name.startsWith(KIT_SCOPE) && !isCatalogSpec(site.spec) && catalogs.default[site.name] !== undefined
+  })
+
+  const pins = external.filter((site) => {
+    return site.name === CLI_NAME
+  })
+
+  for (const file of filesOf([...offCatalog, ...pins])) {
     const filePath = path.join(root, file)
     const raw = await fs.readFile(filePath, 'utf-8')
-    const json = JSON.parse(raw) as Record<string, Record<string, string>>
+    const json = JSON.parse(raw) as Manifest
 
-    for (const site of targets) {
+    for (const site of offCatalog) {
       if (site.file === file) json[site.section]![site.name] = 'catalog:'
+    }
+
+    for (const site of pins) {
+      if (site.file === file) json[site.section] = withoutPin(json, site.section)
     }
 
     // Keep the file's own indentation so the rewrite is a one-line diff per dependency.
@@ -281,22 +310,22 @@ const rewriteToCatalog = async (root: string, sites: DependencySite[], catalogs:
     await fs.writeFile(filePath, `${JSON.stringify(json, null, indent)}\n`, 'utf-8')
   }
 
-  return files
+  return { rewritten: filesOf(offCatalog), unpinned: filesOf(pins) }
 }
 
 /**
- * Root-only `dependency drift` rows. With `fix`, kind (a) is rewritten first and the rows report
- * the post-fix state (the `eslint --fix` model the rest of `audit --fix` follows).
+ * Root-only `dependency drift` rows. With `fix`, kinds (a) and (c) are repaired first and the rows
+ * report the post-fix state (the `eslint --fix` model the rest of `audit --fix` follows).
  */
 export const checkFleetDrift = async (
   root: string,
   fix: boolean,
   current: string = packageJson.version,
-): Promise<{ checks: PackageCheck[]; rewritten: string[] }> => {
+): Promise<FleetDriftFix & { checks: PackageCheck[] }> => {
   const catalogs = await readCatalogs(root)
   const before = await collectSites(root)
-  const rewritten = fix ? await rewriteToCatalog(root, before, catalogs) : []
-  const sites = rewritten.length > 0 ? await collectSites(root) : before
+  const fixed = fix ? await fixManifests(root, before, catalogs) : { rewritten: [], unpinned: [] }
+  const sites = fixed.rewritten.length + fixed.unpinned.length > 0 ? await collectSites(root) : before
 
-  return { checks: findFleetDrift(sites, catalogs, current), rewritten }
+  return { checks: findFleetDrift(sites, catalogs, current), ...fixed }
 }
