@@ -13,7 +13,7 @@
     "formatting"
   ],
   "devDependencies": {
-    "@trivago/prettier-plugin-sort-imports": "^6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
     "prettier-plugin-svelte": "^4.2.0",

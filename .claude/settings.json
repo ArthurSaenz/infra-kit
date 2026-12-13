@@ -52,7 +52,7 @@
           {
             "type": "command",
             "command": "ik-hook subagent-qa",
-            "timeout": 600
+            "timeout": 1800
           }
         ]
       }

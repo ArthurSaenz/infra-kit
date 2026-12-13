@@ -31,4 +31,10 @@ export const wlComponentsRecommended: TypedFlatConfigItem[] = [
     files: ['**/*.{ts,js,mts,cts,mjs,cjs}'],
     rules: { '@wl/no-inline-constructor-args': 'error' } as ConfigRules,
   },
+  // OpenTelemetry's `Span` interface owns `isRecording()`; a no-op span must implement it under that name.
+  {
+    name: 'wl/no-is-function-prefix-allow',
+    files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
+    rules: { '@wl/no-is-function-prefix': ['error', { allow: ['isRecording'] }] } as ConfigRules,
+  },
 ]

@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Notify Slack of success
-        uses: rtCamp/action-slack-notify@v2
+        uses: rtCamp/action-slack-notify@06cc13f74fa8d4d2296c09455d91e9453e4025f4 # v2.4.1
         env:
           SLACK_COLOR: ${{ job.status }}
           SLACK_MESSAGE: "✅ Successfully completed `${{ github.ref_name }}` to *${{ inputs.environment }}* environment\n• Workflow: ${{ github.workflow }}\n• Triggered by: ${{ github.actor }}"
