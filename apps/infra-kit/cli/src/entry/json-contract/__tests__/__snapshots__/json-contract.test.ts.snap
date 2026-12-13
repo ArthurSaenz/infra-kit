@@ -1217,6 +1217,13 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                 "description": "Name of the check",
                 "type": "string",
               },
+              "run": {
+                "description": "Exact shell lines a human runs to resolve this row, one command each; never run them yourself",
+                "items": {
+                  "type": "string",
+                },
+                "type": "array",
+              },
               "status": {
                 "description": "Check result; warn is advisory and never fails the run; skip is not evaluated; the message says why; never a failure",
                 "enum": [

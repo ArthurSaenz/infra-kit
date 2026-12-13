@@ -41,6 +41,13 @@ export interface CheckResult {
    */
   status: 'pass' | 'fail' | 'warn' | 'skip'
   message: string
+  /**
+   * The exact shell lines that resolve this row, one runnable command per entry, for a human to copy.
+   * Kept out of `message` because a message is word-wrapped (terminal) or squeezed into a table cell
+   * (the doctor skill), and a wrapped command does not survive copy-paste. A line with a `<placeholder>`
+   * is not runnable, so it stays in the message. Never set on `detail`: see {@link DependencyDetail}.
+   */
+  run?: string[]
   detail?: DependencyDetail
 }
 

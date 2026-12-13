@@ -218,7 +218,8 @@ describe('orca installed', () => {
     const check = await runCheck('orca installed')
 
     expect(check.status).toBe('warn')
-    expect(check.message).toBe('orca is installed but the app is not running — start it with: orca open')
+    expect(check.message).toBe('orca is installed but the app is not running')
+    expect(check.run).toEqual(['orca open'])
   })
 
   it('fails with the cask + CLI-registration recipe when orca is absent', async () => {

@@ -185,6 +185,39 @@ describe('notes', () => {
   })
 })
 
+describe('commands', () => {
+  const LONG = 'sudo /Users/someone/.infra-kit/node /Users/someone/.infra-kit/portless/dist/cli.js service install'
+
+  it('prints each command after the totals at column 0, unwrapped and uncoloured, under one heading', () => {
+    const lines = formatRunReport(report([row('a', 'fail')], { commands: [LONG, 'gh auth login'] }), {
+      width: 40,
+      color: true,
+    })
+
+    const totals = lines.findIndex((line) => {
+      return strip(line) === '  0 passed · 1 failed'
+    })
+
+    expect(lines.slice(totals + 1).map(strip)).toEqual(['', '  To fix, run:', LONG, 'gh auth login'])
+    expect(lines.slice(-2)).toEqual([LONG, 'gh auth login'])
+    expect(LONG.length).toBeGreaterThan(40)
+  })
+
+  it('prints a command shared by several rows once, in first-seen order', () => {
+    const lines = formatRunReport(report([row('a', 'fail')], { commands: ['b', 'a', 'b'] }))
+
+    expect(lines.slice(-2)).toEqual(['b', 'a'])
+  })
+
+  it('prints no heading when there is nothing to run', () => {
+    for (const commands of [undefined, []]) {
+      const lines = formatRunReport(report([row('a', 'fail')], { commands })).map(strip)
+
+      expect(lines.at(-1)).toBe('  0 passed · 1 failed')
+    }
+  })
+})
+
 describe('colour', () => {
   const everyStatus = STATUSES.map((status) => {
     return { ...row(`row-${status}`, status), notes: ['a note'] }

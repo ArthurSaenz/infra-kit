@@ -61,6 +61,12 @@ const messageOf = (checks: ReturnType<typeof checkClaudePlugin>, name: string): 
   )
 }
 
+const runOf = (checks: ReturnType<typeof checkClaudePlugin>, name: string): string[] | undefined => {
+  return checks.find((check) => {
+    return check.name === name
+  })?.run
+}
+
 const writeJson = (filePath: string, value: unknown): void => {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   fs.writeFileSync(filePath, JSON.stringify(value, null, 2), 'utf-8')
@@ -132,9 +138,8 @@ describe('checkEnabledPlugins', () => {
 
     expect(check.status).toBe('warn')
     expect(check.message).toContain('1 of 2 plugins')
-    expect(check.message).toContain(`Run: claude plugin install ${ATLASSIAN} --scope project`)
-    expect(check.message).not.toContain(`install ${CONTEXT7}`)
-    expect(check.message).not.toContain('install infra-kit@infra-kit')
+    expect(check.run).toEqual([`claude plugin install ${ATLASSIAN} --scope project`])
+    expect(check.message).not.toContain('claude plugin install')
   })
 
   it('counts a user-scope record as installed here', () => {
@@ -150,7 +155,7 @@ describe('checkEnabledPlugins', () => {
 
     const check = checkEnabledPlugins(repo)
 
-    expect(check.message).toContain(`claude plugin install ${CONTEXT7} --scope local`)
+    expect(check.run).toEqual([`claude plugin install ${CONTEXT7} --scope local`])
     expect(check.message).not.toContain(ATLASSIAN)
   })
 
@@ -177,8 +182,8 @@ describe('checkClaudePlugin', () => {
     expect(statusOf(checks, 'marketplace registered')).toBe('fail')
     expect(statusOf(checks, 'plugin installed')).toBe('fail')
     expect(statusOf(checks, 'plugin version')).toBe('fail')
-    expect(messageOf(checks, 'marketplace registered')).toContain('claude plugin marketplace add ArthurSaenz/infra-kit')
-    expect(messageOf(checks, 'plugin installed')).toContain('claude plugin install infra-kit@infra-kit --scope project')
+    expect(runOf(checks, 'marketplace registered')).toEqual(['claude plugin marketplace add ArthurSaenz/infra-kit'])
+    expect(runOf(checks, 'plugin installed')).toEqual(['claude plugin install infra-kit@infra-kit --scope project'])
   })
 
   it('passes all five once the marketplace is registered and the skills-only plugin installed', () => {
@@ -303,7 +308,8 @@ describe('plugin version — fetched-but-not-applied advisory', () => {
     expect(statusOf(checks, 'plugin version')).toBe('pass')
     expect(message).toContain('version 0.7.0')
     expect(message).toContain(`plugin 0.8.0 is ${ADVISORY}`)
-    expect(message).toContain(`Run: ${UPDATE_COMMAND}`)
+    expect(message).not.toContain('Run:')
+    expect(runOf(checks, 'plugin version')).toEqual([UPDATE_COMMAND])
   })
 
   it('stays silent when the clone and the served copy agree', () => {
@@ -386,16 +392,11 @@ describe('plugin version — fetched-but-not-applied advisory', () => {
  * `installPath`), never on a version floor and never on the marketplace clone.
  */
 describe('plugin MCP server — flipped: a served .mcp.json is the stale state', () => {
-  const UPDATE_COMMAND =
-    'claude plugin marketplace update infra-kit && claude plugin update infra-kit@infra-kit --scope project'
-
   it('fails, with the install command, when no plugin is installed for this project', () => {
     const checks = checkClaudePlugin(repo)
 
     expect(statusOf(checks, 'plugin MCP server')).toBe('fail')
-    expect(messageOf(checks, 'plugin MCP server')).toContain(
-      'claude plugin install infra-kit@infra-kit --scope project',
-    )
+    expect(runOf(checks, 'plugin MCP server')).toEqual(['claude plugin install infra-kit@infra-kit --scope project'])
   })
 
   it('passes as skills-only when the served copy has no .mcp.json — the shipped shape', () => {
@@ -417,8 +418,7 @@ describe('plugin MCP server — flipped: a served .mcp.json is the stale state',
     expect(statusOf(checks, 'plugin MCP server')).toBe('pass')
     expect(messageOf(checks, 'plugin MCP server')).toContain('0.7.7 still carries an MCP server in its .mcp.json')
     expect(messageOf(checks, 'plugin MCP server')).toContain('under "infra-kit"')
-    expect(messageOf(checks, 'plugin MCP server')).toContain('infra-kit setup')
-    expect(messageOf(checks, 'plugin MCP server')).toContain(UPDATE_COMMAND)
+    expect(runOf(checks, 'plugin MCP server')).toEqual(['infra-kit setup'])
     expect(messageOf(checks, 'plugin MCP server')).toContain('restart Claude Code')
   })
 
@@ -430,7 +430,7 @@ describe('plugin MCP server — flipped: a served .mcp.json is the stale state',
 
     expect(statusOf(checks, 'plugin MCP server')).toBe('pass')
     expect(messageOf(checks, 'plugin MCP server')).toContain('under "ik"')
-    expect(messageOf(checks, 'plugin MCP server')).toContain(UPDATE_COMMAND)
+    expect(runOf(checks, 'plugin MCP server')).toEqual(['infra-kit setup'])
   })
 
   /** Capability-keyed: an old version hand-stripped of the file is skills-only; there is no version floor. */

@@ -232,6 +232,9 @@ const toRunReport = (checks: readonly CheckResult[]): RunReport => {
       }
     }),
     hints: fixable > 0 ? [`${fixable} fixable — run \`infra-kit doctor --fix\``] : [],
+    commands: checks.flatMap((check) => {
+      return check.run ?? []
+    }),
   }
 }
 

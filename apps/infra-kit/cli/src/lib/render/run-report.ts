@@ -47,6 +47,12 @@ export interface RunReport {
   sections: readonly RunSection[]
   /** Appended to the totals line, dimmed, only when there is something to say. */
   hints?: readonly string[]
+  /**
+   * Shell lines printed after the totals under `To fix, run:`, at column 0, uncoloured and never
+   * wrapped, so a terminal's own soft wrap is the only break and copying yields the whole command.
+   * Duplicates print once, in first-seen order.
+   */
+  commands?: readonly string[]
   /** The line printed when no section holds a row. */
   emptyMessage?: string
 }
@@ -326,6 +332,18 @@ const formatSummary = (
 }
 
 /**
+ * The trailing copy block. Column 0 and no ANSI on the command lines: a leading indent or a colour
+ * escape is what a triple-click selection would otherwise carry into the shell.
+ */
+const formatCommands = (commands: readonly string[] | undefined, palette: Palette): string[] => {
+  const unique = [...new Set(commands ?? [])]
+
+  if (unique.length === 0) return []
+
+  return ['', `${INDENT}${palette.bold('To fix, run:')}`, ...unique]
+}
+
+/**
  * Render the whole report. Pure: same input, same lines, no I/O and no environment sniffing — every
  * capability is passed in (see {@link resolveReportCapabilities}), which is what makes the colour,
  * ASCII and narrow-width behaviours unit-testable rather than machine-dependent.
@@ -369,7 +387,13 @@ export const formatRunReport = (report: RunReport, options: RunReportOptions = {
     ]
   })
 
-  return [title, '', ...body, ...formatSummary(report, rows, palette, glyphs, width)]
+  return [
+    title,
+    '',
+    ...body,
+    ...formatSummary(report, rows, palette, glyphs, width),
+    ...formatCommands(report.commands, palette),
+  ]
 }
 
 /** Values of `FORCE_COLOR` that mean "off" — `'0'` is chalk's documented disable, and `Boolean('0')` is `true`. */

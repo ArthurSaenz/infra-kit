@@ -65,7 +65,8 @@ describe('checkLegacyUserGlobalConfig', () => {
       const result = await checkLegacyUserGlobalConfig()
 
       expect(result.status).toBe('fail')
-      expect(result.message).toMatch(/run `infra-kit setup --skip-tools` to migrate/)
+      expect(result.message).toMatch(/setup migrates it/)
+      expect(result.run).toEqual(['infra-kit setup --skip-tools'])
       expect(result.message).toMatch(/not being applied/)
     })
   })

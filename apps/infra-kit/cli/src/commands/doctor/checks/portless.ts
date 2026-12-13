@@ -72,7 +72,8 @@ const checkPortlessServing = async (
     return {
       name,
       status: 'fail',
-      message: `No portless daemon is serving HTTPS on :${DEFAULT_DEV_PROXY_PORT}. Install it once (needs root): \`${serviceInstallCommand(bin, seams)}\`.`,
+      message: `No portless daemon is serving HTTPS on :${DEFAULT_DEV_PROXY_PORT}. Install it once (needs root)`,
+      run: [serviceInstallCommand(bin, seams)],
     }
   }
 
@@ -145,7 +146,8 @@ const checkPortlessCaChain = async (
     return {
       name,
       status: 'fail',
-      message: `The daemon is serving a certificate that does not chain to ${tildify(caPath)}. Its CA was regenerated — run \`${trustCmd(bin)}\`, or reinstall: \`${serviceInstallCommand(bin, seams)}\`.`,
+      message: `The daemon is serving a certificate that does not chain to ${tildify(caPath)}. Its CA was regenerated — trust the new CA, or if that is not enough, re-install the service`,
+      run: [trustCmd(bin), serviceInstallCommand(bin, seams)],
     }
   }
 
@@ -166,7 +168,8 @@ const checkPortlessCaTrusted = (trusted: boolean, caPath: string, bin: string): 
     return {
       name,
       status: 'fail',
-      message: `The portless CA is not trusted (or was regenerated). Run: \`${trustCmd(bin)}\` (no sudo needed).`,
+      message: 'The portless CA is not trusted (or was regenerated). Trust it (no sudo needed)',
+      run: [trustCmd(bin)],
     }
   }
 
@@ -261,7 +264,8 @@ export const checkPortless = async (deps: PortlessCheckDeps = {}): Promise<Check
       {
         name: 'portless installed',
         status: 'fail',
-        message: 'portless is not resolvable from node_modules — run `pnpm install`.',
+        message: 'portless is not resolvable from node_modules',
+        run: ['pnpm install'],
       },
       ...portlessDependentNames().map((name): CheckResult => {
         return { name, status: 'skip', message: 'portless not resolvable' }

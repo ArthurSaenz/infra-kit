@@ -35,25 +35,31 @@ import { checkCommand } from './command'
  * after every lockstep release, so served-vs-CLI legitimately drifts for hours at every release and
  * a line printed that often is one nobody reads (plan §8.0 0c, P6).
  */
-const fetchedNotAppliedAdvisory = (served: string): string => {
+const fetchedNotAppliedAdvisory = (served: string): { text: string; run: string[] } => {
   const fetched = readMarketplacePluginVersion()
 
-  if (fetched === null || !isNewerVersion(fetched, served)) return ''
+  if (fetched === null || !isNewerVersion(fetched, served)) return { text: '', run: [] }
 
-  return ` — plugin ${fetched} is fetched but not applied. Run: ${PLUGIN_UPDATE_COMMAND}`
+  return { text: ` — plugin ${fetched} is fetched but not applied`, run: [PLUGIN_UPDATE_COMMAND] }
 }
 
 /** The version row, reported only for an install that covers THIS project. */
 const claudePluginVersionCheck = (state: PluginInstallState): CheckResult => {
   const version = state.kind === 'installed' ? readInstalledPluginVersion(state.installation) : null
 
+  const name = 'plugin version'
+
+  if (version === null) {
+    return { name, status: 'fail', message: 'No infra-kit plugin installed for this project to read a version from' }
+  }
+
+  const advisory = fetchedNotAppliedAdvisory(version)
+
   return {
-    name: 'plugin version',
-    status: version === null ? 'fail' : 'pass',
-    message:
-      version === null
-        ? 'No infra-kit plugin installed for this project to read a version from'
-        : `Plugin ${PLUGIN_KEY} version ${version}${fetchedNotAppliedAdvisory(version)}`,
+    name,
+    status: 'pass',
+    message: `Plugin ${PLUGIN_KEY} version ${version}${advisory.text}`,
+    ...(advisory.run.length > 0 ? { run: advisory.run } : {}),
   }
 }
 
@@ -131,7 +137,8 @@ const claudePluginInstalledCheck = (state: PluginInstallState, origin: DoctorOri
     return {
       name,
       status: 'fail',
-      message: `Plugin ${PLUGIN_KEY} is not installed. Run: ${PLUGIN_INSTALL_COMMAND}${advisory}`,
+      message: `Plugin ${PLUGIN_KEY} is not installed${advisory}`,
+      run: [PLUGIN_INSTALL_COMMAND],
     }
   }
 
@@ -148,7 +155,8 @@ const claudePluginInstalledCheck = (state: PluginInstallState, origin: DoctorOri
   return {
     name,
     status: 'fail',
-    message: `Plugin ${PLUGIN_KEY} is installed for ${others} only, not this project. Run: ${PLUGIN_INSTALL_COMMAND}${advisory}`,
+    message: `Plugin ${PLUGIN_KEY} is installed for ${others} only, not this project${advisory}`,
+    run: [PLUGIN_INSTALL_COMMAND],
   }
 }
 
@@ -248,7 +256,8 @@ const claudePluginServerCheck = (served: ServedPluginServer): CheckResult => {
     return {
       name,
       status: 'fail',
-      message: `No infra-kit plugin installed for this project — no skills to drive the CLI. Run: ${PLUGIN_INSTALL_COMMAND}`,
+      message: 'No infra-kit plugin installed for this project — no skills to drive the CLI',
+      run: [PLUGIN_INSTALL_COMMAND],
     }
   }
 
@@ -258,7 +267,8 @@ const claudePluginServerCheck = (served: ServedPluginServer): CheckResult => {
     return {
       name,
       status: 'pass',
-      message: `${describeServedPlugin(served.version)} still carries an MCP server in its ${MCP_FILE_NAME}${under} — a copy from before the plugin went skills-only. Update it: infra-kit setup (or ${PLUGIN_UPDATE_COMMAND}), then restart Claude Code`,
+      message: `${describeServedPlugin(served.version)} still carries an MCP server in its ${MCP_FILE_NAME}${under} — a copy from before the plugin went skills-only. Update it (setup drives the plugin update), then restart Claude Code`,
+      run: ['infra-kit setup'],
     }
   }
 
@@ -279,7 +289,8 @@ const claudePluginServerCheck = (served: ServedPluginServer): CheckResult => {
  *
  * @example
  * checkEnabledPlugins('/repo')
- * // => { name: 'enabled plugins', status: 'warn', message: '1 of 7 plugins enabled … Run: claude plugin install atlassian@claude-plugins-official --scope project' }
+ * // => { name: 'enabled plugins', status: 'warn', message: '1 of 7 plugins enabled …',
+ * //      run: ['claude plugin install atlassian@claude-plugins-official --scope project'] }
  */
 export const checkEnabledPlugins = (root: string | null): CheckResult => {
   const name = 'enabled plugins'
@@ -306,14 +317,13 @@ export const checkEnabledPlugins = (root: string | null): CheckResult => {
     }
   }
 
-  const commands = missing.map((plugin) => {
-    return `claude plugin install ${plugin.key} --scope ${plugin.scope}`
-  })
-
   return {
     name,
     status: 'warn',
-    message: `${missing.length} of ${enabled.length} plugins enabled in project settings are not installed for this project. Run: ${commands.join(' && ')}`,
+    message: `${missing.length} of ${enabled.length} plugins enabled in project settings are not installed for this project`,
+    run: missing.map((plugin) => {
+      return `claude plugin install ${plugin.key} --scope ${plugin.scope}`
+    }),
   }
 }
 
@@ -335,13 +345,18 @@ export const checkClaudePlugin = (root: string | null, origin?: DoctorOrigin): C
   const registered = isMarketplaceRegistered()
 
   return [
-    {
-      name: 'marketplace registered',
-      status: registered ? 'pass' : 'fail',
-      message: registered
-        ? `Marketplace ${MARKETPLACE_NAME} is known to Claude Code`
-        : `Marketplace ${MARKETPLACE_NAME} is not registered. Run: claude plugin marketplace add ${MARKETPLACE_REPO}`,
-    },
+    registered
+      ? {
+          name: 'marketplace registered',
+          status: 'pass',
+          message: `Marketplace ${MARKETPLACE_NAME} is known to Claude Code`,
+        }
+      : {
+          name: 'marketplace registered',
+          status: 'fail',
+          message: `Marketplace ${MARKETPLACE_NAME} is not registered`,
+          run: [`claude plugin marketplace add ${MARKETPLACE_REPO}`],
+        },
     claudePluginInstalledCheck(state, origin),
     claudePluginVersionCheck(state),
     claudePluginServerCheck(inspectServedPluginServer(state)),

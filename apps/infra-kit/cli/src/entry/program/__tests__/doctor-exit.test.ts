@@ -23,7 +23,7 @@ vi.mock('src/commands/doctor', async (importOriginal) => {
 const runDoctorAction = async (checks: CheckResult[]): Promise<typeof process.exitCode> => {
   const structuredContent = {
     checks: checks.map((check) => {
-      return { ...check, fixable: false, detail: undefined }
+      return { ...check, run: check.run, fixable: false, detail: undefined }
     }),
     allPassed: allChecksPassed(checks),
     cliVersion: '0.0.0',

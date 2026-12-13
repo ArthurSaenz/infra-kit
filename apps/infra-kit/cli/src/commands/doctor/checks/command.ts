@@ -7,12 +7,13 @@ export const checkCommand = async (
   command: string[],
   successMsg: string,
   failMsg: string,
+  run?: string[],
 ): Promise<CheckResult> => {
   try {
     await quietShell()`${command}`
 
     return { name, status: 'pass', message: successMsg }
   } catch {
-    return { name, status: 'fail', message: failMsg }
+    return { name, status: 'fail', message: failMsg, ...(run ? { run } : {}) }
   }
 }

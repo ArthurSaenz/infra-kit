@@ -36,6 +36,8 @@ export interface PortlessRow {
   name: string
   status: 'pass' | 'fail' | 'warn' | 'skip'
   message: string
+  /** The commands that resolve the row, outside the message so they print unwrapped (`CheckResult.run`). */
+  run?: string[]
 }
 
 /**
@@ -94,8 +96,8 @@ export const SERVICE_TARGET_NAME = 'portless service target'
  * that still exists, a version-specific script path that still exists, a daemon one release behind — so a
  * red row would tell a working user to go run sudo now, and a green one would count it as passed.
  */
-const warnRow = (message: string): PortlessRow => {
-  return { name: SERVICE_TARGET_NAME, status: 'warn', message }
+const warnRow = (message: string, run: string[]): PortlessRow => {
+  return { name: SERVICE_TARGET_NAME, status: 'warn', message, run }
 }
 
 /** The plain-text file `service install` wrote on this platform, or `null` where portless writes none we read. */
@@ -230,8 +232,10 @@ export interface PortlessNodeVerdict {
   sidecar: PortlessNodeSidecar | null
 }
 
-const nodeFail = (message: string): PortlessNodeVerdict => {
-  return { row: { name: PORTLESS_NODE_NAME, status: 'fail', message }, stableNode: null, sidecar: null }
+const SETUP_COMMAND = 'infra-kit setup'
+
+const nodeFail = (message: string, run: string[] = [SETUP_COMMAND]): PortlessNodeVerdict => {
+  return { row: { name: PORTLESS_NODE_NAME, status: 'fail', message, run }, stableNode: null, sidecar: null }
 }
 
 const statOrUndefined = (
@@ -272,22 +276,18 @@ const resolvePortlessNodeHealth = (seams: ServiceTargetSeams): PortlessNodeVerdi
   const current = statOrUndefined(seams.nodeFs.lstatSync, node)
 
   if (current === undefined) {
-    return nodeFail(
-      `${NODE_DISPLAY} is missing and could not be written — run \`infra-kit setup\` and see the debug log`,
-    )
+    return nodeFail(`${NODE_DISPLAY} is missing and could not be written — re-run setup and read its debug log`)
   }
   if (!current.isFile()) {
     return nodeFail(
-      `${NODE_DISPLAY} is not a regular file; infra-kit will not replace it — move it away and run \`infra-kit setup\``,
+      `${NODE_DISPLAY} is not a regular file; infra-kit will not replace it — move it away, then re-run setup`,
     )
   }
 
   const sidecar = readPortlessNodeSidecar(seams.home, seams.nodeFs)
 
   if (sidecar === null) {
-    return nodeFail(
-      `${NODE_DISPLAY} has no readable node.source.json and it could not be rewritten — run \`infra-kit setup\``,
-    )
+    return nodeFail(`${NODE_DISPLAY} has no readable node.source.json and it could not be rewritten`)
   }
 
   const exec = statOrUndefined(seams.nodeFs.statSync, seams.execPath)
@@ -302,7 +302,7 @@ const resolvePortlessNodeHealth = (seams: ServiceTargetSeams): PortlessNodeVerdi
     // "of <source> … a different file" is what keeps a same-version, different-inode failure (a re-mint
     // whose relink failed) from reading as a typo when both versions print the same string.
     return nodeFail(
-      `${NODE_DISPLAY} is Node ${sidecar.version} (${sidecar.method} of ${tildify(sidecar.source)}); infra-kit runs ${seams.version} at ${tildify(seams.execPath)}, a different file, and could not relink it — run \`infra-kit setup\``,
+      `${NODE_DISPLAY} is Node ${sidecar.version} (${sidecar.method} of ${tildify(sidecar.source)}); infra-kit runs ${seams.version} at ${tildify(seams.execPath)}, a different file, and could not relink it`,
     )
   }
   if (!sameInode) {
@@ -310,7 +310,8 @@ const resolvePortlessNodeHealth = (seams: ServiceTargetSeams): PortlessNodeVerdi
 
     if (!runsAsCurrentNode(probe, seams)) {
       return nodeFail(
-        `${NODE_DISPLAY} does not run as Node ${seams.version} (${describeProbe(probe)}). Re-run through the current Node: \`${serviceInstallCommand(seams.bin, { ...seams, stableNode: null })}\`, then \`infra-kit setup\``,
+        `${NODE_DISPLAY} does not run as Node ${seams.version} (${describeProbe(probe)}). Re-install the service through the current Node, then re-run setup`,
+        [serviceInstallCommand(seams.bin, { ...seams, stableNode: null }), SETUP_COMMAND],
       )
     }
   }
@@ -479,7 +480,8 @@ const serviceTargetVerdict = async (
     return drifted({
       name: SERVICE_TARGET_NAME,
       status: 'fail',
-      message: `The service runs \`${node}\`, which no longer exists (Node was upgraded, or its package dir was re-created). Re-run: \`${install}\``,
+      message: `The service runs \`${node}\`, which no longer exists (Node was upgraded, or its package dir was re-created). Re-install the service`,
+      run: [install],
     })
   }
 
@@ -488,7 +490,8 @@ const serviceTargetVerdict = async (
   if (script !== linkCli) {
     return drifted(
       warnRow(
-        `The service points at \`${script}\`, a version-specific location. Re-run once to switch it to the stable link: \`${install}\``,
+        `The service points at \`${script}\`, a version-specific location. Re-install once to switch it to the stable link`,
+        [install],
       ),
     )
   }
@@ -496,7 +499,8 @@ const serviceTargetVerdict = async (
     return drifted({
       name: SERVICE_TARGET_NAME,
       status: 'fail',
-      message: `~/.infra-kit/portless is broken. Run any infra-kit command from the global install (e.g. \`infra-kit setup\`) to repair it.`,
+      message: `~/.infra-kit/portless is broken. Any infra-kit command from the global install repairs it`,
+      run: [SETUP_COMMAND],
     })
   }
 
@@ -506,7 +510,8 @@ const serviceTargetVerdict = async (
     return drifted({
       name: SERVICE_TARGET_NAME,
       status: 'fail',
-      message: `The service runs portless from a project checkout (${target}). Re-run \`service install\` from the global install: \`${install}\``,
+      message: `The service runs portless from a project checkout (${target}). Re-install the service from the global install`,
+      run: [install],
     })
   }
 
@@ -520,9 +525,9 @@ const serviceTargetVerdict = async (
   if (predated !== null) {
     return {
       state: 'converged',
-      row: warnRow(
-        `The running daemon predates ${predated} that \`dev\` will talk to. Restart it: \`${restartDaemonCmd(seams.platform)}\` (or reboot).`,
-      ),
+      row: warnRow(`The running daemon predates ${predated} that \`dev\` will talk to. Restart it (or reboot)`, [
+        restartDaemonCmd(seams.platform),
+      ]),
     }
   }
 
@@ -549,7 +554,8 @@ const nodeDriftVerdict = (node: string, install: string, seams: ServiceTargetSea
 
     return drifted(
       warnRow(
-        `The service runs \`${node}\`, a path its package manager will remove. Re-run once to switch it to the stable node: \`${install}\``,
+        `The service runs \`${node}\`, a path its package manager will remove. Re-install once to switch it to the stable node`,
+        [install],
       ),
     )
   }
@@ -557,7 +563,8 @@ const nodeDriftVerdict = (node: string, install: string, seams: ServiceTargetSea
 
   return drifted(
     warnRow(
-      `The service runs \`${node}\`; infra-kit runs \`${seams.execPath}\`. Works until the old Node is removed. Re-run when convenient: \`${install}\``,
+      `The service runs \`${node}\`; infra-kit runs \`${seams.execPath}\`. Works until the old Node is removed. Re-install when convenient`,
+      [install],
     ),
   )
 }
@@ -601,7 +608,9 @@ export const checkPortlessServiceTarget = async (seams: ServiceTargetSeams): Pro
 
   if (node === undefined || script === undefined) {
     return drifted(
-      warnRow(`could not parse ${filePath} — re-run \`${serviceInstallCommand(seams.bin, seams)}\` to rewrite it.`),
+      warnRow(`could not parse ${filePath} — re-install the service to rewrite it`, [
+        serviceInstallCommand(seams.bin, seams),
+      ]),
     )
   }
 

@@ -55,6 +55,10 @@ add nothing:
   and the message. A message the terminal wrapped onto indented continuation lines is joined back
   into one cell with single spaces. Escape a literal `|` as `\|`.
 - After the last section, the totals line as printed.
+- When the output ends with a `To fix, run:` block, copy it after the totals as one fenced `bash`
+  block: each line after that heading goes in exactly as printed, one per line, in printed order.
+  Never put one of those lines into a table cell. A cell wraps, and a wrapped command does not survive
+  copy-paste. The block exists so the human can copy it whole.
 
 Transcribe; never compose. Every row goes in, the passing ones too, and you drop, merge, reorder
 and reword nothing. The rows come from **this** output, never from memory or an earlier run. A
@@ -151,6 +155,10 @@ Read its structured result:
 
 Fixes are **listed, not run by this skill.** Give the exact command and let the person run it, so
 the decision to change their machine is theirs and they see what it does first.
+
+Every command you give goes in a fenced `bash` block, one command per line — never inline in a
+sentence or a table cell. The block from step 1 already holds the CLI's own commands: point to it,
+do not repeat it.
 
 - Re-running `infra-kit setup` is the fix for most plugin, marketplace and guidance-block
   failures; the CLI's own lines name it where it applies.

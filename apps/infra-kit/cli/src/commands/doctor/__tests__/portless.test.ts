@@ -29,10 +29,11 @@ const REMEDIATIONS = [`${BIN} trust`, `${BIN} service install`, 'pnpm install', 
 /** The un-runnable forms. No check may ever print one of these again. */
 const BARE_FORMS = ['sudo portless service install', 'portless trust', 'portless alias --remove']
 
-const messagesOf = (checks: { message: string }[]): string => {
+/** Everything a user sees: the row messages plus the `run` lines printed under them. */
+const messagesOf = (checks: { message: string; run?: string[] }[]): string => {
   return checks
-    .map((check) => {
-      return check.message
+    .flatMap((check) => {
+      return [check.message, ...(check.run ?? [])]
     })
     .join('\n')
 }
@@ -239,7 +240,8 @@ describe('checkPortless', () => {
 
     expect(chain?.status).toBe('fail')
     expect(chain?.message).toContain('does not chain to')
-    expect(chain?.message).toContain(`${BIN} trust`)
+    expect(chain?.message).not.toContain(`${BIN} trust`)
+    expect(chain?.run?.join('\n')).toContain(`${BIN} trust`)
   })
 
   it('validates a registered alias alongside `localhost`', async () => {
@@ -338,8 +340,12 @@ describe('checkPortless', () => {
     // The install is the one command that needs root, and it is elevated as `sudo <node> <cli.js> …` —
     // sudo resolving an absolute interpreter, not a name it would have to look up on a PATH it just
     // discarded. The interpreter is the healthy stable node (§5.4), an absolute path — never `~`.
-    expect(printed).toContain(`sudo ${path.join(HOME, '.infra-kit', 'node')} ${BIN} service install`)
-    expect(printed).toContain(`${BIN} trust`)
+    const runLines = checks.flatMap((check) => {
+      return check.run ?? []
+    })
+
+    expect(runLines).toContain(`sudo ${path.join(HOME, '.infra-kit', 'node')} ${BIN} service install`)
+    expect(runLines.join('\n')).toContain(`${BIN} trust`)
     expect(printed).toContain(`${BIN} alias --remove`)
   })
 
@@ -360,7 +366,7 @@ describe('checkPortless', () => {
 
     expect(unresolved).toHaveLength(7)
     expect(unresolved[0]?.status).toBe('fail')
-    expect(unresolved[0]?.message).toContain('pnpm install')
+    expect(unresolved[0]?.run).toEqual(['pnpm install'])
     expect(
       unresolved.slice(1).map((check) => {
         return check.status

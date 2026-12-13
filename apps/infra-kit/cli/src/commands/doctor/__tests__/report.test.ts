@@ -224,6 +224,24 @@ describe('formatDoctorReport', () => {
     expect([...FIXABLE_NAMES]).toHaveLength(2)
   })
 
+  it("collects every row's run lines into the trailing copy block, never into the row", () => {
+    const lines = formatDoctorReport(
+      [
+        { ...fail('gh authenticated', 'GitHub CLI is not authenticated'), run: ['gh auth login'] },
+        { ...fail('zshrc init block', 'out of date'), run: ['infra-kit setup --skip-tools'] },
+        { ...fail('CLAUDE.md block', 'missing'), run: ['infra-kit setup --skip-tools'] },
+      ],
+      { color: false, width: 60 },
+    )
+
+    expect(lines.slice(-3)).toEqual(['  To fix, run:', 'gh auth login', 'infra-kit setup --skip-tools'])
+    expect(
+      lines.filter((line) => {
+        return line.includes('gh auth login')
+      }),
+    ).toEqual(['gh auth login'])
+  })
+
   it('emits zero ANSI escape bytes when color is off', () => {
     const output = formatDoctorReport([pass('gh installed'), fail('portless routes')], { color: false }).join('\n')
 
