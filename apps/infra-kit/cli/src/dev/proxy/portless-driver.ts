@@ -23,7 +23,7 @@
  * `portless service install`, printed for the user by {@link formatPortlessCommand} (never as a bare
  * `portless`, which no shell can resolve — see there).
  *
- * All process I/O is injected (`run` for awaited commands, `isProxyServing` for the wire probe) so tests
+ * All process I/O is injected (`run` for awaited commands, `hasServingProxy` for the wire probe) so tests
  * never shell out and can assert the exact portless argv.
  */
 import type { Buffer } from 'node:buffer'
@@ -455,18 +455,18 @@ export interface PortlessDriver {
    */
   binPath: () => string | null
   /** Resolve (and memoize) whether the `portless` binary is usable. Absent → every other call no-ops. */
-  isAvailable: () => Promise<boolean>
+  hasAvailability: () => Promise<boolean>
   /**
    * Is a portless daemon serving `port` over `tls`? **Probe only — this never starts anything.** Binding
    * the privileged `:443` needs root, and portless's sudo re-exec cannot prompt from a detached child, so
    * the daemon is installed once, out-of-band (a root `service install`). A `false` here is turned into a
    * fatal, actionable start error by the caller.
    */
-  isProxyServing: (port: number, tls: boolean) => Promise<boolean>
+  hasServingProxy: (port: number, tls: boolean) => Promise<boolean>
   /**
-   * Same probe as {@link PortlessDriver.isProxyServing}, but reporting WHICH way it failed instead of
+   * Same probe as {@link PortlessDriver.hasServingProxy}, but reporting WHICH way it failed instead of
    * collapsing every non-serving case into `false`. `ensureProxy` uses this to print a distinct, actionable
-   * message for "nothing there", "something else is there", and (combined with {@link isServiceInstalled})
+   * message for "nothing there", "something else is there", and (combined with {@link hasInstalledService})
    * "installed but not running" vs "never installed". Never starts anything — probe only, same as above.
    */
   probeProxy: (port: number, tls: boolean) => Promise<ProxyProbeOutcome>
@@ -474,7 +474,7 @@ export interface PortlessDriver {
    * Is portless's OS-level service (what `service install` registers) present on disk? Cheap, synchronous,
    * never throws. `'unknown'` on a platform this cannot check — a caller must not read that as `'no'`.
    */
-  isServiceInstalled: () => ServiceInstalled
+  hasInstalledService: () => ServiceInstalled
   /**
    * Register `<name> → 127.0.0.1:<port>` (`name` = `<release>.<package>.<repo>`). Returns `true` on success so
    * the caller shows the hero URL only for an alias that actually resolves (best-effort otherwise).
@@ -489,24 +489,24 @@ export interface PortlessDriverDeps {
   bin?: string | null
   run?: PortlessRun
   /** TCP liveness pre-filter (default: real `net` connect). Injected in tests. */
-  isListening?: IsListening
+  hasListener?: IsListening
   /** Wire-probe identity check (default: real `HEAD /` + `X-Portless`). Injected in tests. */
-  isProxyServing?: IsProxyServing
+  hasServingProxy?: IsProxyServing
   /** OS-service-on-disk check (default: real `existsSync` on the plist/unit path). Injected in tests. */
-  isServiceInstalled?: () => ServiceInstalled
+  hasInstalledService?: () => ServiceInstalled
   timeoutMs?: number
 }
 
 /**
  * Build a {@link PortlessDriver}. Inject `run` in tests to assert argv without shelling out.
- * `isAvailable` memoizes so the binary is probed at most once per runner.
+ * `hasAvailability` memoizes so the binary is probed at most once per runner.
  */
 export const createPortlessDriver = (deps: PortlessDriverDeps = {}): PortlessDriver => {
   const bin = deps.bin === undefined ? portlessBin() : deps.bin
   const run = deps.run ?? defaultRun
-  const isListening = deps.isListening ?? defaultIsListening
-  const isProxyServing = deps.isProxyServing ?? defaultIsProxyServing
-  const isServiceInstalled = deps.isServiceInstalled ?? defaultIsServiceInstalled
+  const isListening = deps.hasListener ?? defaultIsListening
+  const isProxyServing = deps.hasServingProxy ?? defaultIsProxyServing
+  const hasInstalledService = deps.hasInstalledService ?? defaultIsServiceInstalled
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   let availability: boolean | null = null
 
@@ -521,14 +521,14 @@ export const createPortlessDriver = (deps: PortlessDriverDeps = {}): PortlessDri
     }
   }
 
-  const isAvailable = async (): Promise<boolean> => {
+  const hasAvailability = async (): Promise<boolean> => {
     availability ??= await tryRun(['--version'])
 
     return availability
   }
 
   const serving = async (port: number, tls: boolean): Promise<boolean> => {
-    if (!(await isAvailable())) return false
+    if (!(await hasAvailability())) return false
     // Nothing is even accepting TCP → skip the (more expensive) wire probe entirely.
     if (!(await isListening(port))) return false
 
@@ -536,7 +536,7 @@ export const createPortlessDriver = (deps: PortlessDriverDeps = {}): PortlessDri
   }
 
   /**
-   * The classifying counterpart of {@link serving}. Deliberately does NOT gate on `isAvailable()` first (unlike
+   * The classifying counterpart of {@link serving}. Deliberately does NOT gate on `hasAvailability()` first (unlike
    * `serving`): a broken/missing CLI binary says nothing about whether a daemon a PRIOR install started is
    * still up on the wire, so the two are independent facts and the caller (which already checked availability
    * before ever calling this) must not have that distinction collapsed here.
@@ -548,13 +548,13 @@ export const createPortlessDriver = (deps: PortlessDriverDeps = {}): PortlessDri
   }
 
   const registerAlias = async (name: string, port: number): Promise<boolean> => {
-    if (!(await isAvailable())) return false
+    if (!(await hasAvailability())) return false
 
     return tryRun(['alias', name, String(port)])
   }
 
   const removeAlias = async (name: string): Promise<void> => {
-    if (!(await isAvailable())) return
+    if (!(await hasAvailability())) return
     await tryRun(['alias', '--remove', name])
   }
 
@@ -562,10 +562,10 @@ export const createPortlessDriver = (deps: PortlessDriverDeps = {}): PortlessDri
     binPath: () => {
       return bin
     },
-    isAvailable,
-    isProxyServing: serving,
+    hasAvailability,
+    hasServingProxy: serving,
     probeProxy,
-    isServiceInstalled,
+    hasInstalledService,
     registerAlias,
     removeAlias,
   }

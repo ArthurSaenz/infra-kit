@@ -12,11 +12,11 @@ import {
 import type { PRStatus } from 'src/integrations/gh'
 import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
 // Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
-// `isJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
+// `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
 // calls, and a partial mock drops every export it does not name — so a barrel import both broke
 // those tests and, worse, would have silently sent a mocked run down the wrong branch.
-import { isJiraApiError } from 'src/integrations/jira/jira-api-error'
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { matchesJiraApiError } from 'src/integrations/jira/jira-api-error'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
 import { formatZxError } from 'src/lib/errors/format-zx-error'
@@ -410,7 +410,9 @@ const deliverJiraReleaseSafely = async (id: ReleaseId): Promise<void> => {
     // must go finish it by hand. Naming the credentials matters here more than anywhere: this runs
     // late in `release deliver`, long past the point where the run can be retried from the top.
     const hint =
-      isJiraApiError(error) && error.kind === 'auth' ? ' — reissue the Atlassian API token and update JIRA_TOKEN' : ''
+      matchesJiraApiError(error) && error.kind === 'auth'
+        ? ' — reissue the Atlassian API token and update JIRA_TOKEN'
+        : ''
 
     logger.error({ err: formatZxError(error) }, `Failed to deliver Jira release (non-blocking)${hint}`)
   }
@@ -542,7 +544,7 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
   // `confirmedCommand` and must keep doing so for every other command's `--yes`. Delivering to
   // production is the one action no agent confirms for a human, `--yes` or not — the same line
   // `mcpExposed: false` draws for this command in the catalog. Humans keep `--yes` unchanged.
-  if (isAgentMode()) {
+  if (hasAgentMode()) {
     throw new StructuredRefusalError({ status: 'refused', agentMode: agentMode.source }, 2, {
       operation: `deliver release ${selectedReleaseBranch}`,
       remediation:

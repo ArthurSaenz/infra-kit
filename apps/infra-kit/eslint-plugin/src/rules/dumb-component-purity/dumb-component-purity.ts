@@ -1,7 +1,12 @@
 import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
-import { DUMB_COMPONENT_PATHS, isInScope, isStoryOrTestFile, isUiPackageFile } from '../../utils/component-file-scope'
+import {
+  DUMB_COMPONENT_PATHS,
+  liesInScope,
+  matchesStoryOrTestFile,
+  matchesUiPackageFile,
+} from '../../utils/component-file-scope'
 
 interface Options {
   paths?: string[]
@@ -67,7 +72,7 @@ const rootObjectName = (node: ESTree.Node): string | null => {
   return node.type === 'MemberExpression' ? rootObjectName(node.object) : null
 }
 
-const isSideEffectCall = (callee: ESTree.CallExpression['callee']): boolean => {
+const matchesSideEffectCall = (callee: ESTree.CallExpression['callee']): boolean => {
   if (callee.type === 'Identifier' && callee.name === 'fetch') {
     return true
   }
@@ -127,9 +132,9 @@ export const dumbComponentPurity: Rule.RuleModule = {
     const filename = context.filename.split('\\').join('/')
 
     if (
-      isStoryOrTestFile(filename) ||
-      !isInScope(filename, options.paths ?? DUMB_COMPONENT_PATHS, options.ignore ?? []) ||
-      !isUiPackageFile(filename)
+      matchesStoryOrTestFile(filename) ||
+      !liesInScope(filename, options.paths ?? DUMB_COMPONENT_PATHS, options.ignore ?? []) ||
+      !matchesUiPackageFile(filename)
     ) {
       return {}
     }
@@ -149,7 +154,7 @@ export const dumbComponentPurity: Rule.RuleModule = {
           effectCallbacks.add(node.arguments[0])
         }
 
-        if (!isSideEffectCall(node.callee)) {
+        if (!matchesSideEffectCall(node.callee)) {
           return
         }
 

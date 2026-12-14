@@ -34,7 +34,7 @@ const withPlatform = async (platform: NodeJS.Platform, body: () => Promise<void>
 }
 
 /**
- * The driver is pure process I/O over injected seams (`run` for awaited commands, `isProxyServing` for the
+ * The driver is pure process I/O over injected seams (`run` for awaited commands, `hasServingProxy` for the
  * wire probe). Tests capture the exact portless argv and assert the best-effort contract: a failing/absent
  * binary degrades to a no-op, never a throw.
  */
@@ -137,15 +137,15 @@ describe('portless driver — isProxyServing (probe only, never starts)', () => 
   it('is true when the wire probe identifies portless on the port', async () => {
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         return Promise.resolve(true)
       },
     })
 
-    await expect(driver.isProxyServing(443, true)).resolves.toBe(true)
+    await expect(driver.hasServingProxy(443, true)).resolves.toBe(true)
   })
 
   it('is false when nothing is listening — the TCP pre-filter short-circuits the wire probe', async () => {
@@ -153,17 +153,17 @@ describe('portless driver — isProxyServing (probe only, never starts)', () => 
 
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(false)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         probed = true
 
         return Promise.resolve(true)
       },
     })
 
-    await expect(driver.isProxyServing(443, true)).resolves.toBe(false)
+    await expect(driver.hasServingProxy(443, true)).resolves.toBe(false)
     expect(probed).toBe(false)
   })
 
@@ -173,15 +173,15 @@ describe('portless driver — isProxyServing (probe only, never starts)', () => 
     // unidentified listener is reported unusable.
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         return Promise.resolve(false)
       },
     })
 
-    await expect(driver.isProxyServing(443, true)).resolves.toBe(false)
+    await expect(driver.hasServingProxy(443, true)).resolves.toBe(false)
   })
 
   it('forwards the tls flag to the probe — a plain-HTTP daemon on :443 must not pass as HTTPS', async () => {
@@ -189,32 +189,32 @@ describe('portless driver — isProxyServing (probe only, never starts)', () => 
 
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: (port, tls) => {
+      hasServingProxy: (port, tls) => {
         seen.push([port, tls])
 
         return Promise.resolve(true)
       },
     })
 
-    await driver.isProxyServing(443, true)
+    await driver.hasServingProxy(443, true)
     expect(seen).toEqual([[443, true]])
   })
 })
 
 describe('portless driver — probeProxy (classifying WHY the proxy is not serving)', () => {
-  // Unlike `isProxyServing`, this must tell "nothing is listening at all" apart from "something answered
+  // Unlike `hasServingProxy`, this must tell "nothing is listening at all" apart from "something answered
   // but it was not portless" — the two have unrelated fixes (install/restart the daemon vs. free the port
   // from whatever else is squatting on it), and collapsing them into one boolean is the bug this exists for.
   it('reports `serving` when the wire probe identifies portless', async () => {
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         return Promise.resolve(true)
       },
     })
@@ -227,10 +227,10 @@ describe('portless driver — probeProxy (classifying WHY the proxy is not servi
 
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(false)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         probed = true
 
         return Promise.resolve(true)
@@ -244,10 +244,10 @@ describe('portless driver — probeProxy (classifying WHY the proxy is not servi
   it('reports `not-portless` when something IS listening but never answers with `X-Portless`', async () => {
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: () => {
+      hasServingProxy: () => {
         return Promise.resolve(false)
       },
     })
@@ -260,10 +260,10 @@ describe('portless driver — probeProxy (classifying WHY the proxy is not servi
 
     const driver = createPortlessDriver({
       run: okRun,
-      isListening: () => {
+      hasListener: () => {
         return Promise.resolve(true)
       },
-      isProxyServing: (port, tls) => {
+      hasServingProxy: (port, tls) => {
         seen.push([port, tls])
 
         return Promise.resolve(true)
@@ -369,9 +369,9 @@ describe('portless driver — best-effort degradation', () => {
 
     const driver = createPortlessDriver({ run: failRun })
 
-    await expect(driver.isAvailable()).resolves.toBe(false)
+    await expect(driver.hasAvailability()).resolves.toBe(false)
     // None of these throw; ensure/register report failure.
-    await expect(driver.isProxyServing(443, true)).resolves.toBe(false)
+    await expect(driver.hasServingProxy(443, true)).resolves.toBe(false)
     await expect(driver.registerAlias('x.y', 1)).resolves.toBe(false)
     await expect(driver.removeAlias('x.y')).resolves.toBeUndefined()
   })
@@ -383,8 +383,8 @@ describe('portless driver — best-effort degradation', () => {
 
     const driver = createPortlessDriver({ run })
 
-    await driver.isAvailable()
-    await driver.isAvailable()
+    await driver.hasAvailability()
+    await driver.hasAvailability()
     const versionCalls = run.mock.calls.filter(([args]) => {
       return args[0] === '--version'
     })
@@ -641,7 +641,7 @@ describe('portless driver — default run seam vs the real portless guard (end-t
   it('survives an exec-style launch (`pnpm exec infra-kit dev`) that would otherwise abort', async () => {
     // Raw, this env is `isNpx` → portless exits 1 → isAvailable() false → hero URLs silently degrade.
     await withEnvAndCwd({ npm_command: 'exec', npm_config_user_agent: 'pnpm/10.0.0' }, async () => {
-      await expect(createPortlessDriver({ timeoutMs: 15000 }).isAvailable()).resolves.toBe(true)
+      await expect(createPortlessDriver({ timeoutMs: 15000 }).hasAvailability()).resolves.toBe(true)
     })
   }, 20000)
 
@@ -650,7 +650,7 @@ describe('portless driver — default run seam vs the real portless guard (end-t
     await withEnvAndCwd(
       { npm_command: 'run-script', npm_lifecycle_event: 'dev', PNPM_SCRIPT_SRC_DIR: '/repo' },
       async () => {
-        await expect(createPortlessDriver({ timeoutMs: 15000 }).isAvailable()).resolves.toBe(true)
+        await expect(createPortlessDriver({ timeoutMs: 15000 }).hasAvailability()).resolves.toBe(true)
       },
     )
   })
@@ -664,7 +664,7 @@ describe('portless driver — default run seam vs the real portless guard (end-t
         await promisify(execFile)(process.execPath, [bin, ...args], { env: process.env, encoding: 'utf-8' })
       }
 
-      await expect(createPortlessDriver({ run: raw }).isAvailable()).resolves.toBe(false)
+      await expect(createPortlessDriver({ run: raw }).hasAvailability()).resolves.toBe(false)
     })
   }, 20000)
 })

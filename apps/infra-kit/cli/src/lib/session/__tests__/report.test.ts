@@ -4,10 +4,10 @@ import {
   SESSION_REPORT_ENV,
   addSessionSummary,
   captureSessionReportPath,
-  isSessionChild,
   newReportPath,
   readAndUnlinkReport,
   resetSessionReport,
+  runsAsSessionChild,
   writeSessionReport,
 } from '../report'
 
@@ -23,13 +23,13 @@ describe('captureSessionReportPath', () => {
 
     expect(env[SESSION_REPORT_ENV]).toBeUndefined()
     expect(env.PATH).toBe('/usr/bin')
-    expect(isSessionChild()).toBe(true)
+    expect(runsAsSessionChild()).toBe(true)
   })
 
   it('captures null and is a no-op when the var is unset (normal top-level invocation)', () => {
     captureSessionReportPath({ PATH: '/usr/bin' })
 
-    expect(isSessionChild()).toBe(false)
+    expect(runsAsSessionChild()).toBe(false)
   })
 
   it('is idempotent — a second capture does not clobber the first', () => {

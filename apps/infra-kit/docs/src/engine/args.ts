@@ -12,7 +12,7 @@ export interface EngineArgs {
 }
 
 // `..foo` is a legal dir name inside `parent`; only `..` itself or `../…` leaves it.
-const isInside = (parent: string, child: string): boolean => {
+const liesInside = (parent: string, child: string): boolean => {
   const rel = path.relative(parent, child)
 
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
@@ -65,10 +65,10 @@ export const parseEngineArgs = (argv: string[], callerDir: string): EngineArgs =
     ['--content', contentDir],
     ['--out', outDir],
   ]) {
-    if (!isInside(callerDir, dir)) throw new Error(`${flag} must be a directory inside ${callerDir}, got ${dir}`)
+    if (!liesInside(callerDir, dir)) throw new Error(`${flag} must be a directory inside ${callerDir}, got ${dir}`)
   }
 
-  if (outDir === contentDir || isInside(contentDir, outDir) || isInside(outDir, contentDir)) {
+  if (outDir === contentDir || liesInside(contentDir, outDir) || liesInside(outDir, contentDir)) {
     throw new Error(`--out ${outDir} and --content ${contentDir} must not overlap: the build empties --out`)
   }
 

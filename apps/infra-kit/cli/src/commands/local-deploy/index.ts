@@ -8,7 +8,7 @@ export {
   runPreflight,
 } from './preflight'
 export type { AccountIdentity } from './preflight'
-export { discoverServices, eligibleServices, isEligible } from './service-discovery'
+export { canDeployTo, discoverServices, eligibleServices } from './service-discovery'
 export type { DeployService } from './service-discovery'
 // `workflow-gates` no longer lives here: it moved to `src/lib/workflow-gates` when the CI path grew a
 // second, workflow-scoped read. Re-exporting it from this barrel too would leave two importable paths

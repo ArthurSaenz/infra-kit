@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
-import { getComponentFunction, getComponentName, isComponent, unwrapExport } from '../../utils/component'
+import { getComponentFunction, getComponentName, matchesComponent, unwrapExport } from '../../utils/component'
 import type { ComponentFunction } from '../../utils/component'
 import { matchesAnyGlob } from '../../utils/path-match'
 
@@ -24,7 +24,7 @@ const ANONYMOUS_NAME = 'component'
 /** The component function(s) declared by a single top-level declaration. */
 const componentFunctionsIn = (declaration: ESTree.Node): ComponentFunction[] => {
   if (declaration.type === 'FunctionDeclaration') {
-    return isComponent(declaration) ? [declaration] : []
+    return matchesComponent(declaration) ? [declaration] : []
   }
 
   if (declaration.type === 'VariableDeclaration') {
@@ -33,14 +33,14 @@ const componentFunctionsIn = (declaration: ESTree.Node): ComponentFunction[] => 
         return getComponentFunction(declarator.init)
       })
       .filter((fn): fn is ComponentFunction => {
-        return fn !== null && isComponent(fn)
+        return fn !== null && matchesComponent(fn)
       })
   }
 
   // e.g. `export default memo(() => …)`.
   const fn = getComponentFunction(declaration)
 
-  return fn && isComponent(fn) ? [fn] : []
+  return fn && matchesComponent(fn) ? [fn] : []
 }
 
 /**

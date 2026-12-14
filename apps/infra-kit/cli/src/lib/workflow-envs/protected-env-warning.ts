@@ -1,6 +1,6 @@
 import { logger } from 'src/lib/logger'
 
-import { isProtectedEnv } from './protected-envs'
+import { matchesProtectedEnv } from './protected-envs'
 
 /**
  * Warn, at selection time, about what an ad-hoc dispatch to a delivery-shaped environment SKIPS.
@@ -24,7 +24,7 @@ import { isProtectedEnv } from './protected-envs'
 export const warnProtectedEnvDispatch = (args: { env: string; branch: string }): void => {
   const { env, branch } = args
 
-  if (!isProtectedEnv(env)) return
+  if (!matchesProtectedEnv(env)) return
 
   logger.warn(
     [

@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { HOOKS_REVISION } from '../hooks-revision'
 import { hooksBlockDigest, ownedHooksBlock } from '../lane-table'
 import {
-  isClaudeHooksActive,
+  hasActiveClaudeHooks,
   ownedBlockMatchesHeader,
   readClaudeHooksState,
   reconcileClaudeHooks,
@@ -51,7 +51,7 @@ describe('reconcileClaudeHooks — a legacy source', () => {
     expect(state.legacyCommands).toEqual([])
     expect(hooksBlockDigest(state.ownedBlock)).toBe(hooksBlockDigest())
     expect(ownedBlockMatchesHeader(state)).toBe(true)
-    expect(isClaudeHooksActive(state)).toBe(true)
+    expect(hasActiveClaudeHooks(state)).toBe(true)
     expect(settingsOf(root)).not.toMatch(
       /\.claude\/hooks\/(?:bash-launcher|bash-guard|protect-files|edit-pipeline|quality-gates|setup-env)\.mjs/,
     )
@@ -273,7 +273,7 @@ describe('reconcileClaudeHooks — ownership is the generated shape, not a menti
     const state = readClaudeHooksState(makeRepo('source', canonical(settings)))
 
     expect(state.newEntryCount).toBe(0)
-    expect(isClaudeHooksActive(state)).toBe(false)
+    expect(hasActiveClaudeHooks(state)).toBe(false)
   })
 })
 
@@ -302,7 +302,7 @@ describe('readClaudeHooksState', () => {
   it('sees a legacy-only repo as inactive', () => {
     const state = readClaudeHooksState(makeRepo('target', canonical(legacySettings())))
 
-    expect(isClaudeHooksActive(state)).toBe(false)
+    expect(hasActiveClaudeHooks(state)).toBe(false)
     expect(state.legacyCommands).toHaveLength(6)
   })
 

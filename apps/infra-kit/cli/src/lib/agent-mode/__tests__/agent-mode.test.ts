@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { jsonOutput } from 'src/lib/json-output'
 
-import { agentMode, isAgentMode, isCI, isHeadless, resolveAgentModeSource } from '../agent-mode'
+import { agentMode, hasAgentMode, hasCiEnv, resolveAgentModeSource, runsHeadless } from '../agent-mode'
 import type { AgentModeSource } from '../agent-mode'
 
 afterEach(() => {
@@ -148,52 +148,52 @@ describe('resolveAgentModeSource — the §3.1 precedence table', () => {
 })
 
 describe('agentMode holder', () => {
-  it('isAgentMode is true for every non-null source and false for null', () => {
-    expect(isAgentMode()).toBe(false)
+  it('hasAgentMode is true for every non-null source and false for null', () => {
+    expect(hasAgentMode()).toBe(false)
 
     for (const source of ['flag', 'env'] as const) {
       agentMode.source = source
 
-      expect(isAgentMode()).toBe(true)
+      expect(hasAgentMode()).toBe(true)
     }
 
     agentMode.source = null
 
-    expect(isAgentMode()).toBe(false)
+    expect(hasAgentMode()).toBe(false)
   })
 
-  it('isHeadless is true for any agent source and for --json alone, false for a human without --json', () => {
-    expect(isHeadless()).toBe(false)
+  it('runsHeadless is true for any agent source and for --json alone, false for a human without --json', () => {
+    expect(runsHeadless()).toBe(false)
 
     jsonOutput.enabled = true
 
-    expect(isHeadless()).toBe(true)
+    expect(runsHeadless()).toBe(true)
 
     jsonOutput.enabled = false
     agentMode.source = 'env'
 
-    expect(isHeadless()).toBe(true)
+    expect(runsHeadless()).toBe(true)
   })
 })
 
-describe('isCI', () => {
+describe('hasCiEnv', () => {
   // Stubbed both ways: a developer shell may export `CI` and the runner always does, so neither
   // branch may lean on the inherited value.
   it('is true for any non-empty CI value', () => {
     for (const value of ['true', '1', 'github']) {
       vi.stubEnv('CI', value)
 
-      expect(isCI()).toBe(true)
+      expect(hasCiEnv()).toBe(true)
     }
   })
 
   it('is false when CI is unset or empty', () => {
     vi.stubEnv('CI', '')
 
-    expect(isCI()).toBe(false)
+    expect(hasCiEnv()).toBe(false)
 
     vi.stubEnv('CI', undefined)
 
-    expect(isCI()).toBe(false)
+    expect(hasCiEnv()).toBe(false)
   })
 })

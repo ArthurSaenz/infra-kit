@@ -20,7 +20,7 @@ import type { ArgumentFormProvider } from 'src/types'
  */
 
 /** A plain object — not an array, not `null`, not a primitive. */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -69,8 +69,8 @@ export const createEnvLoadFormProvider = (): ArgumentFormProvider => {
       return `Choose the environment to load into terminal session ${session}. Picking one LOADS it; there is no further prompt.`
     },
 
-    isFormable: (params: unknown): boolean => {
-      return isRecord(params) && (params.config === undefined || params.config === '')
+    canRenderForm: (params: unknown): boolean => {
+      return hasRecordShape(params) && (params.config === undefined || params.config === '')
     },
 
     buildRequestedSchema: async (): Promise<z.ZodObject<z.ZodRawShape> | null> => {
@@ -110,7 +110,7 @@ export const createEnvLoadFormProvider = (): ArgumentFormProvider => {
 
       if (typeof config !== 'string' || config.length === 0) return null
 
-      return { ...(isRecord(params) ? params : {}), config }
+      return { ...(hasRecordShape(params) ? params : {}), config }
     },
   }
 }

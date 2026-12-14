@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 import { errorCode } from '../../wait-log'
 
-export const isAlive = (pid: number): boolean => {
+export const hasLiveProcess = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
 
@@ -70,7 +70,7 @@ export const descendantsOf = (rootPid: number): number[] => {
 const waitUntilDead = async (pids: number[], ms: number): Promise<void> => {
   const until = Date.now() + ms
 
-  while (pids.some(isAlive) && Date.now() < until) await sleep(100)
+  while (pids.some(hasLiveProcess) && Date.now() < until) await sleep(100)
 }
 
 /**
@@ -90,11 +90,11 @@ export const stopTree = async (leaderPid: number, firstSignal: NodeJS.Signals, g
   // would inflate the orphan figure the log review reads.
   await waitUntilDead(tree, 300)
 
-  const orphans = tree.filter(isAlive)
+  const orphans = tree.filter(hasLiveProcess)
 
   for (const pid of orphans) signal(pid, 'SIGTERM')
   await waitUntilDead(orphans, 1000)
-  for (const pid of orphans.filter(isAlive)) signal(pid, 'SIGKILL')
+  for (const pid of orphans.filter(hasLiveProcess)) signal(pid, 'SIGKILL')
 
   return orphans.length
 }

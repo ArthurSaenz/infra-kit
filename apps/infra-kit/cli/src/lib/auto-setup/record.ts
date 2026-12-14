@@ -80,7 +80,7 @@ export const autoSetupNotifiedPath = (): string => {
 
 const RUN_STATUSES: ReadonlySet<string> = new Set<AutoSetupRunStatus>(['ok', 'attention', 'failed'])
 
-const isRun = (value: unknown): value is AutoSetupRun => {
+const hasRunShape = (value: unknown): value is AutoSetupRun => {
   if (typeof value !== 'object' || value === null) return false
 
   const { root, status, notes } = value as Partial<AutoSetupRun>
@@ -96,7 +96,7 @@ const isRun = (value: unknown): value is AutoSetupRun => {
   )
 }
 
-const isRecord = (value: unknown): value is AutoSetupRecord => {
+const hasRecordShape = (value: unknown): value is AutoSetupRecord => {
   if (typeof value !== 'object' || value === null) return false
 
   const { version, attempts, startedMs, finishedMs, runs } = value as Partial<AutoSetupRecord>
@@ -109,7 +109,7 @@ const isRecord = (value: unknown): value is AutoSetupRecord => {
     Number.isFinite(startedMs) &&
     (finishedMs === null || (typeof finishedMs === 'number' && Number.isFinite(finishedMs))) &&
     Array.isArray(runs) &&
-    runs.every(isRun)
+    runs.every(hasRunShape)
   )
 }
 
@@ -125,7 +125,7 @@ export const readAutoSetupRecord = (
   try {
     const parsed: unknown = JSON.parse(readFile(autoSetupRecordPath()))
 
-    return isRecord(parsed) ? parsed : null
+    return hasRecordShape(parsed) ? parsed : null
   } catch {
     return null
   }

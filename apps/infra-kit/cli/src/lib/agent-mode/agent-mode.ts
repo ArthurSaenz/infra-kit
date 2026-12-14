@@ -28,7 +28,7 @@ export type AgentModeSource = 'flag' | 'env' | null
 export const agentMode = { source: null as AgentModeSource }
 
 /** True when an agent, not a human, is driving this process — whichever source said so. */
-export const isAgentMode = (): boolean => {
+export const hasAgentMode = (): boolean => {
   return agentMode.source !== null
 }
 
@@ -37,17 +37,17 @@ export const isAgentMode = (): boolean => {
  * machine. Every confirm and picker site keys on this one predicate so the 20-odd sites agree; the
  * few that also care WHICH source read `agentMode.source` next to it.
  */
-export const isHeadless = (): boolean => {
-  return isAgentMode() || jsonOutput.enabled
+export const runsHeadless = (): boolean => {
+  return hasAgentMode() || jsonOutput.enabled
 }
 
 /**
  * True on a CI runner (every major one exports `CI`). The config loader withholds its layer-1
  * rewrite there, because a tracked file changed on an ephemeral checkout is lost with the job —
  * the fix has to be committed on the branch instead. Not an agent signal: CI has no human either,
- * but `isAgentMode` keys on who is DRIVING, not where it runs.
+ * but `hasAgentMode` keys on who is DRIVING, not where it runs.
  */
-export const isCI = (): boolean => {
+export const hasCiEnv = (): boolean => {
   return Boolean(process.env.CI)
 }
 

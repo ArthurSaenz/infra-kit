@@ -239,17 +239,17 @@ const refsMap = (output: string): Record<string, string> => {
 
 const API_WRITE_FLAGS = ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input']
 
-const isApiWriteFlag = (token: string): boolean => {
+const matchesApiWriteFlag = (token: string): boolean => {
   return API_WRITE_FLAGS.some((flag) => {
     return token === flag || token.startsWith(`${flag}=`) || (flag.length === 2 && token.startsWith(flag))
   })
 }
 
-const isReadOnlyApiCall = (argv: string[]): boolean => {
+const matchesReadOnlyApiCall = (argv: string[]): boolean => {
   const [, path, ...rest] = argv
 
   if (path === undefined || !path.startsWith('repos/')) return false
-  if (argv.some(isApiWriteFlag)) return false
+  if (argv.some(matchesApiWriteFlag)) return false
 
   return rest.length === 0 || (rest.length === 2 && rest[0] === '--jq')
 }
@@ -260,12 +260,12 @@ const READ_ONLY_VERBS = new Set(['pr list', 'pr view', 'run list'])
  * Plan §5 AC 1's read-only allowlist, exactly: `--version`, `auth status`, `pr list …`, `pr view …`,
  * `run list …`, and `api repos/… [--jq <expr>]` with no method or field flag. Everything else is a write.
  */
-export const isReadOnlyGhCall = (argv: string[]): boolean => {
+export const matchesReadOnlyGhCall = (argv: string[]): boolean => {
   const joined = argv.join(' ')
 
   if (joined === '--version' || joined === 'auth status') return true
   if (READ_ONLY_VERBS.has(argv.slice(0, 2).join(' '))) return true
-  if (argv[0] === 'api') return isReadOnlyApiCall(argv)
+  if (argv[0] === 'api') return matchesReadOnlyApiCall(argv)
 
   return false
 }
@@ -877,7 +877,7 @@ export const makeReleaseRenameFixture = async (
     ghState,
     mutatingGhCalls: () => {
       return ghLog().filter((argv) => {
-        return !isReadOnlyGhCall(argv)
+        return !matchesReadOnlyGhCall(argv)
       })
     },
     jiraRequests: () => {

@@ -2,8 +2,8 @@ import { $ } from 'zx'
 
 import {
   assertPristineWorktree,
+  hasAncestorCommit,
   hasMergeInProgress,
-  isAncestor,
   resetScratchWorktree,
   revParseVerify,
 } from 'src/lib/git-utils'
@@ -195,7 +195,7 @@ const planOne = async (args: {
     return { branch, status: 'error', reason: `${remoteRef} does not exist on origin` }
   }
 
-  if (await isAncestor(cwd, integrationRef, remoteRef)) {
+  if (await hasAncestorCommit(cwd, integrationRef, remoteRef)) {
     return { branch, status: 'up-to-date' }
   }
 
@@ -328,7 +328,7 @@ export const reclassify = async (
   const nowUpToDate: string[] = []
 
   for (const ref of refs) {
-    if (await isAncestor(cwd, devRef, `origin/${ref.branch}`)) {
+    if (await hasAncestorCommit(cwd, devRef, `origin/${ref.branch}`)) {
       nowUpToDate.push(ref.branch)
     } else {
       kept.push(ref)

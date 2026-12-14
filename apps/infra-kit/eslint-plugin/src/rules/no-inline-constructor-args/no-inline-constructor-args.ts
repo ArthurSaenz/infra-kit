@@ -1,6 +1,6 @@
 import type { Rule, Scope, SourceCode } from 'eslint'
 
-import { isInScope, isStoryOrTestFile } from '../../utils/component-file-scope'
+import { liesInScope, matchesStoryOrTestFile } from '../../utils/component-file-scope'
 import { findPackageRoot } from '../../utils/package-root'
 import { resolvePackageType } from '../../utils/package-type-reader'
 
@@ -36,7 +36,7 @@ const unwrapTs = (node: AstNode): AstNode => {
   return current
 }
 
-const isThrown = (node: AstNode): boolean => {
+const liesInThrow = (node: AstNode): boolean => {
   let parent = node.parent
 
   while (parent && TS_WRAPPERS.has(parent.type)) {
@@ -74,7 +74,7 @@ const calleeName = (callee: AstNode): string | null => {
   return typeof property.value === 'string' ? property.value : null
 }
 
-const isInAmbientModule = (node: AstNode): boolean => {
+const liesInAmbientModule = (node: AstNode): boolean => {
   for (let current = node.parent; current; current = current.parent) {
     if (current.type === 'TSModuleDeclaration' && (current.declare === true || current.kind === 'global')) {
       return true
@@ -85,7 +85,7 @@ const isInAmbientModule = (node: AstNode): boolean => {
 }
 
 // Type-only and ambient definitions declare no runtime value, so a global of the same name still wins.
-const isValueDef = (def: Scope.Definition): boolean => {
+const matchesValueDef = (def: Scope.Definition): boolean => {
   const node = def.node as unknown as AstNode
   const parent = def.parent as unknown as AstNode | null
 
@@ -97,13 +97,13 @@ const isValueDef = (def: Scope.Definition): boolean => {
     return false
   }
 
-  return node.declare !== true && parent?.declare !== true && !isInAmbientModule(node)
+  return node.declare !== true && parent?.declare !== true && !liesInAmbientModule(node)
 }
 
 // typescript-eslint keeps type-only declarations in `scope.set`, so the walk goes on past them.
 const hasValueBinding = (sourceCode: SourceCode, node: Rule.Node, name: string): boolean => {
   for (let scope: Scope.Scope | null = sourceCode.getScope(node); scope; scope = scope.upper) {
-    if (scope.set.get(name)?.defs.some(isValueDef)) {
+    if (scope.set.get(name)?.defs.some(matchesValueDef)) {
       return true
     }
   }
@@ -206,8 +206,8 @@ export const noInlineConstructorArgs: Rule.RuleModule = {
 
     if (
       DECLARATION_FILE.test(filename) ||
-      isStoryOrTestFile(filename) ||
-      !isInScope(filename, [], options.ignore ?? [])
+      matchesStoryOrTestFile(filename) ||
+      !liesInScope(filename, [], options.ignore ?? [])
     ) {
       return {}
     }
@@ -221,7 +221,7 @@ export const noInlineConstructorArgs: Rule.RuleModule = {
     const { sourceCode } = context
     const { visitorKeys } = sourceCode
 
-    const isAdmitted = (call: AstNode): boolean => {
+    const matchesAllowedCall = (call: AstNode): boolean => {
       const callee = call.callee as AstNode
 
       return (
@@ -241,7 +241,7 @@ export const noInlineConstructorArgs: Rule.RuleModule = {
       }
 
       if (CALL_NODES.has(node.type)) {
-        return isAdmitted(node) ? null : node
+        return matchesAllowedCall(node) ? null : node
       }
 
       for (const child of childrenOf(node, visitorKeys)) {
@@ -329,7 +329,7 @@ export const noInlineConstructorArgs: Rule.RuleModule = {
         const callee = newNode.callee as AstNode
         const root = rootIdentifier(callee)
 
-        if (root === null || isThrown(newNode) || !hasValueBinding(sourceCode, node, root.name as string)) {
+        if (root === null || liesInThrow(newNode) || !hasValueBinding(sourceCode, node, root.name as string)) {
           return
         }
 

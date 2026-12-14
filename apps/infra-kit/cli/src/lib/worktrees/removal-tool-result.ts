@@ -1,4 +1,4 @@
-import { isAgentMode } from 'src/lib/agent-mode'
+import { hasAgentMode } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { textContent } from 'src/types'
@@ -57,7 +57,7 @@ export const toRemovalToolResult = (args: ToRemovalToolResultArgs): ToolsExecuti
 
   // Exit 1, not 2: something DID happen (`removedWorktrees` is non-empty or the attempt ran), and the
   // agent has to read the payload to know which half.
-  if (isAgentMode()) throw new StructuredRefusalError({ status: 'partial_failure', ...structuredContent }, 1, context)
+  if (hasAgentMode()) throw new StructuredRefusalError({ status: 'partial_failure', ...structuredContent }, 1, context)
 
   throw new OperationError(undefined, context)
 }

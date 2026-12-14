@@ -1,7 +1,7 @@
 import type { ConfigMigration } from '../types'
 import { omitKey } from './omit-key'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -12,7 +12,7 @@ export const dropWorktreesOrcaKeyMigration: ConfigMigration = {
   apply: (parsed) => {
     const { worktrees } = parsed
 
-    if (!isRecord(worktrees) || !('orca' in worktrees)) return { changed: false, result: parsed }
+    if (!hasRecordShape(worktrees) || !('orca' in worktrees)) return { changed: false, result: parsed }
 
     return { changed: true, result: { ...parsed, worktrees: omitKey(worktrees, 'orca') } }
   },

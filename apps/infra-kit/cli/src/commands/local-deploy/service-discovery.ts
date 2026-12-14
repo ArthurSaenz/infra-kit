@@ -53,7 +53,7 @@ const TS_TEMPLATE_ENVIRONMENT_PATTERN = /`[^`]*\$\{[^`]*\/environment[^`]*`/
 interface ScriptDialect {
   commentPrefixes: string[]
   literalPrefix: (text: string) => string | undefined
-  isUnparseable: (text: string) => boolean
+  failsToParse: (text: string) => boolean
 }
 
 const SH_DIALECT: ScriptDialect = {
@@ -61,7 +61,7 @@ const SH_DIALECT: ScriptDialect = {
   literalPrefix: (text) => {
     return SSM_ENVIRONMENT_PATTERN.exec(text)?.groups?.prefix
   },
-  isUnparseable: (text) => {
+  failsToParse: (text) => {
     const arg = SSM_READ_PATTERN.exec(text)?.groups?.arg
 
     return arg !== undefined && mightReadEnvironment(arg)
@@ -77,7 +77,7 @@ const TS_DIALECT: ScriptDialect = {
   literalPrefix: (text) => {
     return TS_ENVIRONMENT_PATTERN.exec(text)?.groups?.prefix
   },
-  isUnparseable: (text) => {
+  failsToParse: (text) => {
     return TS_TEMPLATE_ENVIRONMENT_PATTERN.test(text)
   },
 }
@@ -357,7 +357,7 @@ const readSsmPrefix = (lines: ScriptLine[], dialect: ScriptDialect): SsmPrefix =
 
     if (prefix !== undefined) return prefix
 
-    if (dialect.isUnparseable(text)) return { unparseable: { line, text: text.trim() } }
+    if (dialect.failsToParse(text)) return { unparseable: { line, text: text.trim() } }
   }
 
   return null
@@ -478,7 +478,7 @@ export const resolveProject = async (projectRoot: string, services: DeployServic
  * isEligible({ allowedEnvs: ['dev', 'prod'] } as DeployService, 'arthur') // => false
  * isEligible({ allowedEnvs: null } as DeployService, 'arthur')            // => true
  */
-export const isEligible = (service: DeployService, env: string): boolean => {
+export const canDeployTo = (service: DeployService, env: string): boolean => {
   return service.allowedEnvs === null || service.allowedEnvs.includes(env)
 }
 
@@ -492,7 +492,7 @@ export const isEligible = (service: DeployService, env: string): boolean => {
  */
 export const eligibleServices = (services: DeployService[], env: string): DeployService[] => {
   return services.filter((service) => {
-    return service.runsBefore === undefined && isEligible(service, env)
+    return service.runsBefore === undefined && canDeployTo(service, env)
   })
 }
 
@@ -513,7 +513,7 @@ export const orderForDeploy = (chosen: DeployService[], services: DeployService[
   const steps = services.filter((service) => {
     return (
       !chosenNames.has(service.name) &&
-      isEligible(service, env) &&
+      canDeployTo(service, env) &&
       (service.runsBefore ?? []).some((name) => {
         return chosenNames.has(name)
       })

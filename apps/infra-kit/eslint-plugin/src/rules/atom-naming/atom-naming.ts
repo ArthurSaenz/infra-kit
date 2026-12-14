@@ -31,7 +31,7 @@ interface TypedPattern {
   }
 }
 
-const isWriteOnly = (call: ESTree.CallExpression): boolean => {
+const matchesWriteOnlyCall = (call: ESTree.CallExpression): boolean => {
   const [read, write] = call.arguments
 
   // `atom<T | null>(null)` is a primitive atom; only a `null` read paired with a write is write-only.
@@ -50,7 +50,7 @@ const asFunction = (
   return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression' ? node : null
 }
 
-const isNamedArgsType = (param: ESTree.Pattern, argsSuffix: string): boolean => {
+const matchesNamedArgsType = (param: ESTree.Pattern, argsSuffix: string): boolean => {
   const target = param.type === 'AssignmentPattern' ? param.left : param
 
   if (target.type === 'RestElement') {
@@ -196,7 +196,7 @@ export const atomNaming: Rule.RuleModule = {
         return
       }
 
-      if (inputs.length > 1 || !isNamedArgsType(inputs[0]!, argsSuffix)) {
+      if (inputs.length > 1 || !matchesNamedArgsType(inputs[0]!, argsSuffix)) {
         context.report({
           node: inputs[0]!,
           messageId: 'argsNotNamed',
@@ -217,7 +217,7 @@ export const atomNaming: Rule.RuleModule = {
         return
       }
 
-      if (isWriteOnly(init)) {
+      if (matchesWriteOnlyCall(init)) {
         checkWriteOnly(id, init)
 
         return

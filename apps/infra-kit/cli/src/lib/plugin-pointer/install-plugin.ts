@@ -8,7 +8,7 @@ import {
   defaultClaudeRunner,
 } from './claude-cli'
 import type { ClaudeRunner } from './claude-cli'
-import { isMarketplaceRegistered, resolvePluginInstall } from './install-state'
+import { hasMarketplaceRegistration, resolvePluginInstall } from './install-state'
 import { MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 
 /**
@@ -77,7 +77,7 @@ export interface InstallPluginOptions {
 }
 
 /** The single question that decides "already installed" and "verified installed" alike. */
-const isInstalledFor = (projectRoot: string, home?: string): boolean => {
+const hasInstallFor = (projectRoot: string, home?: string): boolean => {
   return resolvePluginInstall({ projectPath: projectRoot, home }).kind === 'installed'
 }
 
@@ -97,7 +97,7 @@ const firstLine = (text: string | undefined): string => {
  * where it was already registered and nothing ran.
  */
 const ensureMarketplace = (run: ClaudeRunner, home?: string): { step: 'marketplace'; error: string } | null => {
-  if (isMarketplaceRegistered(home)) return null
+  if (hasMarketplaceRegistration(home)) return null
 
   logger.debug({ msg: `Running: ${CLAUDE_BIN} ${MARKETPLACE_ADD_ARGV.join(' ')}` })
 
@@ -150,7 +150,7 @@ export const installPluginForProject = (options: InstallPluginOptions): PluginIn
   // The update, not the install, is what can run the plugin ahead of the CLI: a plugin whose skills
   // cite tool names a stale CLI's server does not serve. Withheld here, the plugin follows on the
   // first update check after the CLI has moved.
-  if (isInstalledFor(projectRoot, home)) {
+  if (hasInstallFor(projectRoot, home)) {
     if (options.cliIsStale?.() === true) return { status: 'skipped-cli-stale' }
 
     return updateInstalledPlugin(run, projectRoot)
@@ -169,5 +169,5 @@ export const installPluginForProject = (options: InstallPluginOptions): PluginIn
   // The command exited 0, which is NOT proof. Claude Code records the install in
   // `~/.claude/plugins/installed_plugins.json`; when that record is absent the plugin is not active
   // for this project, and reporting success would hand the user a green line and a broken session.
-  return isInstalledFor(projectRoot, home) ? { status: 'installed' } : { status: 'unverified' }
+  return hasInstallFor(projectRoot, home) ? { status: 'installed' } : { status: 'unverified' }
 }

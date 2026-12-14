@@ -52,7 +52,7 @@ export const HELPER_PACKAGES = [
 ] as const
 
 /** `true` when `version` sorts strictly below `floor` (numeric, dot-separated; missing parts are 0). */
-export const isBelowVersion = (version: string, floor: string): boolean => {
+export const hasVersionBelow = (version: string, floor: string): boolean => {
   const parse = (v: string): number[] => {
     return v.split('.').map((part) => {
       return Number.parseInt(part, 10) || 0
@@ -139,7 +139,7 @@ const findHelperDir = (repoRoot: string, fromDir: string, name: string): string 
  * an unresolved root would never contain a resolved child and a workspace link would be misread as a
  * published install.
  */
-const isWorkspaceLinked = (repoRoot: string, helperDir: string): boolean => {
+const hasWorkspaceLink = (repoRoot: string, helperDir: string): boolean => {
   try {
     const real = fs.realpathSync(helperDir)
     const root = fs.realpathSync(repoRoot)
@@ -166,7 +166,7 @@ const assertFloorAt = (repoRoot: string, helper: (typeof HELPER_PACKAGES)[number
   // In this repo `node_modules/@slip-stream-kit/config` symlinks to `apps/infra-kit/config`, whose
   // version is the unreleased working tree. Enforcing a floor there would brick `infra-kit dev` on the
   // very repo that develops it.
-  if (isWorkspaceLinked(repoRoot, helperDir)) return
+  if (hasWorkspaceLink(repoRoot, helperDir)) return
 
   let version: string
 
@@ -182,7 +182,7 @@ const assertFloorAt = (repoRoot: string, helper: (typeof HELPER_PACKAGES)[number
     )
   }
 
-  if (isBelowVersion(version, floor)) {
+  if (hasVersionBelow(version, floor)) {
     throw new Error(
       `infra-kit dev: this repo pins ${name} ${version}; bump ${name} to >=${floor}. From ${floor} on, ${why}\n` +
         `    pnpm add -D ${name}@^${floor}`,
@@ -272,10 +272,10 @@ export const resolveVitePluginVersion = (
 
 /**
  * `true` when `helperDir` is a source tree (a `link:` or workspace dependency) rather than a registry
- * install: its realpath has no `node_modules` segment. Unlike {@link isWorkspaceLinked} this holds wherever
+ * install: its realpath has no `node_modules` segment. Unlike {@link hasWorkspaceLink} this holds wherever
  * the tree lives — a consumer linking `../infra-kit/...` from outside its own repo is still a checkout.
  */
-export const isSourceCheckout = (helperDir: string): boolean => {
+export const hasSourceCheckout = (helperDir: string): boolean => {
   try {
     return !fs.realpathSync(helperDir).split(path.sep).includes('node_modules')
   } catch {
@@ -316,8 +316,8 @@ export const resolveAtlasPluginGate = (repoRoot: string, uiDir: string): { curre
   const plugin = resolveVitePluginVersion(repoRoot, uiDir)
 
   if (plugin != null) {
-    if (isSourceCheckout(plugin.helperDir)) return { current: true }
-    if (plugin.version != null && !isBelowVersion(plugin.version, ATLAS_PLUGIN_FLOOR)) return { current: true }
+    if (hasSourceCheckout(plugin.helperDir)) return { current: true }
+    if (plugin.version != null && !hasVersionBelow(plugin.version, ATLAS_PLUGIN_FLOOR)) return { current: true }
   }
 
   return { update: `update the vite plugin: ${atlasUpdateCommand(repoRoot, uiDir)}` }

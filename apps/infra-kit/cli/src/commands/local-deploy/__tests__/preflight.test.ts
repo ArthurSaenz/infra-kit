@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isSharedEnv } from 'src/lib/workflow-envs'
+import { matchesSharedEnv } from 'src/lib/workflow-envs'
 
 import {
   assertCleanTreeForSharedEnv,
@@ -40,7 +40,7 @@ describe('assertCleanTreeForSharedEnv', () => {
   })
 
   it('names a fix that actually clears the condition', () => {
-    // The wrong advice WAS the defect: `isWorkingTreeClean` is `git status --porcelain`, which counts
+    // The wrong advice WAS the defect: `hasCleanWorkingTree` is `git status --porcelain`, which counts
     // untracked files, and plain `git stash` leaves those behind — so the old text ("commit or stash
     // first") sent you round the same refusal. Asserted on the remediation itself because that string
     // is the whole bug; the stderrExcerpt assertions above would stay green with the bad advice.
@@ -91,18 +91,18 @@ describe('assertNoCiDeployInFlight', () => {
 // the thing worth testing. Passing `isShared: true` into `assertCleanTreeForSharedEnv` above proves
 // only that the leaf works — it hand-passes the value under test and would stay green with `prod`
 // resolving to false, which is exactly the bug this guards.
-describe('isSharedEnv', () => {
+describe('matchesSharedEnv', () => {
   it('treats a protected env as shared even though SHARED_ENVS omits it', () => {
-    expect(isSharedEnv('prod')).toBe(true)
+    expect(matchesSharedEnv('prod')).toBe(true)
   })
 
   it('still treats the listed team environments as shared', () => {
-    expect(isSharedEnv('dev')).toBe(true)
-    expect(isSharedEnv('stage')).toBe(true)
+    expect(matchesSharedEnv('dev')).toBe(true)
+    expect(matchesSharedEnv('stage')).toBe(true)
   })
 
   it('leaves a personal environment unshared — deploying WIP there is the point', () => {
-    expect(isSharedEnv('arthur')).toBe(false)
+    expect(matchesSharedEnv('arthur')).toBe(false)
   })
 })
 

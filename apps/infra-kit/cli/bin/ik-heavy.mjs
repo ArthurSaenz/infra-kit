@@ -299,7 +299,7 @@ const descendantsOf = (rootPid) => {
 }
 
 /** @param {number} pid */
-const isAlive = (pid) => {
+const hasLiveProcess = (pid) => {
   try {
     process.kill(pid, 0)
 
@@ -328,7 +328,7 @@ const signalPid = (pid, signal) => {
 const waitUntilGone = async (pids, ms) => {
   const until = Date.now() + ms
 
-  while (pids.some(isAlive) && Date.now() < until) await sleep(50)
+  while (pids.some(hasLiveProcess) && Date.now() < until) await sleep(50)
 }
 
 /**
@@ -343,9 +343,9 @@ const stopTree = async (tree, forwardSignal) => {
 
   const signal = forwardSignal()
 
-  for (const pid of tree.filter(isAlive)) signalPid(pid, signal)
+  for (const pid of tree.filter(hasLiveProcess)) signalPid(pid, signal)
   await waitUntilGone(tree, KILL_DELAY_MS)
-  for (const pid of tree.filter(isAlive)) signalPid(pid, 'SIGKILL')
+  for (const pid of tree.filter(hasLiveProcess)) signalPid(pid, 'SIGKILL')
   await waitUntilGone(tree, KILL_DELAY_MS)
 }
 
@@ -797,7 +797,7 @@ export const main = async (options = {}) => {
 }
 
 /** @returns {boolean} true when node runs this file, not an importer */
-const isEntryPoint = () => {
+const runsAsEntryPoint = () => {
   try {
     return fs.realpathSync(process.argv[1] ?? '') === fs.realpathSync(fileURLToPath(import.meta.url))
   } catch {
@@ -805,7 +805,7 @@ const isEntryPoint = () => {
   }
 }
 
-if (isEntryPoint()) {
+if (runsAsEntryPoint()) {
   void main().then((code) => {
     return process.exit(code)
   })

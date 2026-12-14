@@ -193,7 +193,7 @@ describe('gh-merge-dev omitted-arg guard under --agent', () => {
 
 describe('gh-merge-dev — the confirm site propagates its refusal', () => {
   // The confirm sits inside the scratch-worktree callback and under the site's own
-  // `isCommandDeclined` catch, which rethrows everything else; the refusal must come out intact,
+  // `matchesCommandDeclined` catch, which rethrows everything else; the refusal must come out intact,
   // before `applyPush`.
   it('an unconfirmed agent run with the branches named throws confirmation_required, pushing nothing', async () => {
     agentMode.source = 'env'

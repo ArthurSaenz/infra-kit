@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { createEnvLoadFormProvider } from 'src/commands/env-load/env-load-form'
 import { INFRA_KIT_ENV_TOKEN_VAR, downloadDopplerSecrets, getDopplerProject } from 'src/integrations/doppler'
-import { agentMode, isAgentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import {
   ENV_LOAD_FILE,
@@ -215,7 +215,7 @@ export const envLoad = async (args: EnvLoadArgs) => {
 
   // A configured `defaultEnv` IS the choice an agent would otherwise be refused for: the human made it
   // ahead of time, in their own config. A terminal still gets the picker, opened on that default.
-  if (!config && defaultEnv && isHeadless()) {
+  if (!config && defaultEnv && runsHeadless()) {
     return loadSelectedConfig(defaultEnv, 'default')
   }
 
@@ -238,7 +238,7 @@ export const envLoad = async (args: EnvLoadArgs) => {
   // An agent that omits `config` is refused with `choices` by `refuseMissingArguments` above; landing
   // here headless means the provider judged the arguments unformable, and the refusal has to name the
   // source.
-  if (isAgentMode()) {
+  if (hasAgentMode()) {
     throw new StructuredRefusalError(
       { status: 'argument_required', argument: 'config', agentMode: agentMode.source },
       2,

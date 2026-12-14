@@ -80,7 +80,7 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     resolveBin: () => {
       return CHECKOUT_BIN
     },
-    isProxyServing: () => {
+    hasServingProxy: () => {
       return Promise.resolve(true)
     },
     handshake: () => {
@@ -92,7 +92,7 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     routes: (): PortlessRoute[] => {
       return []
     },
-    isListening: () => {
+    hasListener: () => {
       return Promise.resolve(true)
     },
     caPath: () => {
@@ -124,7 +124,7 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     processStartTime: () => {
       return machine.daemonStartedAt ?? null
     },
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return true
     },
     nodeFs: machine.nodeFs ?? fakeNodeFs(),
@@ -618,7 +618,7 @@ describe('installDaemonCmd', () => {
   const failingServing = (machine: Machine): PortlessCheckDeps => {
     return {
       ...depsFor(machine),
-      isProxyServing: () => {
+      hasServingProxy: () => {
         return Promise.resolve(false)
       },
     }

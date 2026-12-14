@@ -5,7 +5,7 @@ import type { IkHookProbeDeps, ProbeResult } from 'src/lib/claude-hooks/ik-hook-
 import {
   LAUNCHER_RELATIVE_PATH,
   SETTINGS_RELATIVE_PATH,
-  isClaudeHooksActive,
+  hasActiveClaudeHooks,
   ownedBlockMatchesHeader,
   readClaudeHooksState,
 } from 'src/lib/claude-hooks/settings-registration'
@@ -97,7 +97,7 @@ export const checkClaudeHooks = (
 
   const state = readClaudeHooksState(gitRoot)
 
-  if (!isClaudeHooksActive(state)) {
+  if (!hasActiveClaudeHooks(state)) {
     return {
       name: NAME,
       status: 'skip',

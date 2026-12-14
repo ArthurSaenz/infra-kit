@@ -5,7 +5,7 @@ import { z } from 'zod'
 
 import { getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
-import { MANIFEST_FILE, VENDOR_DIR, compareToManifest, isUnknownSchema, readManifest } from 'src/lib/vendor'
+import { MANIFEST_FILE, VENDOR_DIR, compareToManifest, hasUnknownSchema, readManifest } from 'src/lib/vendor'
 import { defineMcpTool, textContent } from 'src/types'
 
 /** Max drifted paths to print per category before truncating. */
@@ -71,7 +71,7 @@ export const vendorCheck = async (options: VendorCheckOptions = {}) => {
 
   const manifest = readManifest(vendorRoot)
 
-  if (isUnknownSchema(manifest)) {
+  if (hasUnknownSchema(manifest)) {
     logger.error(
       `❌ ${VENDOR_DIR}/${MANIFEST_FILE} has a newer schemaVersion (${String(manifest.schemaVersion)}) than this CLI supports. Upgrade infra-kit.`,
     )

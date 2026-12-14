@@ -13,11 +13,11 @@ const COMPONENT_WRAPPER_CALLEES = new Set(['memo', 'forwardRef', 'observer', 'Re
 // Node types that introduce a new function scope — their returns are not the outer component's.
 const NESTED_SCOPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression'])
 
-const isPascalCase = (name: string): boolean => {
+const matchesPascalCase = (name: string): boolean => {
   return /^[A-Z]/.test(name)
 }
 
-export const isJsxNode = (node: ESTree.Node | null | undefined): boolean => {
+export const matchesJsxNode = (node: ESTree.Node | null | undefined): boolean => {
   if (!node) {
     return false
   }
@@ -165,21 +165,21 @@ export const collectOwnReturnArguments = (node: ComponentFunction): ESTree.Expre
 
 /** Whether a function returns JSX, scanning its own body without descending into nested functions. */
 const returnsJsx = (node: ComponentFunction): boolean => {
-  return collectOwnReturnArguments(node).some(isJsxNode)
+  return collectOwnReturnArguments(node).some(matchesJsxNode)
 }
 
 /** A function is treated as a React component when it is PascalCase-named or returns JSX. */
-export const isComponent = (node: ComponentFunction): boolean => {
+export const matchesComponent = (node: ComponentFunction): boolean => {
   const name = getComponentName(node)
 
-  if (name && isPascalCase(name)) {
+  if (name && matchesPascalCase(name)) {
     return true
   }
 
   return returnsJsx(node)
 }
 
-const isComponentFunctionNode = (node: ESTree.Node): node is ComponentFunction => {
+const matchesComponentFunctionNode = (node: ESTree.Node): node is ComponentFunction => {
   return (
     node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression' || node.type === 'FunctionDeclaration'
   )
@@ -195,7 +195,7 @@ export const getComponentFunction = (node: ESTree.Node | null | undefined): Comp
     return null
   }
 
-  if (isComponentFunctionNode(node)) {
+  if (matchesComponentFunctionNode(node)) {
     return node
   }
 
@@ -270,14 +270,14 @@ export const getComponentPropsTypeName = (node: ESTree.Node | null): string | nu
   }
 
   if (node.type === 'FunctionDeclaration') {
-    return isComponent(node) ? getPropsTypeNameFromFunction(node) : null
+    return matchesComponent(node) ? getPropsTypeNameFromFunction(node) : null
   }
 
   if (node.type === 'VariableDeclaration') {
     for (const declaration of node.declarations) {
       const fn = getComponentFunction(declaration.init)
 
-      if (fn && isComponent(fn)) {
+      if (fn && matchesComponent(fn)) {
         return getPropsTypeNameFromFunction(fn)
       }
     }
@@ -287,7 +287,7 @@ export const getComponentPropsTypeName = (node: ESTree.Node | null): string | nu
 
   const fn = getComponentFunction(node)
 
-  return fn && isComponent(fn) ? getPropsTypeNameFromFunction(fn) : null
+  return fn && matchesComponent(fn) ? getPropsTypeNameFromFunction(fn) : null
 }
 
 /** Unwrap an `export ...` statement to the declaration it wraps (or the statement itself). */
@@ -306,20 +306,20 @@ export const declaresComponent = (node: ESTree.Node | null): boolean => {
   }
 
   if (node.type === 'FunctionDeclaration') {
-    return isComponent(node)
+    return matchesComponent(node)
   }
 
   if (node.type === 'VariableDeclaration') {
     return node.declarations.some((declaration) => {
       const fn = getComponentFunction(declaration.init)
 
-      return fn ? isComponent(fn) : false
+      return fn ? matchesComponent(fn) : false
     })
   }
 
   const fn = getComponentFunction(node)
 
-  return fn ? isComponent(fn) : false
+  return fn ? matchesComponent(fn) : false
 }
 
 /**
@@ -334,14 +334,14 @@ export const getDeclaredComponentName = (node: ESTree.Node | null): string | nul
   }
 
   if (node.type === 'FunctionDeclaration') {
-    return isComponent(node) ? getComponentName(node) : null
+    return matchesComponent(node) ? getComponentName(node) : null
   }
 
   if (node.type === 'VariableDeclaration') {
     for (const declaration of node.declarations) {
       const fn = getComponentFunction(declaration.init)
 
-      if (fn && isComponent(fn)) {
+      if (fn && matchesComponent(fn)) {
         return getComponentName(fn)
       }
     }
@@ -351,7 +351,7 @@ export const getDeclaredComponentName = (node: ESTree.Node | null): string | nul
 
   const fn = getComponentFunction(node)
 
-  return fn && isComponent(fn) ? getComponentName(fn) : null
+  return fn && matchesComponent(fn) ? getComponentName(fn) : null
 }
 
 /** Whether any top-level statement in a program body declares a React component. */

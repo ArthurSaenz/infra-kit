@@ -61,7 +61,7 @@ const removeFlagsOf = (token: string): RemoveFlags => {
 }
 
 // Every flag token, not just the one after `rm` — catches `rm -f -r ./dist`. `-r` alone is routine.
-export const isForceRecursiveRemove = (argv: readonly string[]): boolean => {
+export const matchesForceRecursiveRemove = (argv: readonly string[]): boolean => {
   if (argv[0]?.toLowerCase() !== 'rm') return false
 
   const flags = argv
@@ -127,7 +127,7 @@ export const destructive: Guard = {
   name: 'destructive',
   scope: 'segment',
   check(command) {
-    if (isForceRecursiveRemove(argvAfterPrefix(command))) {
+    if (matchesForceRecursiveRemove(argvAfterPrefix(command))) {
       return { action: 'block', message: 'Blocked: recursive force-remove.' }
     }
 

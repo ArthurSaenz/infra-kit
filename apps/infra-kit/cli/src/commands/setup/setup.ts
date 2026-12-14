@@ -81,7 +81,7 @@ export interface PortlessServiceDeps {
 
 /**
  * The real seams: the link's and the node's from one `realPortlessStableDeps()` (a second evaluation of
- * `isGlobal` after the boot hook's — one `realpath` and one `.git` walk, nothing for a converge command),
+ * `hasGlobalBinary` after the boot hook's — one `realpath` and one `.git` walk, nothing for a converge command),
  * plus doctor's defaults for the service-target row — all but one. The daemon-age seam is a no-op: that
  * row is doctor's restart advisory, never a `service install` verdict, and answering it spawns `ps`.
  * `setup` asks the file, not the process table.
@@ -94,7 +94,7 @@ const realPortlessServiceDeps = (): PortlessServiceDeps => {
     node,
     target: {
       home: link.home,
-      isGlobal: link.isGlobal,
+      hasGlobalBinary: link.hasGlobalBinary,
       processStartTime: () => {
         return null
       },

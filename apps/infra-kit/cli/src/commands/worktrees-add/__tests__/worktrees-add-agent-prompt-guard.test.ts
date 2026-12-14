@@ -43,7 +43,7 @@ import { worktreesAdd } from '../worktrees-add'
 //
 // The third test is the counterweight, and it is load-bearing. `entry/program/register/worktrees.ts` maps the
 // CLI's `--yes` onto `confirmedCommand`, so a guard keyed on `confirmedCommand` rather
-// than `isAgentMode()` would silently stop `worktrees add --yes` prompting on a terminal —
+// than `hasAgentMode()` would silently stop `worktrees add --yes` prompting on a terminal —
 // fixing the agent direction by breaking the CLI one.
 
 /** Every command line the `$` mock answered — the git tripwire for the order tests. */
@@ -92,7 +92,7 @@ vi.mock('src/integrations/orca', () => {
     findOrcaRepo: vi.fn(),
     addOrcaRepo: vi.fn(),
     openOrcaWorktreeTerminal: vi.fn(),
-    isOrcaWorktreeListed: vi.fn(),
+    hasOrcaWorktreeListing: vi.fn(),
     createOrcaOpenPoll: vi.fn(),
     buildOrcaTerminalTitle: vi.fn().mockReturnValue('title'),
   }
@@ -217,7 +217,7 @@ describe('worktrees-add — the optional follow-up prompts under --agent', () =>
 
     // An agent's Bash tool can hand the CLI a TTY stdin (a pty-backed shell), so setting
     // isTTY here means an isTTY-keyed guard would NOT fire — the guard has to key on
-    // `isAgentMode()`.
+    // `hasAgentMode()`.
     setStdin(stdin, true)
     agentMode.source = 'flag'
 

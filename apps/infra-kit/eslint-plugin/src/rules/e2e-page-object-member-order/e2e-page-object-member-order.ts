@@ -3,7 +3,7 @@ import type * as ESTree from 'estree'
 
 import { attachedStart } from '../../utils/attached-comments'
 import { matchesAnyGlob } from '../../utils/path-match'
-import { isInE2ePackage } from '../../utils/playwright-call'
+import { liesInE2ePackage } from '../../utils/playwright-call'
 
 export interface Options {
   /** Globs; the rule is skipped for matching files. */
@@ -26,7 +26,7 @@ const GROUPS = ['field', 'constructor', 'getter', 'public method', 'private meth
 
 type Group = (typeof GROUPS)[number]
 
-const isPrivate = (member: TsMember): boolean => {
+const hasPrivateModifier = (member: TsMember): boolean => {
   return (
     member.accessibility === 'private' ||
     member.accessibility === 'protected' ||
@@ -47,7 +47,7 @@ const groupOf = (member: TsMember): Group => {
     return 'field'
   }
 
-  if (isPrivate(member)) {
+  if (hasPrivateModifier(member)) {
     return 'private method'
   }
 
@@ -158,7 +158,7 @@ export const e2ePageObjectMemberOrder: Rule.RuleModule = {
       return {}
     }
 
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { atomicWriteFileSync } from 'src/lib/constants'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import {
@@ -45,7 +45,7 @@ export const SCOPE_LABELS: Record<ConfigScope, string> = {
  * assertConfigKey('worktrees.openInOrca') // throws, naming the shallow merge
  */
 export const assertConfigKey = (key: string, operation: string): void => {
-  if (isAgentMode() && HUMAN_ONLY_KEYS.has(key)) {
+  if (hasAgentMode() && HUMAN_ONLY_KEYS.has(key)) {
     throw new StructuredRefusalError({ status: 'refused', agentMode: agentMode.source }, 2, {
       operation,
       remediation: `ask the human to run \`infra-kit ${operation} ${key} …\` in their own terminal`,
@@ -83,7 +83,7 @@ export const parseConfigValue = (raw: string): unknown => {
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -106,7 +106,7 @@ const readLayer = async (file: string): Promise<{ raw: string | null; data: Reco
     )
   }
 
-  if (!isRecord(parsed))
+  if (!hasRecordShape(parsed))
     throw new Error(`${tildify(file)} is not a JSON object — fix it with \`infra-kit config edit\`.`)
 
   return { raw, data: parsed }

@@ -22,7 +22,7 @@ import { INFRA_KIT_SESSION_VAR, getCacheRoot } from 'src/lib/constants'
 import { createLogLineFormatter } from './log-format.js'
 import type { LogLineFormatter } from './log-format.js'
 import type { LogLevel } from './render.js'
-import { isTerminalDead } from './terminal-liveness.js'
+import { hasDeadTerminal } from './terminal-liveness.js'
 
 /**
  * The un-patched `process.stdout.write`, reached through the PROTOTYPE rather than captured off the
@@ -44,7 +44,7 @@ const protoWrite = (): NodeJS.WriteStream['write'] => {
 /**
  * Write straight to the real stdout, bypassing any patch installed on the stream instance.
  *
- * Gated on {@link isTerminalDead}: once a stdio stream has emitted `'error'`, every further write to it is
+ * Gated on {@link hasDeadTerminal}: once a stdio stream has emitted `'error'`, every further write to it is
  * DROPPED. Always returns `true` — never `false`, never throws — so a caller can never read the drop as
  * backpressure.
  */
@@ -62,7 +62,7 @@ const protoWrite = (): NodeJS.WriteStream['write'] => {
 // and `signal-shutdown`). That is survivable — with `terminal-liveness` owning the `'error'` event, an
 // ungated write costs one extra tick, not a loop. The correctness rests entirely on owning that event.
 export const rawStdoutWrite = (chunk: string): boolean => {
-  if (isTerminalDead()) return true
+  if (hasDeadTerminal()) return true
 
   return protoWrite().call(process.stdout, chunk)
 }
@@ -74,7 +74,7 @@ export const rawStdoutWrite = (chunk: string): boolean => {
  * quietly moved it.
  */
 export const rawStderrWrite = (chunk: string): boolean => {
-  if (isTerminalDead()) return true
+  if (hasDeadTerminal()) return true
 
   return (Object.getPrototypeOf(process.stderr) as { write: NodeJS.WriteStream['write'] }).write.call(
     process.stderr,
@@ -185,7 +185,7 @@ const GC_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000
  * answers "alive"). A name that is not a pid at all is treated as dead, so a stray directory is still
  * collectable.
  */
-const isPidAlive = (name: string): boolean => {
+const hasLivePid = (name: string): boolean => {
   const pid = Number(name)
 
   if (!Number.isInteger(pid) || pid <= 0) return false
@@ -215,7 +215,7 @@ const gcOldLogDirs = (devRoot: string, now: number): void => {
     // file is created at boot. So a dev session left running over a long break looks a week old from the
     // moment it starts — and deleting it would unlink the very inodes it still holds open, whose writes
     // then succeed silently into nothing. Liveness answers the question age only guesses at.
-    if (isPidAlive(entry.name)) continue
+    if (hasLivePid(entry.name)) continue
 
     const dir = path.join(devRoot, entry.name)
 

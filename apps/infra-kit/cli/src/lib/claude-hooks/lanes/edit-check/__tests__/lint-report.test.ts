@@ -3,7 +3,7 @@
 // than what ESLint prints.
 import { describe, expect, it } from 'vitest'
 
-import { extractToolError, formatReport, isMissingConfig, parseEslintJson, splitTscBlocks } from '../lint-report'
+import { extractToolError, formatReport, hasMissingConfig, parseEslintJson, splitTscBlocks } from '../lint-report'
 
 describe('parseEslintJson', () => {
   it('parseEslintJson tolerates the real status-2 case and other non-JSON', () => {
@@ -139,11 +139,11 @@ describe('extractToolError / isMissingConfig', () => {
     expect(extractToolError('Oops! Something went wrong! :(\n\nESLint: 10.7.0\n')).toBeNull()
   })
 
-  it('isMissingConfig matches the literal captured stderr, and both spellings', () => {
-    expect(isMissingConfig(ESLINT_NO_CONFIG_STDERR)).toBe(true)
-    expect(isMissingConfig('ESLint could not find an eslint.config file.')).toBe(true)
-    expect(isMissingConfig(ESLINT_MODULE_NOT_FOUND_STDERR), 'a real failure is not a missing config').toBe(false)
-    expect(isMissingConfig('')).toBe(false)
+  it('hasMissingConfig matches the literal captured stderr, and both spellings', () => {
+    expect(hasMissingConfig(ESLINT_NO_CONFIG_STDERR)).toBe(true)
+    expect(hasMissingConfig('ESLint could not find an eslint.config file.')).toBe(true)
+    expect(hasMissingConfig(ESLINT_MODULE_NOT_FOUND_STDERR), 'a real failure is not a missing config').toBe(false)
+    expect(hasMissingConfig('')).toBe(false)
   })
 })
 

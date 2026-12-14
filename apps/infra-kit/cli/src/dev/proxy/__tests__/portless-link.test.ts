@@ -38,7 +38,7 @@ const deps = (fs: FakeLinkFs, overrides: Partial<EnsurePortlessLinkDeps> = {}): 
     resolveBin: () => {
       return BIN
     },
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return true
     },
     home: HOME,
@@ -49,7 +49,7 @@ const deps = (fs: FakeLinkFs, overrides: Partial<EnsurePortlessLinkDeps> = {}): 
 
 const nodeDeps = (fs: FakeNodeFs, overrides: Partial<EnsurePortlessNodeDeps> = {}): EnsurePortlessNodeDeps => {
   return {
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return true
     },
     home: HOME,
@@ -173,7 +173,7 @@ describe('ensurePortlessLink', () => {
     expect(
       ensurePortlessLink(
         deps(fs, {
-          isGlobal: () => {
+          hasGlobalBinary: () => {
             return false
           },
         }),
@@ -186,7 +186,7 @@ describe('ensurePortlessLink', () => {
   it('portless not resolvable → skipped-unresolved, before the global gate is even consulted', () => {
     const fs = fakeLinkFs()
 
-    const isGlobal = vi.fn(() => {
+    const hasGlobalBinary = vi.fn(() => {
       return true
     })
 
@@ -196,11 +196,11 @@ describe('ensurePortlessLink', () => {
           resolveBin: () => {
             return null
           },
-          isGlobal,
+          hasGlobalBinary,
         }),
       ),
     ).toEqual<PortlessLinkResult>({ kind: 'link', outcome: 'skipped-unresolved', target: null, link: LINK })
-    expect(isGlobal).not.toHaveBeenCalled()
+    expect(hasGlobalBinary).not.toHaveBeenCalled()
     expect(fs.calls).toEqual([])
   })
 
@@ -384,7 +384,7 @@ describe('bootPortlessLink', () => {
       bootPortlessLink(log, {
         ...convergedStable(),
         node: nodeDeps(fakeNodeFs(), {
-          isGlobal: () => {
+          hasGlobalBinary: () => {
             throw new Error('gate exploded')
           },
         }),
@@ -408,7 +408,7 @@ describe('bootPortlessLink', () => {
   it('with the real seams, from this checkout, both steps report skipped-local (a `.git` sits above node_modules)', () => {
     // The only real-disk case: `import.meta.url` is a file in this repo, so the `.git` walk refuses it.
     // This is also the guarantee that running the test suite never writes into the developer's
-    // ~/.infra-kit — the ONE outcome the unit lane must prove against the real `isGlobalInstall`.
+    // ~/.infra-kit — the ONE outcome the unit lane must prove against the real `hasGlobalInstall`.
     const log = vi.fn<PortlessLinkLog>()
 
     bootPortlessLink(log)
@@ -426,18 +426,18 @@ describe('bootPortlessLink', () => {
 })
 
 describe('realPortlessStableDeps', () => {
-  it('shares ONE memoised isGlobal between the link and the node: two steps, one realpath + .git walk', () => {
+  it('shares ONE memoised hasGlobalBinary between the link and the node: two steps, one realpath + .git walk', () => {
     const stable = realPortlessStableDeps()
 
-    expect(stable.node.isGlobal).toBe(stable.link.isGlobal)
+    expect(stable.node.hasGlobalBinary).toBe(stable.link.hasGlobalBinary)
 
     // The real gate is not injectable here, so the memo is proven by identity above and by cost below:
     // `realpathSync` is what the closure pays, and after the first answer it is never asked again.
     const realpath = vi.spyOn(fs, 'realpathSync')
 
-    stable.link.isGlobal()
-    stable.node.isGlobal()
-    stable.link.isGlobal()
+    stable.link.hasGlobalBinary()
+    stable.node.hasGlobalBinary()
+    stable.link.hasGlobalBinary()
 
     expect(realpath).toHaveBeenCalledTimes(1)
     realpath.mockRestore()

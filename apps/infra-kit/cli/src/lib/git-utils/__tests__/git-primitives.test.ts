@@ -5,8 +5,8 @@ import {
   deleteRemoteBranch,
   getCurrentBranch,
   getMainRepoRoot,
-  isInsideLinkedWorktree,
-  isWorkingTreeClean,
+  hasCleanWorkingTree,
+  liesInsideLinkedWorktree,
 } from 'src/lib/git-utils'
 
 // Controllable per-command git output. The mocked `$` dispatches on the command
@@ -86,27 +86,27 @@ describe('getCurrentBranch', () => {
   })
 })
 
-describe('isWorkingTreeClean', () => {
+describe('hasCleanWorkingTree', () => {
   it('returns true when porcelain output is empty', async () => {
     git.status = ''
 
-    await expect(isWorkingTreeClean()).resolves.toBe(true)
+    await expect(hasCleanWorkingTree()).resolves.toBe(true)
   })
 
   it('returns true when porcelain output is whitespace only', async () => {
     git.status = '\n'
 
-    await expect(isWorkingTreeClean()).resolves.toBe(true)
+    await expect(hasCleanWorkingTree()).resolves.toBe(true)
   })
 
   it('returns false when there are changes', async () => {
     git.status = ' M src/foo.ts\n?? new.ts\n'
 
-    await expect(isWorkingTreeClean()).resolves.toBe(false)
+    await expect(hasCleanWorkingTree()).resolves.toBe(false)
   })
 })
 
-describe('isInsideLinkedWorktree', () => {
+describe('liesInsideLinkedWorktree', () => {
   beforeEach(() => {
     git.toplevel = '/repo'
   })
@@ -115,14 +115,14 @@ describe('isInsideLinkedWorktree', () => {
     git.absoluteGitDir = '/repo/.git'
     git.commonDir = '.git'
 
-    await expect(isInsideLinkedWorktree()).resolves.toBe(false)
+    await expect(liesInsideLinkedWorktree()).resolves.toBe(false)
   })
 
   it('returns true in a linked worktree (git dir under .git/worktrees, differs from common dir)', async () => {
     git.absoluteGitDir = '/repo/.git/worktrees/release-v1.2.3'
     git.commonDir = '/repo/.git'
 
-    await expect(isInsideLinkedWorktree()).resolves.toBe(true)
+    await expect(liesInsideLinkedWorktree()).resolves.toBe(true)
   })
 })
 

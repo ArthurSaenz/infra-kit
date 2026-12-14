@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect } from 'vitest'
 
 import type { SpawnedRun } from 'src/__tests__/helpers/agent-cli-fixture'
 import { buildCliBundle } from 'src/__tests__/helpers/build-cli-bundle'
-import { isReadOnlyGhCall, makeReleaseRenameFixture } from 'src/__tests__/helpers/release-rename-fixture'
+import { makeReleaseRenameFixture, matchesReadOnlyGhCall } from 'src/__tests__/helpers/release-rename-fixture'
 import type {
   FakeJiraVersion,
   FakePr,
@@ -107,7 +107,7 @@ export const expectNothingMutated = (fixture: ReleaseRenameFixture, before: Stat
     .ghLog()
     .slice(before.ghCalls)
     .filter((argv) => {
-      return !isReadOnlyGhCall(argv)
+      return !matchesReadOnlyGhCall(argv)
     })
 
   expect(writes).toStrictEqual([])

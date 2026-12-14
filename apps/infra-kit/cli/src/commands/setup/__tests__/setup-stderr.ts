@@ -72,7 +72,7 @@ export const reportLines = (): string[] => {
 export const noPortless = (): PortlessServiceDeps => {
   const home = '/nowhere'
 
-  const isGlobal = (): boolean => {
+  const hasGlobalBinary = (): boolean => {
     return false
   }
 
@@ -81,12 +81,12 @@ export const noPortless = (): PortlessServiceDeps => {
       resolveBin: () => {
         return null
       },
-      isGlobal,
+      hasGlobalBinary,
       home,
       fs: fakeLinkFs(),
     },
     node: {
-      isGlobal,
+      hasGlobalBinary,
       home,
       execPath: '/opt/node/bin/node',
       version: process.version,
@@ -96,7 +96,7 @@ export const noPortless = (): PortlessServiceDeps => {
     },
     target: {
       home,
-      isGlobal,
+      hasGlobalBinary,
       exists: () => {
         return false
       },

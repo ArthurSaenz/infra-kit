@@ -51,7 +51,7 @@ const harness = (overrides: Partial<RunUpdateCheckDeps> = {}) => {
     writeCache: (cache) => {
       return writes.push(cache)
     },
-    isProcessAlive: () => {
+    hasRunningProcess: () => {
       return false
     },
     sleep: async () => {
@@ -278,7 +278,7 @@ describe('runUpdateCheck', () => {
 
     const { deps, spawnMock } = harness({
       parentPid: 4242,
-      isProcessAlive: () => {
+      hasRunningProcess: () => {
         const alive = aliveChecks[index] ?? false
 
         index += 1
@@ -309,7 +309,7 @@ describe('runUpdateCheck', () => {
 
     const { deps, spawnMock } = harness({
       parentPid: 4242,
-      isProcessAlive: () => {
+      hasRunningProcess: () => {
         return true
       },
       clock: () => {
@@ -570,7 +570,7 @@ describe('runUpdateCheck — plugin step', () => {
         let clockMs = NOW
 
         return {
-          isProcessAlive: () => {
+          hasRunningProcess: () => {
             return true
           },
           clock: () => {

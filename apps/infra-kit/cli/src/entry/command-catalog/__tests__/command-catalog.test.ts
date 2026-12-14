@@ -11,7 +11,7 @@ import {
   LOW_RISK_MUTATING_ALLOWLIST,
   commandCatalog,
   getMenuGroupEntries,
-  isLongRunningCommand,
+  matchesLongRunningCommand,
 } from '../command-catalog'
 import { resolveLeaf } from '../palette'
 
@@ -494,19 +494,19 @@ describe('command catalog — menu grouping', () => {
    * rather than a failure. Keyed by the SPACE-JOINED Commander path, which is what `postAction` is handed.
    */
   it('marks dev — and only dev — as long-running, keyed by its Commander path', () => {
-    expect(isLongRunningCommand('dev')).toBe(true)
+    expect(matchesLongRunningCommand('dev')).toBe(true)
 
     // Every other menu command does a unit of work and exits: it must still write its report.
     for (const path of allMenuPaths()) {
       if (path === 'dev') continue
 
-      expect(isLongRunningCommand(path), `"${path}" must not be long-running`).toBe(false)
+      expect(matchesLongRunningCommand(path), `"${path}" must not be long-running`).toBe(false)
     }
   })
 
   it('does not match an unknown path', () => {
-    expect(isLongRunningCommand('nope')).toBe(false)
-    expect(isLongRunningCommand('')).toBe(false)
+    expect(matchesLongRunningCommand('nope')).toBe(false)
+    expect(matchesLongRunningCommand('')).toBe(false)
   })
 
   /**
@@ -527,7 +527,7 @@ describe('command catalog — menu grouping', () => {
 
     expect(leaf, 'dev must be a registered top-level command').toBeDefined()
     expect(commandPath(leaf!)).toBe('dev')
-    expect(isLongRunningCommand(commandPath(leaf!))).toBe(true)
+    expect(matchesLongRunningCommand(commandPath(leaf!))).toBe(true)
   })
 
   // A group with no commands renders a dangling `— Label —` header over nothing. Cheap to assert once
@@ -632,24 +632,26 @@ describe('command catalog — the registered argument-form providers', () => {
   })
 
   // The field set is the second of the provider's two axes, and passing the wrong one is invisible
-  // in the shape tests (which construct their own providers). `isFormable` is the cheapest probe of
+  // in the shape tests (which construct their own providers). `canRenderForm` is the cheapest probe of
   // what each tool was actually wired with: it is pure and reads the field list directly.
   it('wires each tool with its own field set — only -selected has services, only the CI pair has version', () => {
-    expect(providerFor('gh-release-deploy-all')?.isFormable({ version: '1.2.5', env: 'dev' })).toBe(false)
-    expect(providerFor('gh-release-deploy-selected')?.isFormable({ version: '1.2.5', env: 'dev' })).toBe(true)
-    expect(providerFor('local-deploy-all')?.isFormable({ env: 'dev' })).toBe(false)
-    expect(providerFor('local-deploy-selected')?.isFormable({ env: 'dev', service: ['client-be'] })).toBe(false)
-    expect(providerFor('release-create')?.isFormable({})).toBe(true)
-    expect(providerFor('release-create')?.isFormable({ releases: [{ version: 'next', type: 'regular' }] })).toBe(false)
-    expect(providerFor('release-remove')?.isFormable({})).toBe(true)
-    expect(providerFor('release-remove')?.isFormable({ version: '1.2.5' })).toBe(false)
-    expect(providerFor('release-rename')?.isFormable({})).toBe(true)
-    expect(providerFor('release-rename')?.isFormable({ old: '1.2.5' })).toBe(false)
+    expect(providerFor('gh-release-deploy-all')?.canRenderForm({ version: '1.2.5', env: 'dev' })).toBe(false)
+    expect(providerFor('gh-release-deploy-selected')?.canRenderForm({ version: '1.2.5', env: 'dev' })).toBe(true)
+    expect(providerFor('local-deploy-all')?.canRenderForm({ env: 'dev' })).toBe(false)
+    expect(providerFor('local-deploy-selected')?.canRenderForm({ env: 'dev', service: ['client-be'] })).toBe(false)
+    expect(providerFor('release-create')?.canRenderForm({})).toBe(true)
+    expect(providerFor('release-create')?.canRenderForm({ releases: [{ version: 'next', type: 'regular' }] })).toBe(
+      false,
+    )
+    expect(providerFor('release-remove')?.canRenderForm({})).toBe(true)
+    expect(providerFor('release-remove')?.canRenderForm({ version: '1.2.5' })).toBe(false)
+    expect(providerFor('release-rename')?.canRenderForm({})).toBe(true)
+    expect(providerFor('release-rename')?.canRenderForm({ old: '1.2.5' })).toBe(false)
   })
 
   it('wires env-load with the config picker — formable only while config is missing or blank', () => {
-    expect(providerFor('env-load')?.isFormable({})).toBe(true)
-    expect(providerFor('env-load')?.isFormable({ config: '' })).toBe(true)
-    expect(providerFor('env-load')?.isFormable({ config: 'dev' })).toBe(false)
+    expect(providerFor('env-load')?.canRenderForm({})).toBe(true)
+    expect(providerFor('env-load')?.canRenderForm({ config: '' })).toBe(true)
+    expect(providerFor('env-load')?.canRenderForm({ config: 'dev' })).toBe(false)
   })
 })

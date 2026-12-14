@@ -2,7 +2,7 @@ export interface RestartSchedulerDeps {
   /** How long a key stays quiet before its work runs: a burst of saves collapses into one run. */
   debounceMs: number
   /** Once true, nothing is scheduled and an armed timer does nothing when it fires. */
-  isStopped: () => boolean
+  hasStopped: () => boolean
   /** A scheduled unit of work rejected. Reported, never thrown. */
   onError: (key: string, error: unknown) => void
 }
@@ -31,7 +31,7 @@ export class RestartScheduler {
   }
 
   /** Is a restart of every app pending? A change to any one app is then already covered by it. */
-  isAllPending(): boolean {
+  hasAllPending(): boolean {
     return this.timers.has(RestartScheduler.ALL_KEY)
   }
 
@@ -76,7 +76,7 @@ export class RestartScheduler {
    * reported through `onError`, never thrown.
    */
   debounce(key: string, work: () => Promise<void>): void {
-    if (this.deps.isStopped()) return
+    if (this.deps.hasStopped()) return
 
     const existing = this.timers.get(key)
 
@@ -84,7 +84,7 @@ export class RestartScheduler {
 
     const timer = setTimeout(() => {
       this.timers.delete(key)
-      if (this.deps.isStopped()) return
+      if (this.deps.hasStopped()) return
       work().catch((error: unknown) => {
         this.deps.onError(key, error)
       })

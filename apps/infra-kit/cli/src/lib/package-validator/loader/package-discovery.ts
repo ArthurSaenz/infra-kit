@@ -69,7 +69,7 @@ const expandGlob = async (projectRoot: string, pattern: string): Promise<string[
  * @example
  * isVendorPackage('/repo', '/repo/vendor/configs/eslint-config') // => true
  */
-export const isVendorPackage = (repoRoot: string, packageDir: string): boolean => {
+export const matchesVendorPackage = (repoRoot: string, packageDir: string): boolean => {
   return path.relative(repoRoot, packageDir).split(path.sep)[0] === 'vendor'
 }
 

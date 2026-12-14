@@ -77,7 +77,7 @@ export interface TerminalLivenessDeps {
 
 export interface TerminalLiveness {
   /** True once one of the owned streams has emitted a non-transient `'error'`. */
-  isDead: () => boolean
+  hasDied: () => boolean
   /** Detach the listeners and clear the latch. Production never calls it; it keeps tests hermetic. */
   uninstall: () => void
 }
@@ -92,7 +92,7 @@ let dead = false
  * Has an owned stdio stream failed? The gate `rawStdoutWrite` / `rawStderrWrite` consult before every raw
  * terminal write — and the discriminator the crash barrier uses to decide fatal-vs-survive.
  */
-export const isTerminalDead = (): boolean => {
+export const hasDeadTerminal = (): boolean => {
   return dead
 }
 
@@ -145,7 +145,7 @@ export const installTerminalLiveness = ({
   }
 
   return {
-    isDead: () => {
+    hasDied: () => {
       return dead
     },
     uninstall: () => {

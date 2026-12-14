@@ -191,7 +191,7 @@ const newHeadPrLinksVersion = (probe: RenameProbe): boolean => {
   })
 }
 
-const isDivergedRename = (probe: RenameProbe): boolean => {
+const hasDivergedRename = (probe: RenameProbe): boolean => {
   const status = probe.compareOldToNew
 
   return (status === 'diverged' || status === 'behind') && newHeadPrLinksVersion(probe)
@@ -210,7 +210,7 @@ export const classifyRemotePush = (probe: RenameProbe): PlaceResult => {
     return conflict(`${probe.oldBranch} is gone with no successor`)
   }
   if (newRemoteSha === null) return pending()
-  if (oldRemoteSha !== null && isDivergedRename(probe)) {
+  if (oldRemoteSha !== null && hasDivergedRename(probe)) {
     return conflict(`${probe.oldBranch} and ${probe.newBranch} have diverged`, mergeOldIntoNewRemediation(probe))
   }
   if (ownsNewRemote(probe)) return done()
@@ -341,7 +341,7 @@ const stepsIn = (places: RenamePlaces, state: PlaceState): RenameStep[] => {
 }
 
 /** Regressable and vacuous steps leave both sides; what is left of the done set must lead the order. */
-export const isPrefixConsistent = (places: RenamePlaces): boolean => {
+export const hasConsistentPrefix = (places: RenamePlaces): boolean => {
   const reducedOrder = STEP_ORDER.filter((step) => {
     return !REGRESSABLE_STEPS.has(step) && places[step].state !== 'vacuous'
   })
@@ -382,7 +382,7 @@ export const classifyRename = (probe: RenameProbe): RenameClassification => {
   if (probe.openOldPrs.length > 0 && probe.openNewPrs.length > 0 && places['remote-push'].state !== 'done') {
     return conflictResult(places, `${probe.oldBranch} and ${probe.newBranch} both have open PRs before the push`)
   }
-  if (!isPrefixConsistent(places)) return conflictResult(places, INCONSISTENT_STATE_REASON)
+  if (!hasConsistentPrefix(places)) return conflictResult(places, INCONSISTENT_STATE_REASON)
 
   const doneSteps = stepsIn(places, 'done')
   const pendingSteps = stepsIn(places, 'pending')
@@ -394,7 +394,7 @@ export const classifyRename = (probe: RenameProbe): RenameClassification => {
 }
 
 /** The release is still discoverable: an open old PR, or the marked close plus exactly one successor. */
-export const isActive = (probe: RenameProbe, places: RenamePlaces): boolean => {
+export const hasActiveRename = (probe: RenameProbe, places: RenamePlaces): boolean => {
   return probe.openOldPrs.length === 1 || (places['pr-close'].state === 'done' && probe.openNewPrs.length === 1)
 }
 

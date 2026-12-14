@@ -30,7 +30,7 @@ const loopbackHostname = (host: string | undefined): string | null => {
  * probe (`Accept: text/x-vite-ping`) are not navigations and pass untouched. portless keeps the browser's
  * `Host` (the `*.localhost` alias) when it forwards, so a request that came through the alias never matches.
  */
-export const isLoopbackNavigation = (req: IncomingMessage): boolean => {
+export const matchesLoopbackNavigation = (req: IncomingMessage): boolean => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false
   if (!req.headers.accept?.includes('text/html')) return false
 
@@ -80,7 +80,7 @@ page is not what e2e tests see.</p>
  */
 export const createLoopbackGuard = (mode: LoopbackGuardMode) => {
   return (req: IncomingMessage, res: ServerResponse, next: Next): void => {
-    if (!isLoopbackNavigation(req)) {
+    if (!matchesLoopbackNavigation(req)) {
       next()
 
       return

@@ -5,7 +5,7 @@ import {
   getCurrentBranch,
   getProjectRoot,
   getWorkingTreeStatus,
-  isInsideLinkedWorktree,
+  liesInsideLinkedWorktree,
   listWorktrees,
 } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
@@ -145,7 +145,7 @@ export const assertBaseBranchSwitchable = async (args: AssertBaseBranchSwitchabl
 export const assertManagementContext = async (args: AssertManagementContextArgs): Promise<void> => {
   const { operation } = args
 
-  if (await isInsideLinkedWorktree()) {
+  if (await liesInsideLinkedWorktree()) {
     throw new OperationError(undefined, {
       operation,
       remediation: 'run this from the main repository checkout, not a linked git worktree',

@@ -1,4 +1,4 @@
-import { describeForeign, isForeign } from './health-probe.js'
+import { describeForeign, matchesForeignAnswer } from './health-probe.js'
 import type { ProbeOutcome, ProbeTarget } from './health-probe.js'
 import type { HealthState } from './render.js'
 
@@ -98,7 +98,7 @@ export class HealthLedger {
       return
     }
 
-    if (isForeign(outcome) && target.kind === 'ui') {
+    if (matchesForeignAnswer(outcome) && target.kind === 'ui') {
       entry.foreignStreak += 1
       entry.unverified = entry.foreignStreak >= threshold
       if (entry.foreignStreak === threshold) {

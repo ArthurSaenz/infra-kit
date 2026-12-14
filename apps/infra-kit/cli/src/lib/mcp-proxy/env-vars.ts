@@ -6,7 +6,7 @@ import {
   ENV_LOAD_ROOT_FILE,
   INFRA_KIT_SESSION_VAR,
   getCacheRoot,
-  isInEnvLoadScope,
+  liesInEnvLoadScope,
   parseVarsFromEnvFile,
 } from 'src/lib/constants'
 
@@ -62,7 +62,7 @@ const pick = (fileVars: Record<string, string>, name: string): string => {
  */
 export const readListedVars = (names: readonly string[], filePath: string = resolveEnvFilePath()): ProxyVars | null => {
   // Another repo's load must not configure this repo's MCP server; the inherited environment still can.
-  const fileVars = isInEnvLoadScope(path.join(path.dirname(filePath), ENV_LOAD_ROOT_FILE), process.cwd())
+  const fileVars = liesInEnvLoadScope(path.join(path.dirname(filePath), ENV_LOAD_ROOT_FILE), process.cwd())
     ? parseVarsFromEnvFile(filePath)
     : {}
 

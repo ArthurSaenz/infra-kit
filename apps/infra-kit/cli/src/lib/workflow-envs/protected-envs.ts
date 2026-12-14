@@ -53,7 +53,7 @@ export interface ProtectedEnvAccess {
 export const PROTECTED_ENV_DENIED: ProtectedEnvAccess = { allowed: false, reason: 'disallow' }
 
 /** Whether an environment is delivery-shaped by default, before any project opt-out. */
-export const isProtectedEnv = (env: string): boolean => {
+export const matchesProtectedEnv = (env: string): boolean => {
   return DEFAULT_PROTECTED_ENVS.includes(env)
 }
 
@@ -85,8 +85,8 @@ const SHARED_ENVS = ['dev', 'stage']
 // prose be derived to avoid. Extracted rather than inlined so the resolution stays testable:
 // asserting `assertCleanTreeForSharedEnv({ isShared: true, … })` hand-passes the value under test and
 // passes whether or not the bug exists.
-export const isSharedEnv = (env: string): boolean => {
-  return SHARED_ENVS.includes(env) || isProtectedEnv(env)
+export const matchesSharedEnv = (env: string): boolean => {
+  return SHARED_ENVS.includes(env) || matchesProtectedEnv(env)
 }
 
 /**
@@ -100,7 +100,7 @@ export const deployableEnvs = (options: string[], access: ProtectedEnvAccess = P
   if (access.allowed) return options
 
   return options.filter((env) => {
-    return !isProtectedEnv(env)
+    return !matchesProtectedEnv(env)
   })
 }
 
@@ -122,7 +122,7 @@ export const assertDeployable = (
   access: ProtectedEnvAccess = PROTECTED_ENV_DENIED,
 ): void => {
   if (access.allowed) return
-  if (!isProtectedEnv(env)) return
+  if (!matchesProtectedEnv(env)) return
 
   // Structured (exit 2, nothing ran): the agent that reads it needs the env named and the fact that no
   // flag of its own opens this door — it is an agent-side withholding, not a transport one.

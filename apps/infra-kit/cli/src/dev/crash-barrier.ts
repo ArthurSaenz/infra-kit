@@ -44,7 +44,7 @@ export interface CrashBarrierDeps {
    * socket that hung up throws `EPIPE` too, so a code-sniff would let ONE user closing a browser tab
    * mid-request kill the entire dev session — the very fragility the barrier exists to remove, re-armed.
    */
-  isTerminalDead?: () => boolean
+  hasDeadTerminal?: () => boolean
   /**
    * File the fault where it can still be READ once the terminal cannot be written to. The dev entry routes
    * this into the log sink; the default falls back to the guarded stderr write, which may itself be lost —
@@ -52,7 +52,7 @@ export interface CrashBarrierDeps {
    */
   fileFault?: (event: FaultEvent, error: unknown) => void
   /**
-   * Terminate the session because stdio is gone. Reached ONLY when {@link isTerminalDead} is true: a fault
+   * Terminate the session because stdio is gone. Reached ONLY when {@link hasDeadTerminal} is true: a fault
    * reported onto a dead stream is what produced the fault, and surviving it means spinning forever.
    * Defaults to a force-reap of the descendant groups (they hold the dev ports) plus `process.exit`.
    */
@@ -149,7 +149,7 @@ export interface CrashBarrierHandle {
  * exit, so a single escaped async path in an in-process backend handler no longer tears the whole dev
  * session down. The handler never rethrows — rethrowing would re-arm the very termination this prevents.
  *
- * The ONE exception is {@link CrashBarrierDeps.isTerminalDead}: when our own stdio can no longer be
+ * The ONE exception is {@link CrashBarrierDeps.hasDeadTerminal}: when our own stdio can no longer be
  * written to, "report it loudly and survive" is not resilience, it is the loop — the report goes to the
  * dead stream, fails, and comes straight back here. So on that path the fault is FILED (never printed) and
  * the session exits. This is a backstop, not the fix: `terminal-liveness` already initiates the same
@@ -165,7 +165,7 @@ export interface CrashBarrierHandle {
 export const registerCrashBarrier = ({
   onFault = defaultOnFault,
   register = defaultRegister,
-  isTerminalDead = () => {
+  hasDeadTerminal = () => {
     return false
   },
   fileFault = defaultFileFault,
@@ -184,7 +184,7 @@ export const registerCrashBarrier = ({
         return
       }
 
-      if (isTerminalDead()) {
+      if (hasDeadTerminal()) {
         fileFault(event, error)
         // The reason names the CHANNEL, not a story: the errno-bearing reason comes from the liveness
         // listener; here all we honestly know is that a fault arrived while stdio was already unwritable.

@@ -20,7 +20,7 @@ export const delayAfter = (failures: number): number => {
 
 type Outcome = { kind: 'fresh'; snapshot: AtlasSnapshot; etag: string | null } | { kind: 'same' } | { kind: 'failed' }
 
-const isSnapshot = (body: unknown): body is AtlasSnapshot => {
+const hasSnapshotShape = (body: unknown): body is AtlasSnapshot => {
   return typeof body === 'object' && body !== null && 'revision' in body && 'sites' in body
 }
 
@@ -36,7 +36,9 @@ const fetchOnce = async (fetch: PollFetch, etag: string | null): Promise<Outcome
 
     const body = await response.json()
 
-    return isSnapshot(body) ? { kind: 'fresh', snapshot: body, etag: response.headers.get('ETag') } : { kind: 'failed' }
+    return hasSnapshotShape(body)
+      ? { kind: 'fresh', snapshot: body, etag: response.headers.get('ETag') }
+      : { kind: 'failed' }
   } catch {
     return { kind: 'failed' }
   }
@@ -61,7 +63,7 @@ export const createPoller = (deps: PollerDeps): Poller => {
   }
 
   const schedule = (ms: number): void => {
-    if (stopped || deps.visibility.isHidden()) return
+    if (stopped || deps.visibility.hasHiddenDocument()) return
     timer = deps.timers.setTimeout(tick, ms)
   }
 
@@ -115,7 +117,7 @@ export const createPoller = (deps: PollerDeps): Poller => {
   }
 
   const onVisibility = (): void => {
-    if (deps.visibility.isHidden()) {
+    if (deps.visibility.hasHiddenDocument()) {
       cancelTimer()
 
       return
@@ -129,7 +131,7 @@ export const createPoller = (deps: PollerDeps): Poller => {
       if (!stopped) return
       stopped = false
       unsubscribe = deps.visibility.subscribe(onVisibility)
-      if (!deps.visibility.isHidden()) void tick()
+      if (!deps.visibility.hasHiddenDocument()) void tick()
     },
     stop: () => {
       stopped = true
@@ -145,7 +147,7 @@ const createBrowserPoller = (onChange: (state: PollerState) => void): Poller => 
   return createPoller({
     fetch: httpGet,
     visibility: {
-      isHidden: () => {
+      hasHiddenDocument: () => {
         return document.visibilityState === 'hidden'
       },
       subscribe: (listener) => {

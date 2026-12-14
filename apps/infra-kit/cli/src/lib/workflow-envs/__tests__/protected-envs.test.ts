@@ -4,7 +4,7 @@ import { agentMode } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 
-import { DEFAULT_PROTECTED_ENVS, assertDeployable, deployableEnvs, isProtectedEnv } from '../protected-envs'
+import { DEFAULT_PROTECTED_ENVS, assertDeployable, deployableEnvs, matchesProtectedEnv } from '../protected-envs'
 
 describe('dEFAULT_PROTECTED_ENVS / isProtectedEnv', () => {
   it('is exactly [prod]', () => {
@@ -12,12 +12,12 @@ describe('dEFAULT_PROTECTED_ENVS / isProtectedEnv', () => {
   })
 
   it('flags prod as protected', () => {
-    expect(isProtectedEnv('prod')).toBe(true)
+    expect(matchesProtectedEnv('prod')).toBe(true)
   })
 
   it('does not flag stage or dev as protected', () => {
-    expect(isProtectedEnv('stage')).toBe(false)
-    expect(isProtectedEnv('dev')).toBe(false)
+    expect(matchesProtectedEnv('stage')).toBe(false)
+    expect(matchesProtectedEnv('dev')).toBe(false)
   })
 })
 

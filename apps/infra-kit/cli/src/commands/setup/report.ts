@@ -125,7 +125,7 @@ const countSummary = (entries: readonly InitEntry[]): string => {
  * The shell step's only routine entry is the activation reminder, which `setup` prints once as its last
  * line. Repeating it in the row would print it twice, so the row points at it instead.
  */
-const isReminder = (entry: InitEntry): boolean => {
+const matchesReminder = (entry: InitEntry): boolean => {
   return entry.message === SHELL_ACTIVATION_REMINDER
 }
 
@@ -156,13 +156,13 @@ const initStepRow = (step: InitStepName, entries: readonly InitEntry[]): RunRow 
     .map(entryText)
 
   const summarised = entries.filter((entry) => {
-    return !NOTE_STATUSES.has(initEntryStatus(entry.outcome)) && !isReminder(entry)
+    return !NOTE_STATUSES.has(initEntryStatus(entry.outcome)) && !matchesReminder(entry)
   })
 
   const row: RunRow = {
     name: step,
     status: worstStatus(statuses),
-    message: summaryMessage(summarised, entries.some(isReminder)),
+    message: summaryMessage(summarised, entries.some(matchesReminder)),
   }
 
   return notes.length > 0 ? { ...row, notes } : row

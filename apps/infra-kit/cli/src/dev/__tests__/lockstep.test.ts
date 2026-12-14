@@ -1,7 +1,7 @@
 import configPackageJson from '@slip-stream-kit/config/package.json' with { type: 'json' }
 import { describe, expect, it } from 'vitest'
 
-import { HELPER_PACKAGES, isBelowVersion } from 'src/dev/helper-version-floor'
+import { HELPER_PACKAGES, hasVersionBelow } from 'src/dev/helper-version-floor'
 
 import cliPackageJson from '../../../package.json' with { type: 'json' }
 
@@ -40,7 +40,7 @@ describe('infra-kit / @slip-stream-kit/config lockstep', () => {
   it('keeps the floor at or below the version actually shipped', () => {
     expect(configFloor, `no floor registered for ${CONFIG_PACKAGE}`).toBeDefined()
     expect(
-      isBelowVersion(configPackageJson.version, configFloor ?? '0.0.0'),
+      hasVersionBelow(configPackageJson.version, configFloor ?? '0.0.0'),
       `the floor (${configFloor}) is ABOVE the ${CONFIG_PACKAGE} version being shipped (${configPackageJson.version}), so every consumer that installs this release would be refused at startup by the very guard meant to protect them`,
     ).toBe(false)
   })

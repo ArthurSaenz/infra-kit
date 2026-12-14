@@ -1,4 +1,4 @@
-import { isAgentMode } from 'src/lib/agent-mode'
+import { hasAgentMode } from 'src/lib/agent-mode'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 
 import { PROTECTED_ENV_DENIED } from './protected-envs'
@@ -21,7 +21,7 @@ import type { ProtectedEnvAccess } from './protected-envs'
 // Refusing a protected env on a config we cannot read is correct; turning every deploy into a
 // config-parse error is not — and `getInfraKitConfig` genuinely throws for a missing file.
 //
-// `isAgentMode()` is called INSIDE this function on purpose. `agentMode` is a mutable object read at
+// `hasAgentMode()` is called INSIDE this function on purpose. `agentMode` is a mutable object read at
 // call time, and the source is assigned in the CLI's `preAction` hook, which runs after this module
 // is imported. Hoisting the read to module
 // scope — `const inAgent = agentMode.source !== null` at the top — would freeze `false` and silently
@@ -37,7 +37,7 @@ export const resolveProtectedEnvAccess = async (): Promise<ProtectedEnvAccess> =
 
   if (setting === 'disallow') return PROTECTED_ENV_DENIED
 
-  if (setting === 'cli-only' && isAgentMode()) {
+  if (setting === 'cli-only' && hasAgentMode()) {
     return { allowed: false, reason: 'agent-blocked' }
   }
 

@@ -38,7 +38,7 @@ import type { ArgumentFormProvider } from 'src/types'
 export const HINT_BUDGET_MS = 2_500
 
 /** A plain object — not an array, not `null`, not a primitive. */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -93,11 +93,11 @@ export const createReleaseFormProvider = (options: { hintBudgetMs?: number } = {
     message:
       'Choose the release to cut. Nothing runs yet: the confirm gate follows, and the agent will show you the resolved arguments to approve.',
 
-    isFormable: (params: unknown): boolean => {
+    canRenderForm: (params: unknown): boolean => {
       // The CLI action collapses an empty input list to `undefined` (program.ts), so the empty-array
       // clause serves unit tests and direct callers only.
       return (
-        isRecord(params) &&
+        hasRecordShape(params) &&
         (params.releases === undefined || (Array.isArray(params.releases) && params.releases.length === 0))
       )
     },
@@ -164,7 +164,7 @@ export const createReleaseFormProvider = (options: { hintBudgetMs?: number } = {
       const id = classifyReleaseToken(token)
 
       return {
-        ...(isRecord(params) ? params : {}),
+        ...(hasRecordShape(params) ? params : {}),
         releases: [
           {
             ...id,

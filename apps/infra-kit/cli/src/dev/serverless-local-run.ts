@@ -40,7 +40,7 @@ export interface IServerConfig {
 }
 
 /** True when a listen error is a port-already-in-use (`EADDRINUSE`) failure. */
-const isAddressInUse = (error: unknown): boolean => {
+const hasAddressInUse = (error: unknown): boolean => {
   return (error as { code?: string } | null)?.code === 'EADDRINUSE'
 }
 
@@ -78,7 +78,7 @@ const resolveLambdaTimeoutMs = (): number => {
  * dev logger so the line stays terminal-readable). Mirrors the env-reader precedent
  * of {@link resolveLambdaTimeoutMs}.
  */
-const isRequestLogEnabled = (): boolean => {
+const hasRequestLogEnabled = (): boolean => {
   return process.env.DEV_SERVER_REQUEST_LOG === '1'
 }
 
@@ -137,7 +137,7 @@ export class ServerlessLocalRun implements BackendRunner {
     // legacy env-gated raw stdout line (standalone use). Registered only when at least one is on.
     const onRequestLog = this.serverConfig.onRequestLog
 
-    if (isRequestLogEnabled() || onRequestLog) {
+    if (hasRequestLogEnabled() || onRequestLog) {
       this.server.addHook(
         'onResponse',
         async (request: { method: string; url: string }, reply: { statusCode: number; elapsedTime: number }) => {
@@ -146,7 +146,7 @@ export class ServerlessLocalRun implements BackendRunner {
           const requestPath = request.url.split('?')[0] ?? request.url
 
           onRequestLog?.({ method: request.method, path: requestPath, status: reply.statusCode, ms })
-          if (isRequestLogEnabled()) {
+          if (hasRequestLogEnabled()) {
             process.stdout.write(`${request.method} ${request.url} → ${reply.statusCode} ${ms}ms\n`)
           }
         },
@@ -200,7 +200,7 @@ export class ServerlessLocalRun implements BackendRunner {
 
         return this.readBoundPort()
       } catch (error) {
-        if (!isAddressInUse(error)) {
+        if (!hasAddressInUse(error)) {
           throw error
         }
       }

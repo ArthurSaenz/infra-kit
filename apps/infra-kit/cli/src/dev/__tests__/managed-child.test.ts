@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   collectDoomedGroups,
   collectForceReapTargets,
-  isChildOf,
+  descendsFrom,
   killDescendantGroupsNow,
   parseProcRows,
   reapSnapshot,
@@ -178,23 +178,23 @@ describe('collectForceReapTargets', () => {
  * Is `pid` a real, running process? Deliberately NOT `process.kill(pid, 0)` — that succeeds
  * against a SIGKILLed-but-unreaped zombie, so it would report a corpse as alive.
  */
-describe('isChildOf', () => {
+describe('descendsFrom', () => {
   const rows = [
     { pid: 10, ppid: 7, pgid: 10 },
     { pid: 20, ppid: 10, pgid: 20 },
   ]
 
   it('accepts a live direct child', () => {
-    expect(isChildOf(10, 7, rows)).toBe(true)
+    expect(descendsFrom(10, 7, rows)).toBe(true)
   })
 
   it('rejects a recycled pid whose parent is someone else — the TOCTOU reuse guard', () => {
-    expect(isChildOf(10, 999, rows)).toBe(false)
+    expect(descendsFrom(10, 999, rows)).toBe(false)
   })
 
   it('rejects a grandchild and a pid that no longer exists', () => {
-    expect(isChildOf(20, 7, rows)).toBe(false)
-    expect(isChildOf(404, 7, rows)).toBe(false)
+    expect(descendsFrom(20, 7, rows)).toBe(false)
+    expect(descendsFrom(404, 7, rows)).toBe(false)
   })
 })
 

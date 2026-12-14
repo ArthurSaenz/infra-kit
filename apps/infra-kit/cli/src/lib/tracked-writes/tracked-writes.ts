@@ -8,7 +8,7 @@
  * upgrade — nobody is there to commit the hunk, and it would land on whatever branch the checkout is on.
  * A withheld write is reported with the command a human runs, never dropped silently.
  */
-import { isCI } from 'src/lib/agent-mode'
+import { hasCiEnv } from 'src/lib/agent-mode'
 
 /**
  * Set by `setup --unattended`. `setup`'s own writers read this flag alone: an explicit setup in CI
@@ -20,5 +20,5 @@ export const trackedWrites = { withheld: false }
 
 /** The loader's gate on its silent on-read rewrite, which CI withholds too. */
 export const trackedWritesWithheld = (): boolean => {
-  return trackedWrites.withheld || isCI()
+  return trackedWrites.withheld || hasCiEnv()
 }

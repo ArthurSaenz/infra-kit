@@ -6,23 +6,28 @@ import process from 'node:process'
 import { z } from 'zod'
 import { $ } from 'zx'
 
-import { isHeadless } from 'src/lib/agent-mode'
+import { runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, refuseUnconfirmed } from 'src/lib/command-echo'
 import { createDeployFormProvider } from 'src/lib/deploy-form'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { getCurrentBranch, getProjectRoot, isWorkingTreeClean } from 'src/lib/git-utils'
+import { getCurrentBranch, getProjectRoot, hasCleanWorkingTree } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { pickEnv } from 'src/lib/prompts/env-picker'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'
-import { deployableEnvs, isSharedEnv, readWorkflowEnvOptions, resolveProtectedEnvAccess } from 'src/lib/workflow-envs'
+import {
+  deployableEnvs,
+  matchesSharedEnv,
+  readWorkflowEnvOptions,
+  resolveProtectedEnvAccess,
+} from 'src/lib/workflow-envs'
 import { defineMcpTool, textContent } from 'src/types'
 import type { ArgumentFormProvider } from 'src/types'
 
 import { buildDeployEnv, contractRecord, formatContract } from './deploy-env'
 import type { BuildEnvResult } from './deploy-env'
 import { runPreflight } from './preflight'
-import { discoverServices, eligibleServices, isEligible, orderForDeploy, resolveProject } from './service-discovery'
+import { canDeployTo, discoverServices, eligibleServices, orderForDeploy, resolveProject } from './service-discovery'
 import type { DeployService } from './service-discovery'
 
 /** The workflow whose `environment` choices seed the picker. Advisory only — `--env` always wins. */
@@ -121,7 +126,7 @@ const confirmTarget = async (args: {
   // The local confirm site speaks the same `confirmation_required` shape as `confirmOrExit`: an agent
   // gets the plan (which env, which services, which AWS account the shell is authenticated to) and
   // the argv that confirms. The caller gates this on `!confirmedCommand`, so `--yes` never reaches it.
-  if (isHeadless()) refuseUnconfirmed(message, { env, services: names, accountId, shared: isShared })
+  if (runsHeadless()) refuseUnconfirmed(message, { env, services: names, accountId, shared: isShared })
 
   if (!isShared) {
     return withEscape(
@@ -250,7 +255,7 @@ const assertServicesUsable = (args: { names: string[]; services: DeployService[]
   const forbidden = names.filter((name) => {
     const entry = known.get(name)
 
-    return entry !== undefined && !isEligible(entry, env)
+    return entry !== undefined && !canDeployTo(entry, env)
   })
 
   if (forbidden.length > 0) {
@@ -394,12 +399,12 @@ const runLocalDeploy = async (args: LocalDeployArgs, selection: Selection) => {
     }
   }
 
-  const isShared = isSharedEnv(selectedEnv)
+  const isShared = matchesSharedEnv(selectedEnv)
   const branch = await getCurrentBranch()
   const sha = (await $`git rev-parse HEAD`.quiet()).stdout.trim()
   // Resolved once and used twice — the contract label and the preflight gate must agree about the
   // tree, or a deploy could be refused as dirty while shipping a bundle labelled clean.
-  const isClean = await isWorkingTreeClean()
+  const isClean = await hasCleanWorkingTree()
   const built = buildDeployEnv({ env: selectedEnv, branch, sha, isClean })
 
   if (printEnv) {

@@ -2,11 +2,11 @@ import { z } from 'zod'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
@@ -46,7 +46,7 @@ interface WorktreeManagementArgs extends RequiredConfirmedOptionArg {
  * explicitly via `versions`. No-op for a human at a TTY.
  */
 const assertAgentRemovalInput = (input: { all?: boolean; versions?: string; feature?: string }): void => {
-  if (!isAgentMode()) return
+  if (!hasAgentMode()) return
 
   // Structured (exit 2, nothing ran): an agent reads `refused` as "this door is closed here" and
   // `argument_required` as "re-run with --versions".
@@ -289,7 +289,7 @@ export const worktreesRemove = async (options: WorktreeManagementArgs) => {
     // A cancelled prompt (Ctrl-C / Esc) or a declined confirm is a user back-out, not a failure: let it
     // reach the top-level boundary untouched so it exits cleanly, instead of being
     // logged as an error with a misleading remediation.
-    if (isPromptCancellation(error) || isCommandDeclined(error)) throw error
+    if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) throw error
 
     // Our own guard failures (unmatched target, `--all` under `--agent`) already carry an actionable
     // remediation;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildTargetPlan, diffEntry, isVendoredTarget, recoveryArgv, resolveCopyEntry } from 'src/lib/vendor/sync'
+import { buildTargetPlan, diffEntry, matchesVendoredTarget, recoveryArgv, resolveCopyEntry } from 'src/lib/vendor/sync'
 import type { SourceFacts, TargetFacts } from 'src/lib/vendor/sync'
 
 import type { Fingerprint, SourceEntryFacts, SourceFile, TargetEntryFacts } from '../types'
@@ -206,9 +206,9 @@ describe('diffEntry — excludes', () => {
 
 describe('vendored inference', () => {
   it('marks entries under vendor/ as vendored and everything else as not', () => {
-    expect(isVendoredTarget('vendor/configs')).toBe(true)
-    expect(isVendoredTarget('.claude')).toBe(false)
-    expect(isVendoredTarget('vendorish/configs')).toBe(false)
+    expect(matchesVendoredTarget('vendor/configs')).toBe(true)
+    expect(matchesVendoredTarget('.claude')).toBe(false)
+    expect(matchesVendoredTarget('vendorish/configs')).toBe(false)
     expect(resolveCopyEntry({ path: 'tools/configs', target: 'vendor/configs' }).vendored).toBe(true)
   })
 

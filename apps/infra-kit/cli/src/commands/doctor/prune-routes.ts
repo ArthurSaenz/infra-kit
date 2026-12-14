@@ -132,7 +132,7 @@ const defaultReadCommands = (): string[] => {
  * Fails CLOSED: if `ps` cannot be read we report `true` — "a runner might be up" — so an unreadable process
  * table withholds the prune instead of authorising it.
  */
-export const isDevSessionRunning = (readCommands: () => string[] = defaultReadCommands): boolean => {
+export const hasRunningDevSession = (readCommands: () => string[] = defaultReadCommands): boolean => {
   try {
     return readCommands().some(looksLikeDevRunner)
   } catch {

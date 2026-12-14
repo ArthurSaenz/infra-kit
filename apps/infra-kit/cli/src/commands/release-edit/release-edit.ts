@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { getReleasePRsWithInfo, updateReleasePRBody } from 'src/integrations/gh'
 import { buildJiraVersionUrl, findVersionByName, loadJiraConfig, updateJiraVersion } from 'src/integrations/jira'
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -214,12 +214,12 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
 
   const anyFlag = descriptionArg !== undefined || wantedDate !== undefined
 
-  // Keyed on `isHeadless()`, not `isAgentMode()` like the `release-create` precedent: that site
+  // Keyed on `runsHeadless()`, not `hasAgentMode()` like the `release-create` precedent: that site
   // pre-empts a whole wizard, whereas this one pre-empts field prompts that themselves refuse on
-  // `isHeadless()` — so `--json` without a field must be caught here too, or it would reach
+  // `runsHeadless()` — so `--json` without a field must be caught here too, or it would reach
   // `promptDescription` and get the one-flag remediation. Placed after branch + Jira resolution so a
   // missing version or PR still gets its own `OperationError` first.
-  if (!anyFlag && isHeadless()) {
+  if (!anyFlag && runsHeadless()) {
     throw new StructuredRefusalError(
       { status: 'argument_required', argument: 'description', agentMode: agentMode.source },
       2,

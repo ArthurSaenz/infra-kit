@@ -48,7 +48,7 @@ export const DEFAULT_INDENT = '  '
 
 export type JsonObject = Record<string, unknown>
 
-export const isPlainObject = (value: unknown): value is JsonObject => {
+export const hasPlainObjectShape = (value: unknown): value is JsonObject => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -66,8 +66,8 @@ export const isPlainObject = (value: unknown): value is JsonObject => {
  * isInfraKitServerEntry({ command: 'node', args: ['./node_modules/infra-kit/dist/mcp.js'] }) // => true
  * isInfraKitServerEntry({ command: 'ik-mcp', args: ['--name', 'infra-kit-x'] }) // => false
  */
-export const isInfraKitServerEntry = (value: unknown): boolean => {
-  if (!isPlainObject(value)) return false
+export const matchesInfraKitServerEntry = (value: unknown): boolean => {
+  if (!hasPlainObjectShape(value)) return false
 
   const { command, args } = value
 
@@ -166,14 +166,14 @@ export const inspectLegacyMcpRegistration = (projectRoot: string): McpRegistrati
 
   const parsed = parseJson(read.raw)
 
-  if (!isPlainObject(parsed) || !isPlainObject(parsed[SERVERS_KEY])) return { kind: 'unparseable' }
+  if (!hasPlainObjectShape(parsed) || !hasPlainObjectShape(parsed[SERVERS_KEY])) return { kind: 'unparseable' }
 
   const servers = parsed[SERVERS_KEY]
 
   if (MARKETPLACE_NAME in servers) return { kind: 'stale' }
 
   const misfiled = Object.keys(servers).find((key) => {
-    return isInfraKitServerEntry(servers[key])
+    return matchesInfraKitServerEntry(servers[key])
   })
 
   return misfiled === undefined ? { kind: 'absent' } : { kind: 'wrong-key', key: misfiled }

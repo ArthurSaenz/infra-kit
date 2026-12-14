@@ -31,7 +31,7 @@ export const jsonEnvelopeShape = {
  */
 export const jsonOutput = { enabled: false, command: '' }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+const hasPlainObjectShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -44,7 +44,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
  * withEnvelope({ version: '1.2.3' }) // => { schemaVersion: 1, command: 'version', version: '1.2.3' }
  */
 export const withEnvelope = (payload: unknown): unknown => {
-  if (!isPlainObject(payload)) return payload
+  if (!hasPlainObjectShape(payload)) return payload
 
   return { schemaVersion: JSON_SCHEMA_VERSION, command: jsonOutput.command, ...payload }
 }

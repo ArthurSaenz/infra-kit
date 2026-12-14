@@ -24,7 +24,7 @@ export const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
  * Coverage, honestly: the 4-digit pattern plus the round-trip excludes `0026-01-01` and the
  * expanded-year form `+002026-…`; this is not full ISO 8601 and is not meant to be.
  */
-export const isIsoDate = (raw: string): boolean => {
+export const matchesIsoDate = (raw: string): boolean => {
   if (!ISO_DATE_PATTERN.test(raw)) return false
 
   const [year, month, day] = raw.split('-').map(Number) as [number, number, number]
@@ -55,7 +55,7 @@ export class InvalidReleaseDateError extends Error {
 export const assertIsoDate = (raw: string): string => {
   const trimmed = raw.trim()
 
-  if (!isIsoDate(trimmed)) throw new InvalidReleaseDateError(trimmed)
+  if (!matchesIsoDate(trimmed)) throw new InvalidReleaseDateError(trimmed)
 
   return trimmed
 }
@@ -67,7 +67,7 @@ export const assertIsoDate = (raw: string): string => {
 export const validateOptionalIsoDate = (raw: string): true | string => {
   const trimmed = raw.trim()
 
-  return trimmed === '' || isIsoDate(trimmed) ? true : describeInvalid(trimmed)
+  return trimmed === '' || matchesIsoDate(trimmed) ? true : describeInvalid(trimmed)
 }
 
 /**
@@ -75,14 +75,14 @@ export const validateOptionalIsoDate = (raw: string): true | string => {
  * use it: form fields carry no measured wire shape, and the re-run's `parseReleaseSpec` is where an
  * invalid date is refused.
  */
-export const isoDateSchema = z.string().refine(isIsoDate, {
+export const isoDateSchema = z.string().refine(matchesIsoDate, {
   message: 'Expected a calendar date in yyyy-mm-dd form.',
 })
 
 /** `isoDateSchema` that also admits `""` — the clear intent an editing tool accepts. */
 export const isoDateOrClearSchema = z.string().refine(
   (value) => {
-    return value === '' || isIsoDate(value)
+    return value === '' || matchesIsoDate(value)
   },
   { message: 'Expected a calendar date in yyyy-mm-dd form, or "" to clear.' },
 )

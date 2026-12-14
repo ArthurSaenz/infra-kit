@@ -33,7 +33,7 @@ vi.mock('src/integrations/gh', async (importOriginal) => {
 
 // `resolveProtectedEnvAccess` is left REAL and its config read is mocked one layer down, so
 // `deployableEnvs` still does the filtering under test. Mocking `workflow-envs` itself would replace
-// `isSharedEnv` too, and the env `.describe()` is asserted precisely because it is derived from it.
+// `matchesSharedEnv` too, and the env `.describe()` is asserted precisely because it is derived from it.
 vi.mock('src/lib/infra-kit-config', async (importOriginal) => {
   return {
     ...(await importOriginal<object>()),
@@ -198,26 +198,26 @@ const render = async (provider: ArgumentFormProvider, params: unknown): Promise<
   return schema === null ? {} : (z.toJSONSchema(schema) as RenderedSchema)
 }
 
-describe('isFormable', () => {
+describe('canRenderForm', () => {
   it('is true when a declared field is absent and false when every one is present', () => {
     const provider = deploySelectedProvider()
 
-    expect(provider.isFormable({ version: '1.2.5', env: 'dev' })).toBe(true)
-    expect(provider.isFormable({ version: '1.2.5', env: 'dev', services: ['client-be'] })).toBe(false)
+    expect(provider.canRenderForm({ version: '1.2.5', env: 'dev' })).toBe(true)
+    expect(provider.canRenderForm({ version: '1.2.5', env: 'dev', services: ['client-be'] })).toBe(false)
   })
 
   it('is false for anything that is not a record', () => {
     const provider = deploySelectedProvider()
 
-    expect(provider.isFormable(undefined)).toBe(false)
-    expect(provider.isFormable('dev')).toBe(false)
-    expect(provider.isFormable(['dev'])).toBe(false)
-    expect(provider.isFormable(null)).toBe(false)
+    expect(provider.canRenderForm(undefined)).toBe(false)
+    expect(provider.canRenderForm('dev')).toBe(false)
+    expect(provider.canRenderForm(['dev'])).toBe(false)
+    expect(provider.canRenderForm(null)).toBe(false)
   })
 
   it('ignores a field this tool does not declare — the local pair has no version', () => {
-    expect(localProvider('local-deploy-all').isFormable({ env: 'dev' })).toBe(false)
-    expect(localProvider('local-deploy-all').isFormable({ version: '1.2.5' })).toBe(true)
+    expect(localProvider('local-deploy-all').canRenderForm({ env: 'dev' })).toBe(false)
+    expect(localProvider('local-deploy-all').canRenderForm({ version: '1.2.5' })).toBe(true)
   })
 })
 

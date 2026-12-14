@@ -2,10 +2,10 @@ import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
 import type { ComponentFunction } from '../../utils/component'
-import { isComponent } from '../../utils/component'
+import { matchesComponent } from '../../utils/component'
 
 /** Whether a statement is `const { ... } = props` (destructuring the `props` identifier). */
-const isPropsDestructuring = (statement: ESTree.Statement): boolean => {
+const matchesPropsDestructuring = (statement: ESTree.Statement): boolean => {
   if (statement.type !== 'VariableDeclaration') {
     return false
   }
@@ -43,12 +43,12 @@ export const propsDestructuringBlankLine: Rule.RuleModule = {
         return
       }
 
-      if (!isComponent(node)) {
+      if (!matchesComponent(node)) {
         return
       }
 
       const statements = node.body.body
-      const index = statements.findIndex(isPropsDestructuring)
+      const index = statements.findIndex(matchesPropsDestructuring)
 
       if (index === -1) {
         return

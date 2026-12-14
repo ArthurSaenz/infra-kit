@@ -125,13 +125,13 @@ export const assertActive = (target: RenameTarget, active: boolean): void => {
   })
 }
 
-const isDone = (places: RenamePlaces, step: RenameStep): boolean => {
+const hasDoneStep = (places: RenamePlaces, step: RenameStep): boolean => {
   return places[step].state === 'done'
 }
 
 export const assertGitHubPermissions = async (target: RenameTarget, places: RenamePlaces): Promise<void> => {
-  const pushDone = isDone(places, 'remote-push')
-  const deleteDone = isDone(places, 'remote-delete')
+  const pushDone = hasDoneStep(places, 'remote-push')
+  const deleteDone = hasDoneStep(places, 'remote-delete')
 
   if (pushDone && deleteDone) return
 
@@ -175,7 +175,7 @@ const JIRA_ADMIN_PERMISSIONS = ['ADMINISTER_PROJECTS', 'ADMINISTER']
 
 /** Renaming a version needs Administer Projects or Administer Jira; caught here so a 403 never lands mid-run. */
 export const assertJiraPermission = async (places: RenamePlaces, config: JiraConfig): Promise<void> => {
-  if (isDone(places, 'jira')) return
+  if (hasDoneStep(places, 'jira')) return
 
   const granted = await getMyJiraPermissions(config, JIRA_ADMIN_PERMISSIONS)
 
@@ -190,7 +190,7 @@ export const assertJiraPermission = async (places: RenamePlaces, config: JiraCon
 
 /** A deploy run that checks the branch out by name mid-run would break once it is deleted. */
 export const assertNoActiveRuns = async (target: RenameTarget, places: RenamePlaces): Promise<void> => {
-  if (isDone(places, 'remote-delete')) return
+  if (hasDoneStep(places, 'remote-delete')) return
 
   const runs = await fetchActiveRuns(target.oldBranch)
 
@@ -232,7 +232,7 @@ export const assertCommitsAhead = async (
 ): Promise<void> => {
   const head = probe.oldRemoteSha ?? probe.newRemoteSha
 
-  if (isDone(places, 'pr-open') || head === null) return
+  if (hasDoneStep(places, 'pr-open') || head === null) return
 
   const status = await fetchCompareStatus(base, head)
 
@@ -287,7 +287,7 @@ export const assertFreshAnchor = async (input: FreshAnchorInput): Promise<void> 
 }
 
 /** Containment by realpath on BOTH sides: a resolved cwd never matches an unresolved root. */
-export const isPathInside = async (child: string, parent: string): Promise<boolean> => {
+export const liesWithinPath = async (child: string, parent: string): Promise<boolean> => {
   const [realChild, realParent] = await Promise.all([realOrResolved(child), realOrResolved(parent)])
 
   return realChild === realParent || realChild.startsWith(`${realParent}${path.sep}`)
@@ -318,7 +318,7 @@ export const liveDevServerPorts = async (
 
 /** The worktree must hold nothing live; re-run right before the move as well. */
 export const assertWorktreeIdle = async (worktreePath: string): Promise<void> => {
-  if (await isPathInside(process.cwd(), worktreePath)) {
+  if (await liesWithinPath(process.cwd(), worktreePath)) {
     refuse({
       operation: `move the worktree ${worktreePath}`,
       remediation: 'run the command from the main checkout',

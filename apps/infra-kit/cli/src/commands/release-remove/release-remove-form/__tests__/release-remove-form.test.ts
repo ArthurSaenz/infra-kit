@@ -145,7 +145,7 @@ describe('f1 — isFormable', () => {
     ['x', false],
     [[], false],
   ])('%j → %s', (params, expected) => {
-    expect(createReleaseRemoveFormProvider().isFormable(params)).toBe(expected)
+    expect(createReleaseRemoveFormProvider().canRenderForm(params)).toBe(expected)
   })
 })
 

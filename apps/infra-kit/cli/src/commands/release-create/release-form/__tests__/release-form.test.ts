@@ -68,7 +68,7 @@ describe('r1 — isFormable', () => {
     ['x', false],
     [[], false],
   ])('%j → %s', (params, expected) => {
-    expect(createReleaseFormProvider().isFormable(params)).toBe(expected)
+    expect(createReleaseFormProvider().canRenderForm(params)).toBe(expected)
   })
 })
 

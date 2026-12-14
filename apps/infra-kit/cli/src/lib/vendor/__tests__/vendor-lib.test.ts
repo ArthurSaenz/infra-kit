@@ -8,7 +8,7 @@ import {
   MANIFEST_FILE,
   buildFilesMap,
   compareToManifest,
-  isUnknownSchema,
+  hasUnknownSchema,
   readManifest,
   sha256,
   walkVendorTree,
@@ -176,14 +176,14 @@ describe('manifest read/write/compare', () => {
     const manifest = readManifest(tmp)
 
     expect(manifest.schemaVersion).toBeUndefined()
-    expect(isUnknownSchema(manifest)).toBe(false)
+    expect(hasUnknownSchema(manifest)).toBe(false)
     expect(compareToManifest(tmp, manifest)).toEqual({ modified: [], added: [], removed: [] })
   })
 
   it('flags a newer schemaVersion as unknown (fail-closed)', () => {
     const manifest = { ...writeManifest(tmp, { source: 's', commit: 'c' }), schemaVersion: CURRENT_SCHEMA_VERSION + 1 }
 
-    expect(isUnknownSchema(manifest)).toBe(true)
+    expect(hasUnknownSchema(manifest)).toBe(true)
   })
 
   it('throws on a missing manifest', () => {

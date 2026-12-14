@@ -3,7 +3,7 @@ import type * as ESTree from 'estree'
 
 import { attachedStart } from '../../utils/attached-comments'
 import { matchesAnyGlob } from '../../utils/path-match'
-import { isInE2ePackage, playwrightCallKind } from '../../utils/playwright-call'
+import { liesInE2ePackage, playwrightCallKind } from '../../utils/playwright-call'
 
 export interface Options {
   /** Globs; the rule is skipped for matching files. */
@@ -138,7 +138,7 @@ const specAnchor = (statement: Statement, index: number): Anchor | null => {
   return { index, label: 'the first `test.*` call', headerTypes: new Set() }
 }
 
-const isFunctionValue = (node: ESTree.Node | null | undefined): boolean => {
+const holdsFunctionValue = (node: ESTree.Node | null | undefined): boolean => {
   return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression'
 }
 
@@ -155,7 +155,7 @@ const mockAnchor = (statement: Statement, index: number): Anchor | null => {
 
   const declarator = declaration.type === 'VariableDeclaration' ? declaration.declarations[0] : undefined
 
-  if (declarator?.id.type !== 'Identifier' || !isFunctionValue(declarator.init)) {
+  if (declarator?.id.type !== 'Identifier' || !holdsFunctionValue(declarator.init)) {
     return null
   }
 
@@ -185,7 +185,7 @@ const findAnchor = (body: Statement[], kind: AnchorKind): Anchor | null => {
   return null
 }
 
-const isDirective = (statement: Statement): boolean => {
+const matchesDirective = (statement: Statement): boolean => {
   return (
     statement.type === 'ExpressionStatement' &&
     statement.expression.type === 'Literal' &&
@@ -211,7 +211,7 @@ const anchoredCandidates = (body: Statement[], kind: AnchorKind): Misplaced | nu
 
     const isHeader =
       statement.type === 'ImportDeclaration' ||
-      isDirective(statement) ||
+      matchesDirective(statement) ||
       (declaration.id?.name !== undefined && anchor.headerTypes.has(declaration.id.name))
 
     return isHeader ? [] : [index]
@@ -251,7 +251,7 @@ const declaredNames = (statement: Statement): string[] => {
 const libCandidates = (body: Statement[]): Misplaced | null => {
   const exportedNames = locallyExportedNames(body)
 
-  const isExported = (statement: Statement): boolean => {
+  const hasExport = (statement: Statement): boolean => {
     return (
       statement.type.startsWith('Export') ||
       declaredNames(statement).some((name) => {
@@ -260,14 +260,14 @@ const libCandidates = (body: Statement[]): Misplaced | null => {
     )
   }
 
-  const lastExport = body.findLastIndex(isExported)
+  const lastExport = body.findLastIndex(hasExport)
 
   if (lastExport === -1) {
     return null
   }
 
   const candidates = body.slice(0, lastExport).flatMap((statement, index) => {
-    return statement.type === 'ImportDeclaration' || isDirective(statement) || isExported(statement) ? [] : [index]
+    return statement.type === 'ImportDeclaration' || matchesDirective(statement) || hasExport(statement) ? [] : [index]
   })
 
   return { candidates, target: 'the exports' }
@@ -290,7 +290,7 @@ const runsWithCall = (fn: ESTree.Node, call: ESTree.CallExpression): boolean => 
   return calleeRoot(call.callee) !== 'test'
 }
 
-const isFunctionNode = (node: ESTree.Node): boolean => {
+const matchesFunctionNode = (node: ESTree.Node): boolean => {
   return (
     node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression' || node.type === 'FunctionDeclaration'
   )
@@ -302,7 +302,7 @@ const runsAtLoad = (node: ESTree.Node): boolean => {
   let parent = (node as Rule.Node).parent as ESTree.Node | null | undefined
 
   while (parent) {
-    if (isFunctionNode(child)) {
+    if (matchesFunctionNode(child)) {
       if (parent.type !== 'CallExpression' || !runsWithCall(child, parent)) {
         return false
       }
@@ -456,7 +456,7 @@ export const e2eFileOrder: Rule.RuleModule = {
       return {}
     }
 
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

@@ -53,7 +53,7 @@ export interface WebFunctionRunDeps {
   spawn?: SpawnWebFunction
   pickFreePort?: () => Promise<number>
   supervise?: SuperviseWebFunction
-  isListening?: (port: number) => Promise<boolean>
+  hasListener?: (port: number) => Promise<boolean>
   bootTimeoutMs?: number
 }
 
@@ -127,7 +127,7 @@ export class WebFunctionRun implements BackendRunner {
   private readonly spawn: SpawnWebFunction
   private readonly pickFreePort: () => Promise<number>
   private readonly supervise: SuperviseWebFunction
-  private readonly isListening: (port: number) => Promise<boolean>
+  private readonly hasListener: (port: number) => Promise<boolean>
   private readonly bootTimeoutMs: number
   private handle: ManagedChild | null = null
   /** True between a successful `start()` and `close()`: only then is a child exit a crash to report. */
@@ -148,7 +148,7 @@ export class WebFunctionRun implements BackendRunner {
     this.spawn = deps.spawn ?? nodeSpawn
     this.pickFreePort = deps.pickFreePort ?? pickFreePort
     this.supervise = deps.supervise ?? superviseChild
-    this.isListening = deps.isListening ?? defaultIsListening
+    this.hasListener = deps.hasListener ?? defaultIsListening
     this.bootTimeoutMs = deps.bootTimeoutMs ?? BOOT_TIMEOUT_MS
   }
 
@@ -217,7 +217,7 @@ export class WebFunctionRun implements BackendRunner {
   }
 
   private async boot(port: number): Promise<number> {
-    if (await this.isListening(port)) {
+    if (await this.hasListener(port)) {
       throw new WebFunctionBootError(`${this.options.tag}: port ${port} is already in use (EADDRINUSE)`, true)
     }
 
@@ -319,7 +319,7 @@ export class WebFunctionRun implements BackendRunner {
     const deadline = Date.now() + this.bootTimeoutMs
 
     while (!hasExited() && !this.closed && Date.now() < deadline) {
-      if (await this.isListening(port)) return !hasExited()
+      if (await this.hasListener(port)) return !hasExited()
       await delay(LISTEN_POLL_MS)
     }
 

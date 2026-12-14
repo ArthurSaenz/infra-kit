@@ -26,7 +26,7 @@ const DEFAULT_MAX_SUMMARY_LINES = 5
 const DEFAULT_EXEMPT_TAGS = ['fileoverview', 'module', 'packageDocumentation']
 
 /** A JSDoc block: the house idiom, shared verbatim with `max-jsdoc-lines`. */
-const isJsdocBlock = (comment: ESTree.Comment): boolean => {
+const matchesJsdocBlock = (comment: ESTree.Comment): boolean => {
   return comment.type === 'Block' && comment.value.startsWith('*')
 }
 
@@ -160,9 +160,9 @@ export const maxJsdocSummaryLines: Rule.RuleModule = {
 
         // Comment-driven, not node-driven: every JSDoc-shaped block in the file is linted and
         // exemptions are explicit. `//` line comments and plain `/* */` blocks are not JSDoc and
-        // are never measured — `isJsdocBlock` is the whole filter.
+        // are never measured — `matchesJsdocBlock` is the whole filter.
         for (const comment of sourceCode.getAllComments()) {
-          if (!isJsdocBlock(comment) || !comment.loc || !comment.range) {
+          if (!matchesJsdocBlock(comment) || !comment.loc || !comment.range) {
             continue
           }
 

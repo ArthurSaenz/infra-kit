@@ -90,7 +90,7 @@ export const testStatementNames = (statement: Node): string[] | null => {
   return names?.[0] === 'test' ? names : null
 }
 
-export const isInE2ePackage = (context: Rule.RuleContext): boolean => {
+export const liesInE2ePackage = (context: Rule.RuleContext): boolean => {
   const packageRoot = findPackageRoot(context.filename.split('\\').join('/'))
 
   return packageRoot !== null && resolvePackageType(packageRoot) === 'e2e'

@@ -3,7 +3,7 @@ export {
   buildFilesMap,
   compareToManifest,
   CURRENT_SCHEMA_VERSION,
-  isUnknownSchema,
+  hasUnknownSchema,
   MANIFEST_FILE,
   readManifest,
   writeManifest,

@@ -39,7 +39,7 @@ const readJsonFile = (filePath: string): unknown => {
   }
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+const hasPlainObjectShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -64,14 +64,14 @@ const pluginsPath = (file: string, home: string = os.homedir()): string => {
  * @example
  * isMarketplaceRegistered() // => true once `claude plugin marketplace add ArthurSaenz/infra-kit` has run
  */
-export const isMarketplaceRegistered = (home?: string): boolean => {
+export const hasMarketplaceRegistration = (home?: string): boolean => {
   const parsed = readJsonFile(pluginsPath('known_marketplaces.json', home))
 
-  return isPlainObject(parsed) && MARKETPLACE_NAME in parsed
+  return hasPlainObjectShape(parsed) && MARKETPLACE_NAME in parsed
 }
 
 const toInstallation = (entry: unknown): PluginInstallation | null => {
-  if (!isPlainObject(entry)) return null
+  if (!hasPlainObjectShape(entry)) return null
 
   return {
     scope: readString(entry, 'scope'),
@@ -84,7 +84,7 @@ const toInstallation = (entry: unknown): PluginInstallation | null => {
 const readInstallations = (home?: string, pluginKey: string = PLUGIN_KEY): PluginInstallation[] => {
   const parsed = readJsonFile(pluginsPath('installed_plugins.json', home))
 
-  if (!isPlainObject(parsed) || !isPlainObject(parsed.plugins)) return []
+  if (!hasPlainObjectShape(parsed) || !hasPlainObjectShape(parsed.plugins)) return []
 
   const entries = parsed.plugins[pluginKey]
 
@@ -215,7 +215,7 @@ export const readInstalledPluginVersion = (installation: PluginInstallation): st
   if (installation.installPath === null) return installation.version
 
   const manifest = readJsonFile(path.join(installation.installPath, '.claude-plugin', 'plugin.json'))
-  const declared = isPlainObject(manifest) ? readString(manifest, 'version') : null
+  const declared = hasPlainObjectShape(manifest) ? readString(manifest, 'version') : null
 
   return declared ?? installation.version
 }
@@ -249,5 +249,5 @@ export const readMarketplacePluginVersion = ({ home }: Pick<PluginInstallationQu
 
   const manifest = readJsonFile(manifestPath)
 
-  return isPlainObject(manifest) ? readString(manifest, 'version') : null
+  return hasPlainObjectShape(manifest) ? readString(manifest, 'version') : null
 }

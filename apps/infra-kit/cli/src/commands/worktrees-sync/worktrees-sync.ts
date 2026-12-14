@@ -3,14 +3,14 @@ import { z } from 'zod'
 import { getReleasePRs } from 'src/integrations/gh'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { getCurrentWorktrees, getProjectRoot, listWorktrees } from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
-import { isReleaseBranch } from 'src/lib/release-id'
+import { matchesReleaseBranch } from 'src/lib/release-id'
 import { logRemovalResults, removeWorktrees, toRemovalToolResult } from 'src/lib/worktrees'
 import { defineMcpTool } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
@@ -91,7 +91,7 @@ export const worktreesSync = async (options: WorktreeSyncArgs) => {
     // A cancelled prompt (Ctrl-C / Esc) or a declined confirm is a user back-out, not a failure: let it
     // reach the top-level boundary untouched so it exits cleanly, instead of being
     // logged as an error with a misleading remediation.
-    if (isPromptCancellation(error) || isCommandDeclined(error)) throw error
+    if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) throw error
 
     // A failed-removal report already names the branch and the fix; re-wrapping it with the
     // remote-connectivity remediation below would point the user at the wrong problem.
@@ -118,7 +118,7 @@ const categorizeWorktrees = (args: CategorizeWorktreesArgs): { branchesToRemove:
   const { releasePRsList, currentWorktrees } = args
 
   const currentBranchNames = currentWorktrees.filter((branch) => {
-    return isReleaseBranch(branch)
+    return matchesReleaseBranch(branch)
   })
 
   const branchesToRemove = currentBranchNames.filter((branch) => {

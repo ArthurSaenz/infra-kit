@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { logger } from 'src/lib/logger'
 
 import { getProjectVersions } from '../api'
-import { JiraApiError, classifyJiraFailure, isJiraApiError } from '../jira-api-error'
+import { JiraApiError, classifyJiraFailure, matchesJiraApiError } from '../jira-api-error'
 
 const CONFIG = { baseUrl: 'https://acme.atlassian.net', token: 't', email: 'a@b.c', projectId: 11713 }
 
@@ -61,7 +61,7 @@ describe('jiraApiError.message is self-sufficient', () => {
 
     expect(error.message).toContain('JIRA_EMAIL')
     expect(error.message).toContain('JIRA_TOKEN')
-    expect(isJiraApiError(error)).toBe(true)
+    expect(matchesJiraApiError(error)).toBe(true)
   })
 
   it('states all three readings when a 404 carries no header', () => {

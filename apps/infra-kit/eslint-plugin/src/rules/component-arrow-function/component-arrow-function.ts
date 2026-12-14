@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
-import { getComponentFunction, getComponentName, isComponent, unwrapExport } from '../../utils/component'
+import { getComponentFunction, getComponentName, matchesComponent, unwrapExport } from '../../utils/component'
 import type { ComponentFunction } from '../../utils/component'
 import { matchesAnyGlob } from '../../utils/path-match'
 
@@ -34,14 +34,14 @@ const reportName = (fn: ComponentFunction): string => {
  */
 const nonVariableViolation = (declaration: ESTree.Node): Violation | null => {
   if (declaration.type === 'FunctionDeclaration') {
-    return isComponent(declaration)
+    return matchesComponent(declaration)
       ? { node: declaration, messageId: 'functionDeclaration', name: reportName(declaration) }
       : null
   }
 
   const fn = getComponentFunction(declaration)
 
-  return fn?.type === 'FunctionExpression' && isComponent(fn)
+  return fn?.type === 'FunctionExpression' && matchesComponent(fn)
     ? { node: fn, messageId: 'functionExpression', name: reportName(fn) }
     : null
 }
@@ -53,7 +53,7 @@ const variableViolations = (declaration: ESTree.VariableDeclaration): Violation[
   for (const declarator of declaration.declarations) {
     const fn = getComponentFunction(declarator.init)
 
-    if (fn?.type === 'FunctionExpression' && isComponent(fn)) {
+    if (fn?.type === 'FunctionExpression' && matchesComponent(fn)) {
       violations.push({ node: declarator, messageId: 'functionExpression', name: reportName(fn) })
     }
   }

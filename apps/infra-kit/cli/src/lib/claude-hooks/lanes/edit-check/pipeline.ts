@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 
 import { acquireLock, holdsLock, releaseLock } from '../../lock'
 import type { Verdict } from '../../verdict'
-import { extractToolError, formatReport, isMissingConfig, parseEslintJson, splitTscBlocks } from './lint-report'
+import { extractToolError, formatReport, hasMissingConfig, parseEslintJson, splitTscBlocks } from './lint-report'
 import type { EslintSummary, ReportSection } from './lint-report'
 import { runStage } from './run-stage'
 import type { StageRun } from './run-stage'
@@ -133,7 +133,7 @@ export const classifyFixRun = (result: StageRun): { state: LintState; section?: 
 
   if (result.status === 2) {
     // status 2 + missing config => silent: a package with no flat config is a normal state.
-    if (isMissingConfig(result.stderr)) return { state: { report: null, failed: false } }
+    if (hasMissingConfig(result.stderr)) return { state: { report: null, failed: false } }
     // ESLint's own failure. Reported as a lint finding it would send the agent hunting through
     // source for a toolchain problem.
     const detail = extractToolError(result.stderr)

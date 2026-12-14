@@ -1,6 +1,6 @@
 import process from 'node:process'
 
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { PromptCancelledError } from 'src/lib/errors/prompt-cancelled-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -35,7 +35,7 @@ const branchPickers = (): Promise<BranchPickers> => {
 
 /**
  * Gate the interactive Ink picker: throw, without ever loading React, when nobody can answer it
- * (`isHeadless()`) or when there is no interactive input (`stdin.isTTY`).
+ * (`runsHeadless()`) or when there is no interactive input (`stdin.isTTY`).
  */
 // Both clauses are load-bearing.
 //
@@ -66,7 +66,7 @@ const assertInteractive = (argument: 'version' | 'versions' | 'feature') => {
         : 'pass the branch selection explicitly (`--version`/`--versions`/`--all`) for non-interactive, --json, or --agent runs',
   }
 
-  if (isHeadless()) {
+  if (runsHeadless()) {
     throw new StructuredRefusalError({ status: 'argument_required', argument, agentMode: agentMode.source }, 2, context)
   }
 

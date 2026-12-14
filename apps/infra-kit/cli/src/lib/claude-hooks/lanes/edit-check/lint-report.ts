@@ -118,7 +118,7 @@ export const extractToolError = (stderr: string | null | undefined): string | nu
 
 // A normal state, not a failure — the one status-2 case that stays silent. ESLint prints "couldn't";
 // the class also covers "could not" and "couldnt".
-export const isMissingConfig = (stderr: string | null | undefined): boolean => {
+export const hasMissingConfig = (stderr: string | null | undefined): boolean => {
   return /could ?n[o']?t find an eslint\.config/i.test(stderr ?? '')
 }
 

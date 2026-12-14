@@ -35,7 +35,7 @@ export interface ArgumentFormProvider {
    * it covered": for anything below the top level, `toArgs`'s merge is the only
    * control.
    */
-  isFormable: (params: unknown) => boolean
+  canRenderForm: (params: unknown) => boolean
   /**
    * Candidate values for THIS tool's arguments, as a zod object (a Standard
    * Schema — `inputRequired.elicit` accepts one). Returned rather than inlined so

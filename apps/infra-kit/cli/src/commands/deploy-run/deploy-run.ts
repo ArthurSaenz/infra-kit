@@ -5,7 +5,7 @@ import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { DEPLOY_VIA_LOCAL_DEPLOY, DeploySkipped, createDeployToolkit, defaultToolkitDeps } from 'src/lib/deploy-toolkit'
 import type { ToolkitDeps } from 'src/lib/deploy-toolkit'
 import { loadDeployConfig } from 'src/lib/deploy-workflows'
@@ -135,7 +135,7 @@ export const deployRun = async (options: DeployRunOptions) => {
     })
   }
 
-  if (isAgentMode() && env.INFRA_KIT_DEPLOY_VIA !== DEPLOY_VIA_LOCAL_DEPLOY) {
+  if (hasAgentMode() && env.INFRA_KIT_DEPLOY_VIA !== DEPLOY_VIA_LOCAL_DEPLOY) {
     throw new StructuredRefusalError({ status: 'refused', agentMode: agentMode.source }, 2, {
       operation: `deploy ${service}`,
       remediation:

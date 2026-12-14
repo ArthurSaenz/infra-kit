@@ -191,7 +191,7 @@ export const watchDevContext = (args: WatchDevContextArgs): { dispose: () => voi
     }, DEBOUNCE_MS)
   }
 
-  const isRelevant = (file: string): boolean => {
+  const matchesRelevantFile = (file: string): boolean => {
     return file === configFile || file === fragmentDir || file.startsWith(fragmentDir + path.sep)
   }
 
@@ -200,7 +200,7 @@ export const watchDevContext = (args: WatchDevContextArgs): { dispose: () => voi
 
   for (const event of ['add', 'change', 'unlink', 'addDir'] as const) {
     server.watcher.on(event, (file: string) => {
-      if (isRelevant(file)) schedule()
+      if (matchesRelevantFile(file)) schedule()
     })
   }
 

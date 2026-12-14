@@ -62,7 +62,7 @@ const pathnameOf = (url: string): string => {
  * the forwarder supplies the token itself. A top-level navigation to the page cannot read the response, and
  * every alias is `*.localhost`, so a link from another app arrives as `same-site` and is let through.
  */
-const isAllowedFetch = (req: IncomingMessage, pathname: string): boolean => {
+const hasAllowedFetch = (req: IncomingMessage, pathname: string): boolean => {
   const site = req.headers['sec-fetch-site']
 
   // The open route acts on the viewer's machine, so only the atlas page itself may call it.
@@ -258,7 +258,7 @@ export const createAtlasForward = (options: AtlasForwardOptions) => {
       return
     }
 
-    if (!isAllowedFetch(req, pathname)) {
+    if (!hasAllowedFetch(req, pathname)) {
       res.statusCode = 403
       res.end()
 

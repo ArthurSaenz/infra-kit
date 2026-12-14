@@ -76,7 +76,7 @@ const buildInitialSettings = (): JsonObject => {
   }
 }
 
-const isPlainObject = (value: unknown): value is JsonObject => {
+const hasPlainObjectShape = (value: unknown): value is JsonObject => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -109,7 +109,7 @@ const addMissingKey = (settings: JsonObject, container: string, key: string, val
     return `${container}.${key}`
   }
 
-  if (!isPlainObject(existing) || key in existing) return null
+  if (!hasPlainObjectShape(existing) || key in existing) return null
 
   existing[key] = value
 
@@ -177,7 +177,7 @@ export const ensurePluginPointer = (
     parsed = undefined
   }
 
-  if (!isPlainObject(parsed)) {
+  if (!hasPlainObjectShape(parsed)) {
     logger.warn(
       `Could not parse ${settingsPath} — left it untouched. Add "${PLUGIN_KEY}" to enabledPlugins by hand, or fix the JSON and re-run: infra-kit setup --skip-tools`,
     )

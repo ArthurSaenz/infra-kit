@@ -8,7 +8,7 @@ import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
-import { isReleaseBranch } from 'src/lib/release-id'
+import { matchesReleaseBranch } from 'src/lib/release-id'
 import { releaseBranchLabels } from 'src/lib/release-utils'
 import { shellLine } from 'src/lib/shell-quote'
 import type { RemovalStructuredContent } from 'src/lib/worktrees'
@@ -55,7 +55,7 @@ const targetArgsFor = (branch: string): string[] => {
 
   const [label] = releaseBranchLabels([branch])
 
-  if (isReleaseBranch(branch) && label) return ['--versions', label]
+  if (matchesReleaseBranch(branch) && label) return ['--versions', label]
 
   return refuse(
     'only feature/* and release worktrees created by `infra-kit worktrees add` can be removed with --self',

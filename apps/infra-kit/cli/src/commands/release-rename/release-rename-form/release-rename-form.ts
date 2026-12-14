@@ -23,7 +23,7 @@ export const FETCH_BUDGET_MS = 2_500
 
 const TOOL_NAME = 'release-rename'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -93,8 +93,8 @@ export const createReleaseRenameFormProvider = (options: { fetchBudgetMs?: numbe
     message:
       'Choose the release to rename and its new name. Nothing runs yet: the confirm gate follows, and the agent will show you the resolved plan to approve.',
 
-    isFormable: (params: unknown): boolean => {
-      return isRecord(params) && blank(params.old)
+    canRenderForm: (params: unknown): boolean => {
+      return hasRecordShape(params) && blank(params.old)
     },
 
     buildRequestedSchema: async (): Promise<z.ZodObject<z.ZodRawShape> | null> => {
@@ -136,7 +136,7 @@ export const createReleaseRenameFormProvider = (options: { fetchBudgetMs?: numbe
     toArgs: (content: Record<string, unknown>, params: unknown): Record<string, unknown> | null => {
       if (typeof content.old !== 'string') return null
 
-      const merged: Record<string, unknown> = { ...(isRecord(params) ? params : {}), old: content.old }
+      const merged: Record<string, unknown> = { ...(hasRecordShape(params) ? params : {}), old: content.old }
 
       if (typeof content.new === 'string' && content.new !== '') merged.new = content.new
 

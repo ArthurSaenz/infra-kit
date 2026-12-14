@@ -8,7 +8,7 @@ import type { HooksBlock } from 'src/lib/claude-hooks/lane-table'
 import {
   LAUNCHER_RELATIVE_PATH,
   SETTINGS_RELATIVE_PATH,
-  isClaudeHooksActive,
+  hasActiveClaudeHooks,
   lanesOfBlock,
   ownedBlockMatchesHeader,
   readClaudeHooksState,
@@ -255,7 +255,7 @@ export const checkClaudeHooks = async (
 ): Promise<PackageValidationResult | null> => {
   const state = readClaudeHooksState(root)
 
-  if (!isClaudeHooksActive(state)) {
+  if (!hasActiveClaudeHooks(state)) {
     if (!fix || state.role !== 'source' || state.legacyCommands.length === 0) return null
 
     return toResult(root, [

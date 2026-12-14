@@ -3,9 +3,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { $ } from 'zx'
 
-import { isAgentMode } from 'src/lib/agent-mode'
+import { hasAgentMode } from 'src/lib/agent-mode'
 import { OperationError, extractStderr } from 'src/lib/errors/operation-error'
-import { isReleaseBranch } from 'src/lib/release-id'
+import { matchesReleaseBranch } from 'src/lib/release-id'
 
 /**
  * A single record from `git worktree list --porcelain`. The porcelain format is
@@ -95,7 +95,7 @@ export const getCurrentWorktrees = async (type: 'release' | 'feature'): Promise<
   const entries = await listWorktrees(process.cwd())
 
   const matches = (branch: string): boolean => {
-    return type === 'release' ? isReleaseBranch(branch) : branch.startsWith('feature/')
+    return type === 'release' ? matchesReleaseBranch(branch) : branch.startsWith('feature/')
   }
 
   return entries
@@ -128,7 +128,7 @@ const normalizeGitRootStderr = (error: unknown): string | undefined => {
  * binary, ENOENT) the message must not point at evidence it does not carry.
  */
 const projectRootRemediation = ({ hasStderr }: { hasStderr: boolean }): string => {
-  if (isAgentMode()) {
+  if (hasAgentMode()) {
     return 'infra-kit resolves its project from the working directory; run it from inside an infra-kit project repo (or one of its git worktrees), or pass `-C <dir>` naming one'
   }
 
@@ -225,7 +225,7 @@ export const getWorkingTreeStatus = async (): Promise<string[]> => {
 /**
  * Whether the working tree has no staged, unstaged, or untracked changes.
  */
-export const isWorkingTreeClean = async (): Promise<boolean> => {
+export const hasCleanWorkingTree = async (): Promise<boolean> => {
   return (await getWorkingTreeStatus()).length === 0
 }
 
@@ -238,7 +238,7 @@ export const isWorkingTreeClean = async (): Promise<boolean> => {
  * the same path. Both are anchored to the toplevel so `--git-common-dir` (which
  * git may report relative to cwd) resolves consistently.
  */
-export const isInsideLinkedWorktree = async (): Promise<boolean> => {
+export const liesInsideLinkedWorktree = async (): Promise<boolean> => {
   const cwd = await getProjectRoot()
 
   const [gitDirResult, commonDirResult] = await Promise.all([

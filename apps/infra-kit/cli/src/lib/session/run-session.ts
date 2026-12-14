@@ -321,7 +321,7 @@ const PNPM_RELAY_WINDOW_MS = 1_000
  * Hoisted to module scope so each handler stays one flat run of guards — the technique `CommandPalette`
  * uses for the same reason.
  */
-const isPnpmRelay = (lastSigintAt: number | null, now: number): boolean => {
+const matchesPnpmRelay = (lastSigintAt: number | null, now: number): boolean => {
   return lastSigintAt != null && now - lastSigintAt <= PNPM_RELAY_WINDOW_MS
 }
 
@@ -444,7 +444,7 @@ export const installSessionSignals = (getPhase: () => SessionPhase, deps: Sessio
       return
     }
 
-    if (isPnpmRelay(lastSigintAt, deps.now())) {
+    if (matchesPnpmRelay(lastSigintAt, deps.now())) {
       // pnpm's relay of the Ctrl-C the user aimed at the child. Not a request to end the session — and it
       // frequently arrives after the child is already gone and the pause is armed.
       return

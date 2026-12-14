@@ -1,7 +1,7 @@
 import type { Buffer } from 'node:buffer'
 import process from 'node:process'
 
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import type { AgentModeSource } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 
@@ -48,7 +48,7 @@ const ESC_BYTE = 0x1b
 // forced every one of them to grow a positional `undefined`.
 //
 // Optional, and the default is `'refuse'`. That default is safe for the same reason the guard exists
-// at all: under `isAgentMode()` nobody is at the keyboard, so no prompt at any site can return a
+// at all: under `hasAgentMode()` nobody is at the keyboard, so no prompt at any site can return a
 // usable answer, and refusing removes no
 // capability that exists. It is what CLI-only sites (the palette, the dev wizard, `env-token-set`)
 // keep, because they face a real human.
@@ -134,7 +134,7 @@ export const withEscape = async <T>(
   const { whenHeadless = 'refuse', ...promptBase } = base ?? {}
   const context: PromptContext = { ...promptBase, signal: controller.signal }
 
-  // Keyed on `isHeadless()`. `!isTTY` deliberately does NOT ride along: a piped-but-human
+  // Keyed on `runsHeadless()`. `!isTTY` deliberately does NOT ride along: a piped-but-human
   // run (`infra-kit worktrees add > log.txt`) has no TTY and still deserves its prompt, and the two
   // conditions were only ever collapsed here because both merely skipped the Esc listener. Now that
   // this branch decides an ANSWER rather than just a listener, conflating them would refuse prompts
@@ -143,7 +143,7 @@ export const withEscape = async <T>(
   // `--json` joins because a prompt is stdout traffic on a stream a machine is parsing, and because
   // `release-picker`/`source-picker` already treat `--json` as never-prompt — this makes the 20 sites
   // agree with those two.
-  if (isHeadless()) return resolveHeadless(whenHeadless)
+  if (runsHeadless()) return resolveHeadless(whenHeadless)
 
   if (!process.stdin.isTTY) return run(context)
 

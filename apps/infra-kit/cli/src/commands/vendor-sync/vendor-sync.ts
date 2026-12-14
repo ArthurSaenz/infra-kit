@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
-import { isHeadless } from 'src/lib/agent-mode'
+import { runsHeadless } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { vendorSourceSchema } from 'src/lib/infra-kit-config'
@@ -270,7 +270,7 @@ export const vendorSync = async (options: VendorSyncOptions = {}) => {
   if (options.check || nothingToApply)
     return finish({ mode: previewMode, report: preview, outcomes, source, print: true })
 
-  const humanPreview = !options.confirmedCommand && !isHeadless()
+  const humanPreview = !options.confirmedCommand && !runsHeadless()
 
   if (humanPreview && !process.stdin.isTTY) {
     printRunReport(preview)

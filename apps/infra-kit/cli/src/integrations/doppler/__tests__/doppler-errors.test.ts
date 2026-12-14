@@ -5,7 +5,7 @@ import {
   buildDopplerNotFoundMessage,
   classifyDopplerDownloadError,
   classifyDopplerFailure,
-  isDopplerAuthFailure,
+  matchesDopplerAuthFailure,
 } from '../doppler-errors'
 
 // Verbatim Doppler stderr observed on a not-found download (doppler v3.76.0,
@@ -39,11 +39,11 @@ describe('classifyDopplerFailure — auth class', () => {
     expect(classifyDopplerFailure('')).toBe('unknown')
   })
 
-  it('isDopplerAuthFailure is the predicate form of the same lattice', () => {
-    expect(isDopplerAuthFailure(INVALID_TOKEN_STDERR)).toBe(true)
-    expect(isDopplerAuthFailure(MIS_SCOPED_TOKEN_STDERR)).toBe(true)
-    expect(isDopplerAuthFailure(CONFIG_NOT_FOUND_STDERR)).toBe(false)
-    expect(isDopplerAuthFailure('network unreachable')).toBe(false)
+  it('matchesDopplerAuthFailure is the predicate form of the same lattice', () => {
+    expect(matchesDopplerAuthFailure(INVALID_TOKEN_STDERR)).toBe(true)
+    expect(matchesDopplerAuthFailure(MIS_SCOPED_TOKEN_STDERR)).toBe(true)
+    expect(matchesDopplerAuthFailure(CONFIG_NOT_FOUND_STDERR)).toBe(false)
+    expect(matchesDopplerAuthFailure('network unreachable')).toBe(false)
   })
 })
 

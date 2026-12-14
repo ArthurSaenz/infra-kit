@@ -122,7 +122,7 @@ const byName = (model: WizardModel): Map<string, WizardApp> => {
 }
 
 /** Is this route a real choice (both local and cloud reachable)? */
-const isTwoOption = (route: RouteCap): boolean => {
+const hasTwoOptions = (route: RouteCap): boolean => {
   return route.localCapable && route.cloudCapable
 }
 
@@ -133,7 +133,7 @@ const isTwoOption = (route: RouteCap): boolean => {
  *  - single cloud-only: always 'cloud'.
  */
 const rawSource = (uiKey: string, route: RouteCap, sources: Record<string, ProxySource>): ProxySource => {
-  if (isTwoOption(route)) {
+  if (hasTwoOptions(route)) {
     return sources[`${uiKey} ${route.path}`] ?? (route.cloudCapable ? 'cloud' : 'local')
   }
 

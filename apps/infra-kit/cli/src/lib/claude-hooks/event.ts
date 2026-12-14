@@ -20,7 +20,7 @@ export interface HookEvent {
  */
 export type EventParse = { ok: true; event: HookEvent } | { ok: false; problem: string }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -39,9 +39,9 @@ export const parseEvent = (text: string): EventParse => {
     return { ok: false, problem: `unparseable hook input: ${(error as Error).message}` }
   }
 
-  if (!isRecord(data)) return { ok: false, problem: 'hook input is not a JSON object' }
+  if (!hasRecordShape(data)) return { ok: false, problem: 'hook input is not a JSON object' }
 
-  const toolInput = isRecord(data.tool_input) ? data.tool_input : {}
+  const toolInput = hasRecordShape(data.tool_input) ? data.tool_input : {}
 
   return {
     ok: true,

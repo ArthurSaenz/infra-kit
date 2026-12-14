@@ -100,7 +100,7 @@ export const classifyDopplerAuthFailure = (stderr: string): DopplerAuthKind | nu
  * isDopplerAuthFailure('Doppler Error: Invalid Auth token') // => true
  * isDopplerAuthFailure('network unreachable')               // => false
  */
-export const isDopplerAuthFailure = (stderr: string): boolean => {
+export const matchesDopplerAuthFailure = (stderr: string): boolean => {
   return classifyDopplerFailure(stderr) === 'auth'
 }
 
@@ -146,7 +146,7 @@ export const buildDopplerAuthFailureMessage = (env: string): string => {
  * DOWNSTREAM consumer classifies on.
  *
  * It is the DOPPLER-REFUSED-US subset of {@link EnvAuthError}, the durable/user-fixable env-auth
- * class. Downstream policy therefore classifies on `isEnvAuthFailure`; `isDopplerAuthError`
+ * class. Downstream policy therefore classifies on `matchesEnvAuthFailure`; `matchesDopplerAuthError`
  * remains for the callers who genuinely mean "the token was SENT and Doppler
  * rejected it". The message is unchanged — {@link buildDopplerAuthFailureMessage} still renders
  * it — so a human who only ever sees `error.message` sees precisely what they saw before.
@@ -210,7 +210,7 @@ export class DopplerAuthError extends EnvAuthError {
  * isDopplerAuthError(new DopplerAuthError('dev'))                   // => true
  * isDopplerAuthError(new Error('Doppler Error: Invalid Auth token')) // => false (untranslated: not ours to claim)
  */
-export const isDopplerAuthError = (error: unknown): error is DopplerAuthError => {
+export const matchesDopplerAuthError = (error: unknown): error is DopplerAuthError => {
   return error instanceof DopplerAuthError
 }
 

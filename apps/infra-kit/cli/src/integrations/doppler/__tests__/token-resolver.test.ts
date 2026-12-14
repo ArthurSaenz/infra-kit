@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getTokenStorePath, readTokenStore } from 'src/lib/env-tokens'
 import type { EnvAuthError } from 'src/lib/errors/env-auth-error'
-import { isEnvAuthFailure } from 'src/lib/errors/env-auth-error'
+import { matchesEnvAuthFailure } from 'src/lib/errors/env-auth-error'
 
 import { INFRA_KIT_ENV_TOKEN_VAR, resolveEnvToken } from '../token-resolver'
 
@@ -78,13 +78,13 @@ describe('resolveEnvToken — the no-token refusal', () => {
   })
 
   // The CLASS, not just the message: downstream callers classify durable-vs-transient on
-  // `isEnvAuthFailure`, and a plain Error here would be invisible to that check.
+  // `matchesEnvAuthFailure`, and a plain Error here would be invisible to that check.
   it('throws an ENV-AUTH-class error, so the durable failure is type-detectable downstream', async () => {
     const error = await resolveEnvToken('dev').catch((err: unknown) => {
       return err
     })
 
-    expect(isEnvAuthFailure(error)).toBe(true)
+    expect(matchesEnvAuthFailure(error)).toBe(true)
     expect((error as EnvAuthError).env).toBe('dev')
   })
 })

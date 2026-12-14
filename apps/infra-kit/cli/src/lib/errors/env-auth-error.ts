@@ -39,7 +39,7 @@ export class EnvAuthError extends Error {
  * The TYPE GUARD every consumer of the auth channel classifies on — the single question "is this a
  * durable, user-fixable env-auth failure?", answered by the error's CLASS and never by its text.
  *
- * Deliberately WIDER than `isDopplerAuthError`: that one means "Doppler refused us", which is only
+ * Deliberately WIDER than `matchesDopplerAuthError`: that one means "Doppler refused us", which is only
  * one of the durable failures — a missing token never reaches Doppler at all, and a corrupt store
  * never reaches the resolver.
  *
@@ -48,6 +48,6 @@ export class EnvAuthError extends Error {
  * isEnvAuthFailure(new DopplerAuthError('dev', 'revoked'))                             // => true (subclass)
  * isEnvAuthFailure(new Error('connect ETIMEDOUT'))                                     // => false (transient)
  */
-export const isEnvAuthFailure = (error: unknown): error is EnvAuthError => {
+export const matchesEnvAuthFailure = (error: unknown): error is EnvAuthError => {
   return error instanceof EnvAuthError
 }

@@ -73,7 +73,7 @@ const pluginUpdateEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
   return child
 }
 
-const isEnoent = (error: Error): boolean => {
+const hasEnoentCode = (error: Error): boolean => {
   return (error as NodeJS.ErrnoException).code === 'ENOENT'
 }
 
@@ -104,7 +104,7 @@ const updateRecordedProject = (record: PluginInstallation, ctx: UpdateContext): 
     windowsHide: true,
   })
 
-  if (result.error) return isEnoent(result.error) ? 'skipped' : 'failed'
+  if (result.error) return hasEnoentCode(result.error) ? 'skipped' : 'failed'
 
   return result.signal === null && result.status === 0 ? 'ok' : 'failed'
 }

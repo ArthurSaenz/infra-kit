@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   InvalidReleaseDateError,
   assertIsoDate,
-  isIsoDate,
   isoDateOrClearSchema,
   isoDateSchema,
+  matchesIsoDate,
   validateOptionalIsoDate,
 } from '../release-date'
 
@@ -15,15 +15,15 @@ import {
  * pass or fail identically in every zone, which is the property being pinned.
  */
 
-describe('isIsoDate', () => {
+describe('matchesIsoDate', () => {
   it.each(['2026-10-28', '2024-02-29', '2026-01-01', '2026-12-31'])('accepts %s', (raw) => {
-    expect(isIsoDate(raw)).toBe(true)
+    expect(matchesIsoDate(raw)).toBe(true)
   })
 
   it.each(['2026-1-5', '28/10/2026', '20261028', '2026-10-28T00:00:00Z', '28-10-2026', '', 'next'])(
     'rejects the shape %j',
     (raw) => {
-      expect(isIsoDate(raw)).toBe(false)
+      expect(matchesIsoDate(raw)).toBe(false)
     },
   )
 
@@ -31,12 +31,12 @@ describe('isIsoDate', () => {
   it.each(['2026-02-30', '2026-13-01', '2023-02-29', '2026-00-10', '2026-04-31'])(
     'rejects the impossible calendar date %s',
     (raw) => {
-      expect(isIsoDate(raw)).toBe(false)
+      expect(matchesIsoDate(raw)).toBe(false)
     },
   )
 
   it('does not trim — trimming is assertIsoDate’s job', () => {
-    expect(isIsoDate(' 2026-10-28')).toBe(false)
+    expect(matchesIsoDate(' 2026-10-28')).toBe(false)
   })
 })
 

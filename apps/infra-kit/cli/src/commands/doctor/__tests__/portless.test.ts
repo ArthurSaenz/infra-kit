@@ -53,7 +53,7 @@ const healthyDeps = (overrides: PortlessCheckDeps = {}): PortlessCheckDeps => {
     resolveBin: () => {
       return BIN
     },
-    isProxyServing: () => {
+    hasServingProxy: () => {
       return Promise.resolve(true)
     },
     handshake: () => {
@@ -65,7 +65,7 @@ const healthyDeps = (overrides: PortlessCheckDeps = {}): PortlessCheckDeps => {
     routes: (): PortlessRoute[] => {
       return []
     },
-    isListening: () => {
+    hasListener: () => {
       return Promise.resolve(true)
     },
     caPath: () => {
@@ -83,7 +83,7 @@ const healthyDeps = (overrides: PortlessCheckDeps = {}): PortlessCheckDeps => {
     home: HOME,
     platform: 'darwin',
     execPath: EXEC_PATH,
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return true
     },
     nodeFs: hardlinkNodeFs({ home: HOME, execPath: EXEC_PATH }),
@@ -183,7 +183,7 @@ describe('checkPortless', () => {
       resolveBin: () => {
         return BIN
       },
-      isProxyServing: (port, tls) => {
+      hasServingProxy: (port, tls) => {
         return Promise.resolve(port === 443 && tls)
       },
       handshake: () => {
@@ -267,7 +267,7 @@ describe('checkPortless', () => {
   it('skips the chain check rather than piling a derivative failure on a down daemon', async () => {
     const checks = await checkPortless(
       healthyDeps({
-        isProxyServing: () => {
+        hasServingProxy: () => {
           return Promise.resolve(false)
         },
       }),
@@ -294,7 +294,7 @@ describe('checkPortless', () => {
             { name: 'dead.ui.localhost', port: 5200 },
           ]
         },
-        isListening: (port) => {
+        hasListener: (port) => {
           return Promise.resolve(port === 5100)
         },
       }),
@@ -316,7 +316,7 @@ describe('checkPortless', () => {
     // remediation must therefore name the interpreter and the resolved cli.js by absolute path.
     const checks = await checkPortless(
       healthyDeps({
-        isProxyServing: () => {
+        hasServingProxy: () => {
           return Promise.resolve(false)
         },
         caTrusted: () => {
@@ -325,7 +325,7 @@ describe('checkPortless', () => {
         routes: () => {
           return [{ name: 'dead.ui.localhost', port: 5200 }]
         },
-        isListening: () => {
+        hasListener: () => {
           return Promise.resolve(false)
         },
       }),

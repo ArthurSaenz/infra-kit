@@ -288,7 +288,7 @@ const originSha = async (repo: string, branch: string): Promise<string> => {
   return (await git(repo, 'ls-remote', '--heads', 'origin', branch)).split(/\s+/)[0] ?? ''
 }
 
-const isRegistered = async (repo: string, worktreePath: string): Promise<boolean> => {
+const hasRegistration = async (repo: string, worktreePath: string): Promise<boolean> => {
   return (await git(repo, 'worktree', 'list', '--porcelain')).includes(path.basename(worktreePath))
 }
 
@@ -414,7 +414,7 @@ describe('--continue (AC 3–13)', () => {
     const wt = worktreeOf(repo, 'release/v1.0.0')
 
     expect(await exists(wt)).toBe(false)
-    expect(await isRegistered(repo, wt)).toBe(false)
+    expect(await hasRegistration(repo, wt)).toBe(false)
     expect(await exists(statePathOf(repo, 'release/v1.0.0'))).toBe(false)
   })
 
@@ -428,7 +428,7 @@ describe('--continue (AC 3–13)', () => {
 
     expect(result.structuredContent.results).toMatchObject([{ branch: 'release/v1.1.0', status: 'aborted' }])
     expect(await exists(wt)).toBe(false)
-    expect(await isRegistered(repo, wt)).toBe(false)
+    expect(await hasRegistration(repo, wt)).toBe(false)
     expect(await exists(statePathOf(repo, 'release/v1.1.0'))).toBe(false)
     expect(await exists(worktreeOf(repo, 'release/v1.0.0'))).toBe(true)
   })
@@ -807,7 +807,7 @@ describe('--continue (AC 3–13)', () => {
       const wt = worktreeOf(repo, 'release/v1.0.0')
 
       expect(await exists(wt)).toBe(false)
-      expect(await isRegistered(repo, wt)).toBe(false)
+      expect(await hasRegistration(repo, wt)).toBe(false)
       expect(await exists(statePathOf(repo, 'release/v1.0.0'))).toBe(false)
     })
   })
@@ -1291,7 +1291,7 @@ describe('a clean merge that fails verify is handed off', () => {
 
     expect(result.structuredContent.results).toMatchObject([{ branch: 'release/v1.2.0', status: 'aborted' }])
     expect(await exists(wt)).toBe(false)
-    expect(await isRegistered(repo, wt)).toBe(false)
+    expect(await hasRegistration(repo, wt)).toBe(false)
     expect(await exists(statePathOf(repo, 'release/v1.2.0'))).toBe(false)
     expect(await originSha(repo, 'release/v1.2.0')).toBe(before)
   })

@@ -11,12 +11,12 @@ const majorOf = (versionOrRange: string): number | undefined => {
 
 // An exact pin (`1.170.0`) is matched in full: the TanStack peers move in lockstep with the Start
 // plugin the engine itself loads.
-const isExactPin = (range: string): boolean => {
+const matchesExactPin = (range: string): boolean => {
   return /^v?\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(range.trim())
 }
 
 const matchesRange = (range: string, version: string): boolean => {
-  if (isExactPin(range)) return range.trim().replace(/^v/, '') === version
+  if (matchesExactPin(range)) return range.trim().replace(/^v/, '') === version
 
   const wanted = majorOf(range)
 

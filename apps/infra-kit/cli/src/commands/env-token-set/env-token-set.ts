@@ -15,7 +15,7 @@ import {
   getDopplerProject,
   parseDopplerSecretsJson,
 } from 'src/integrations/doppler'
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { assertNever } from 'src/lib/assert-never'
 import { commandEcho } from 'src/lib/command-echo'
 import { getTokenStorePath, readTokenStore, setTokens } from 'src/lib/env-tokens'
@@ -79,7 +79,7 @@ const readCandidateToken = async ({
 
     if (piped) return { token: piped, source: 'stdin' }
 
-    if (!isHeadless()) {
+    if (!runsHeadless()) {
       throw new Error(
         'stdin is not a terminal and carried no token — pipe one in (`op read … | infra-kit env-token-set <env>`) or pass --from-env <VAR>.',
       )
@@ -234,7 +234,7 @@ const NEW_ENV_CHOICE = '\0new-env'
  */
 const pickTokenEnv = async (): Promise<string> => {
   // A piped stdin carries the TOKEN, so it cannot also answer a picker.
-  if (isHeadless() || !process.stdin.isTTY) {
+  if (runsHeadless() || !process.stdin.isTTY) {
     throw new StructuredRefusalError({ status: 'argument_required', argument: 'env', agentMode: agentMode.source }, 2, {
       operation: 'env-token-set',
       remediation: 'pass the environment as the positional argument on the re-run: `infra-kit env-token-set <env>`',

@@ -6,8 +6,8 @@ import { assertBaseBranchSwitchable, assertCleanCheckout, assertManagementContex
 
 const mocks = vi.hoisted(() => {
   return {
-    isInsideLinkedWorktree: vi.fn(),
-    isWorkingTreeClean: vi.fn(),
+    liesInsideLinkedWorktree: vi.fn(),
+    hasCleanWorkingTree: vi.fn(),
     getCurrentBranch: vi.fn(),
     getWorkingTreeStatus: vi.fn(),
     getProjectRoot: vi.fn(),
@@ -17,8 +17,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('src/lib/git-utils', () => {
   return {
-    isInsideLinkedWorktree: mocks.isInsideLinkedWorktree,
-    isWorkingTreeClean: mocks.isWorkingTreeClean,
+    liesInsideLinkedWorktree: mocks.liesInsideLinkedWorktree,
+    hasCleanWorkingTree: mocks.hasCleanWorkingTree,
     getCurrentBranch: mocks.getCurrentBranch,
     getWorkingTreeStatus: mocks.getWorkingTreeStatus,
     getProjectRoot: mocks.getProjectRoot,
@@ -35,8 +35,8 @@ describe('assertManagementContext', () => {
     vi.clearAllMocks()
 
     // Default: main checkout, clean tree (the all-pass baseline).
-    mocks.isInsideLinkedWorktree.mockResolvedValue(false)
-    mocks.isWorkingTreeClean.mockResolvedValue(true)
+    mocks.liesInsideLinkedWorktree.mockResolvedValue(false)
+    mocks.hasCleanWorkingTree.mockResolvedValue(true)
     mocks.getCurrentBranch.mockResolvedValue('feature/x')
     mocks.getWorkingTreeStatus.mockResolvedValue([])
     mocks.getProjectRoot.mockResolvedValue('/repo')
@@ -50,7 +50,7 @@ describe('assertManagementContext', () => {
   })
 
   it('throws when inside a linked worktree', async () => {
-    mocks.isInsideLinkedWorktree.mockResolvedValue(true)
+    mocks.liesInsideLinkedWorktree.mockResolvedValue(true)
 
     await expect(assertManagementContext({ operation: 'create release' })).rejects.toMatchObject({
       message: expect.stringContaining('worktree'),
@@ -58,7 +58,7 @@ describe('assertManagementContext', () => {
   })
 
   it('checks the worktree before the tree state', async () => {
-    mocks.isInsideLinkedWorktree.mockResolvedValue(true)
+    mocks.liesInsideLinkedWorktree.mockResolvedValue(true)
     mocks.getWorkingTreeStatus.mockResolvedValue(['M src/foo.ts'])
 
     await expect(assertManagementContext({ operation: 'create release' })).rejects.toThrow(/worktree/)

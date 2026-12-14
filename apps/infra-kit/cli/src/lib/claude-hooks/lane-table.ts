@@ -42,7 +42,7 @@ export const LANE_TABLE: readonly LaneSpec[] = [
 
 export const LAUNCHER_FILE_NAME = 'ik-hook-launcher.mjs'
 
-export const isLaneName = (value: string): value is LaneName => {
+export const matchesLaneName = (value: string): value is LaneName => {
   return (LANE_NAMES as readonly string[]).includes(value)
 }
 

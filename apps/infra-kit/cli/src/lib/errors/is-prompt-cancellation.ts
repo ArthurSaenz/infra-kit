@@ -34,7 +34,7 @@ const hasCancellationName = (value: unknown): boolean => {
  *   throw err
  * }
  */
-export const isPromptCancellation = (error: unknown): boolean => {
+export const matchesPromptCancellation = (error: unknown): boolean => {
   if (hasCancellationName(error)) return true
 
   const cause = (error as { cause?: unknown } | null | undefined)?.cause

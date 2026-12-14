@@ -27,7 +27,7 @@ const SINGLE_QUOTE_ESCAPE = "'\\''"
  * isWrapped('ik-heavy -- tsc --noEmit') // => true
  * isWrapped('ik heavy -- tsc --noEmit') // => false (normalised by the fix)
  */
-export const isWrapped = (script: string): boolean => {
+export const hasWrap = (script: string): boolean => {
   return script.startsWith(HEAVY_PREFIX)
 }
 
@@ -41,7 +41,7 @@ export const isWrapped = (script: string): boolean => {
  * isNoOpScript("echo 'skip'") // => true
  * isNoOpScript('true; vitest run') // => false
  */
-export const isNoOpScript = (script: string): boolean => {
+export const matchesNoOpScript = (script: string): boolean => {
   const trimmed = script.trim()
 
   return trimmed.length === 0 || NO_OP.test(trimmed)
@@ -49,11 +49,11 @@ export const isNoOpScript = (script: string): boolean => {
 
 /** Whether `script` needs the fix: neither in the bin form nor a no-op. */
 export const needsHeavyWrap = (script: string): boolean => {
-  return !isWrapped(script) && !isNoOpScript(script)
+  return !hasWrap(script) && !matchesNoOpScript(script)
 }
 
 /** One command of plain words whose first word is no `VAR=value` assignment, so it can be exec'd as argv. */
-const isSimpleCommand = (script: string): boolean => {
+const matchesSimpleCommand = (script: string): boolean => {
   const words = script.split(' ')
 
   return (
@@ -76,7 +76,7 @@ const isSimpleCommand = (script: string): boolean => {
  * wrapScript("rm -rf dist && node ./build.js") // => `ik-heavy -- sh -c 'rm -rf dist && node ./build.js "$@"' sh`
  */
 export const wrapScript = (script: string): string => {
-  if (isWrapped(script)) return script
+  if (hasWrap(script)) return script
 
   const cliPrefix = CLI_PREFIXES.find((prefix) => {
     return script.startsWith(prefix)
@@ -84,7 +84,7 @@ export const wrapScript = (script: string): string => {
 
   if (cliPrefix) return `${HEAVY_PREFIX}${script.slice(cliPrefix.length)}`
 
-  if (isSimpleCommand(script)) return `${HEAVY_PREFIX}${script}`
+  if (matchesSimpleCommand(script)) return `${HEAVY_PREFIX}${script}`
 
   const inner = `${script} "$@"`.replaceAll("'", SINGLE_QUOTE_ESCAPE)
 

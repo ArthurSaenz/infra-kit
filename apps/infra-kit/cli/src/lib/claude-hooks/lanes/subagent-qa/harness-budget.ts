@@ -11,7 +11,7 @@ export const HARNESS_DEFAULT_TIMEOUT_S = 600
 // both match, and a longer lane name such as `subagent-qa-x` does not.
 const LANE_TOKEN = /(?<![\w-])subagent-qa(?![\w-])/
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -29,11 +29,11 @@ const harnessSettingsFiles = (projectDir: string, home: string = homedir()): str
 }
 
 const timeoutsIn = (settings: unknown): number[] => {
-  const groups = isRecord(settings) && isRecord(settings.hooks) ? asArray(settings.hooks.SubagentStop) : []
+  const groups = hasRecordShape(settings) && hasRecordShape(settings.hooks) ? asArray(settings.hooks.SubagentStop) : []
 
   return groups.flatMap((group) => {
-    return asArray(isRecord(group) ? group.hooks : null).flatMap((entry) => {
-      if (!isRecord(entry) || typeof entry.command !== 'string' || !LANE_TOKEN.test(entry.command)) return []
+    return asArray(hasRecordShape(group) ? group.hooks : null).flatMap((entry) => {
+      if (!hasRecordShape(entry) || typeof entry.command !== 'string' || !LANE_TOKEN.test(entry.command)) return []
 
       const { timeout } = entry
 

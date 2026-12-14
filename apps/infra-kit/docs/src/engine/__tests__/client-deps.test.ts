@@ -21,7 +21,7 @@ const SERVER_ONLY = new Set([
 // Imported by generated files in the caller, not by `src`.
 const GENERATED_ONLY = new Set(['fumadocs-mdx/runtime/browser'])
 
-const isBare = (id: string): boolean => {
+const matchesBareSpecifier = (id: string): boolean => {
   return !/^(?:[./#]|@\/|collections\/|node:)/.test(id)
 }
 
@@ -42,7 +42,7 @@ const bareImportsOf = (text: string): string[] => {
 
   for (const [, id] of text.matchAll(DYNAMIC_RE)) ids.push(id)
 
-  return ids.filter(isBare)
+  return ids.filter(matchesBareSpecifier)
 }
 
 const scanBareImports = async (): Promise<Set<string>> => {

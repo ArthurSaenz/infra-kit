@@ -101,12 +101,12 @@ const classifyCommit = (commit: ParsedCommit): CommitClass => {
  * `This reverts commit …` in its BODY while being an ordinary change (measured on hulyo: 15 of 16
  * body-matches were such squashes).
  */
-const isRevertCommit = (commit: ParsedCommit): boolean => {
+const matchesRevertCommit = (commit: ParsedCommit): boolean => {
   return REVERT_SUBJECT_PATTERN.test(commit.subject)
 }
 
-const isFixCommit = (commit: ParsedCommit): boolean => {
-  return !isRevertCommit(commit) && FIX_SUBJECT_PATTERN.test(commit.subject)
+const matchesFixCommit = (commit: ParsedCommit): boolean => {
+  return !matchesRevertCommit(commit) && FIX_SUBJECT_PATTERN.test(commit.subject)
 }
 
 /**
@@ -149,7 +149,7 @@ const findRevertedHashes = (commitsOldestFirst: ParsedCommit[]): Set<string> => 
   const reverted = new Set<string>()
 
   for (const [position, commit] of commitsOldestFirst.entries()) {
-    if (!isRevertCommit(commit)) continue
+    if (!matchesRevertCommit(commit)) continue
 
     const earlier = commitsOldestFirst.slice(0, position)
     const sha = REVERT_SHA_PATTERN.exec(commit.body)?.[1]
@@ -182,7 +182,7 @@ const sharesFile = (a: ParsedCommit, b: ParsedCommit): boolean => {
 }
 
 /**
- * A change "needed a follow-up fix" when a LATER fix commit ({@link isFixCommit}), landing at most 72h
+ * A change "needed a follow-up fix" when a LATER fix commit ({@link matchesFixCommit}), landing at most 72h
  * after it, touches at least one of the same files. Who wrote the fix does not matter: an agent change
  * a human had to patch counts against the agent class, which is the point of the metric.
  */
@@ -190,7 +190,7 @@ const hasFollowUpFix = (change: ParsedCommit, changePosition: number, commitsOld
   return commitsOldestFirst.slice(changePosition + 1).some((candidate) => {
     return (
       candidate.committedAt - change.committedAt <= FOLLOW_UP_WINDOW_SECONDS &&
-      isFixCommit(candidate) &&
+      matchesFixCommit(candidate) &&
       sharesFile(change, candidate)
     )
   })
@@ -216,7 +216,7 @@ export const computeClassStats = (
     // A revert is the remediation, not a change that can itself fail — keeping it in the denominator
     // would let a burst of reverts dilute the very rate it raises.
     const changes = indexed.filter(({ commit }) => {
-      return !isRevertCommit(commit)
+      return !matchesRevertCommit(commit)
     })
 
     // Right-censoring: a change younger than the window has not had 72h to attract a fix yet, so it

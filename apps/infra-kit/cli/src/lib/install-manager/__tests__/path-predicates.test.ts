@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasSegment, isBrewKegOf, isWithin, npmPrefixOfPackage } from 'src/lib/install-manager'
+import { hasSegment, liesWithin, matchesBrewKegOf, npmPrefixOfPackage } from 'src/lib/install-manager'
 import type { RealpathFn } from 'src/lib/install-manager'
 
 /**
@@ -23,7 +23,7 @@ const identity: RealpathFn = (dir) => {
 /** Where the AWS-documented `install.sh` puts a user-scope install — no keg, no npm prefix. */
 const AWS_SCRIPT_BIN = '/Users/x/.local/share/aws-cli/v2/2.17.0/dist/aws'
 
-describe('isBrewKegOf', () => {
+describe('matchesBrewKegOf', () => {
   it.each([
     // [path, formula asked about, expected]
     ['/opt/homebrew/Cellar/gh/2.60.0/bin/gh', 'gh', true],
@@ -42,7 +42,7 @@ describe('isBrewKegOf', () => {
     // Binary name and formula name diverge for aws; asking with the wrong one must miss.
     ['/opt/homebrew/Cellar/awscli/2.17.0/bin/aws', 'aws', false],
   ])('%s asked about %s -> %s', (binPath, formula, expected) => {
-    expect(isBrewKegOf(binPath, formula)).toBe(expected)
+    expect(matchesBrewKegOf(binPath, formula)).toBe(expected)
   })
 })
 
@@ -75,13 +75,13 @@ describe('hasSegment', () => {
   })
 })
 
-describe('isWithin', () => {
+describe('liesWithin', () => {
   it('is boundary-aware, so a sibling with a shared prefix is not a child', () => {
-    expect(isWithin('/Users/x/pnpm', '/Users/x/pnpm/global/5/bin/portless', identity)).toBe(true)
-    expect(isWithin('/Users/x/pnpm', '/Users/x/pnpm-ish/bin/portless', identity)).toBe(false)
+    expect(liesWithin('/Users/x/pnpm', '/Users/x/pnpm/global/5/bin/portless', identity)).toBe(true)
+    expect(liesWithin('/Users/x/pnpm', '/Users/x/pnpm-ish/bin/portless', identity)).toBe(false)
   })
 
   it('is not satisfied by a path equal to the parent', () => {
-    expect(isWithin('/Users/x/pnpm', '/Users/x/pnpm', identity)).toBe(false)
+    expect(liesWithin('/Users/x/pnpm', '/Users/x/pnpm', identity)).toBe(false)
   })
 })

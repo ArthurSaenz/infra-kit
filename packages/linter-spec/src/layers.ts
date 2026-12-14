@@ -5,7 +5,7 @@ import type { LayerModel, SegmentModel } from '#root/types'
  * `direction`, honouring same-order policy and explicit exceptions. Pure data
  * projection — this is how the hand-authored O(n²) matrix is avoided.
  */
-export function isDependencyAllowed(model: LayerModel, from: string, to: string): boolean {
+export function allowsDependency(model: LayerModel, from: string, to: string): boolean {
   const exception = model.exceptions?.find((rule) => {
     return rule.from === from && rule.to === to
   })

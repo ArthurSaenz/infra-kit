@@ -29,7 +29,7 @@ export interface ScratchWorktree {
  * and no segment of it is `.git`.
  */
 // 1. Outside every working tree. An untracked directory inside the main checkout would make
-//    `isWorkingTreeClean` false, and therefore `assertManagementContext` throw, for every OTHER
+//    `hasCleanWorkingTree` false, and therefore `assertManagementContext` throw, for every OTHER
 //    release and worktree command in this CLI — so a crashed `gh-merge-dev` would break
 //    `worktrees add` and `release create` with a message naming neither of them.
 // 2. Unique per run. A colliding path is a hard `fatal: … already exists`, so two concurrent runs

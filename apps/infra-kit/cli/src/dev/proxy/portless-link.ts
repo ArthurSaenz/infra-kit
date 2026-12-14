@@ -25,7 +25,7 @@
  * behind `warnIfLocalInstall`'s `--json` guard, and it must not have an env opt-out: the link is state,
  * not advisory output.
  *
- * Every write is guarded by `isGlobalInstall`: a checkout or a project-local dependency never aims the
+ * Every write is guarded by `hasGlobalInstall`: a checkout or a project-local dependency never aims the
  * root daemon at itself (that would dangle the moment the worktree is removed). Nothing here spawns a
  * subprocess, touches stdout, or throws — the `ik-mcp` proxy calls it at boot with stdout carrying the
  * JSON-RPC transport, and the CLI calls it before Commander parses argv.
@@ -37,7 +37,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
 import { USER_CONFIG_DIR_NAME } from 'src/lib/constants'
-import { isGlobalInstall, safeRealpath } from 'src/lib/install-manager'
+import { hasGlobalInstall, safeRealpath } from 'src/lib/install-manager'
 
 import { formatPortlessCommand, resolvePortlessBin } from './portless-driver'
 import type { ExistsCheck } from './portless-driver'
@@ -133,8 +133,8 @@ export interface PortlessLinkFs {
 export interface EnsurePortlessLinkDeps {
   /** `resolvePortlessBin` — the bundled portless's `dist/cli.js`, or `null` when it is not installed. */
   resolveBin: () => string | null
-  /** `isGlobalInstall` bound to this process — the ONLY gate between a checkout and the root daemon. */
-  isGlobal: () => boolean
+  /** `hasGlobalInstall` bound to this process — the ONLY gate between a checkout and the root daemon. */
+  hasGlobalBinary: () => boolean
   home: string
   fs?: PortlessLinkFs
 }
@@ -196,7 +196,7 @@ const writeLink = (target: string, link: string, linkFs: PortlessLinkFs): void =
  * // => { kind: 'link', outcome: 'created', target: '/g/node_modules/portless', link: '/Users/x/.infra-kit/portless' }
  */
 export const ensurePortlessLink = (deps: EnsurePortlessLinkDeps): PortlessLinkResult => {
-  const { resolveBin, isGlobal, home, fs: linkFs = fs } = deps
+  const { resolveBin, hasGlobalBinary, home, fs: linkFs = fs } = deps
   const link = portlessLinkPath(home)
   const bin = resolveBin()
 
@@ -204,7 +204,7 @@ export const ensurePortlessLink = (deps: EnsurePortlessLinkDeps): PortlessLinkRe
 
   const target = dirname(dirname(bin))
 
-  if (!isGlobal()) return { kind: 'link', outcome: 'skipped-local', target, link }
+  if (!hasGlobalBinary()) return { kind: 'link', outcome: 'skipped-local', target, link }
 
   try {
     linkFs.mkdirSync(dirname(link), { recursive: true })
@@ -229,7 +229,7 @@ export const ensurePortlessLink = (deps: EnsurePortlessLinkDeps): PortlessLinkRe
  */
 export type PortlessLinkLog = (result: PortlessLinkResult | PortlessNodeResult, message: string) => void
 
-/** The link's seams and the node's, sharing ONE `isGlobal` — the two are converged together at every boot. */
+/** The link's seams and the node's, sharing ONE `hasGlobalBinary` — the two are converged together at every boot. */
 export interface PortlessStableDeps {
   link: EnsurePortlessLinkDeps
   node: EnsurePortlessNodeDeps
@@ -237,15 +237,15 @@ export interface PortlessStableDeps {
 
 /**
  * The real seams. Shared with `setup`, which needs the RESULTS back to report its steps, so the writers
- * can never disagree about which install is "global" or where the files go. `isGlobal` is memoised
+ * can never disagree about which install is "global" or where the files go. `hasGlobalBinary` is memoised
  * per deps object: it costs a `realpathSync` plus the `.git` walk, and both steps ask it.
  */
 export const realPortlessStableDeps = (): PortlessStableDeps => {
   const home = homedir()
   let global: boolean | undefined
 
-  const isGlobal = (): boolean => {
-    global ??= isGlobalInstall({
+  const hasGlobalBinary = (): boolean => {
+    global ??= hasGlobalInstall({
       selfRealPath: fs.realpathSync(fileURLToPath(import.meta.url)),
       env: process.env,
       realpath: safeRealpath,
@@ -257,9 +257,9 @@ export const realPortlessStableDeps = (): PortlessStableDeps => {
   }
 
   return {
-    link: { resolveBin: resolvePortlessBin, isGlobal, home },
+    link: { resolveBin: resolvePortlessBin, hasGlobalBinary, home },
     node: {
-      isGlobal,
+      hasGlobalBinary,
       home,
       execPath: process.execPath,
       version: process.version,

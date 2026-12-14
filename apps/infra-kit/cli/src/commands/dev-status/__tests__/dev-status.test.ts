@@ -61,7 +61,7 @@ describe('devStatus', () => {
     // be the sole source of `live`, and there is no process spawn seam to reach anyway.
     const probed: number[] = []
 
-    const isListening = vi.fn(async (port: number) => {
+    const hasListener = vi.fn(async (port: number) => {
       probed.push(port)
 
       return port === 5173 // web up, api down
@@ -69,7 +69,7 @@ describe('devStatus', () => {
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening,
+      hasListener,
       now: () => {
         return FRAGMENT_BASE.writtenAt
       },
@@ -102,13 +102,13 @@ describe('devStatus', () => {
     writeFragment('zeta', { port: 1 })
     writeFragment('alpha', { port: 2 })
 
-    const isListening = vi.fn(async () => {
+    const hasListener = vi.fn(async () => {
       return false
     })
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening,
+      hasListener,
       now: () => {
         return FRAGMENT_BASE.writtenAt
       },
@@ -122,18 +122,18 @@ describe('devStatus', () => {
   })
 
   it('returns a clean empty result when there is no dev session (missing dir), not an error', async () => {
-    const isListening = vi.fn(async () => {
+    const hasListener = vi.fn(async () => {
       return true
     })
 
     // No fragments written at all — the dev-context dir does not exist.
-    const result = await devStatus({ cwd: tmpRoot, isListening })
+    const result = await devStatus({ cwd: tmpRoot, hasListener })
 
     expect(result.structuredContent.active).toBe(false)
     expect(result.structuredContent.apps).toEqual([])
     expect(result.structuredContent.contextDirExists).toBe(false)
     // With nothing on disk, nothing is probed.
-    expect(isListening).not.toHaveBeenCalled()
+    expect(hasListener).not.toHaveBeenCalled()
   })
 
   /**
@@ -152,7 +152,7 @@ describe('devStatus', () => {
 
     const result = await devStatus({
       cwd: nested,
-      isListening: async () => {
+      hasListener: async () => {
         return true
       },
       now: () => {
@@ -184,17 +184,17 @@ describe('devStatus', () => {
 
     fs.mkdirSync(nested, { recursive: true })
 
-    const isListening = vi.fn(async () => {
+    const hasListener = vi.fn(async () => {
       return true
     })
 
-    const result = await devStatus({ cwd: nested, isListening })
+    const result = await devStatus({ cwd: nested, hasListener })
 
     expect(result.structuredContent.active).toBe(false)
     expect(result.structuredContent.contextDir).toBe(devContextDir())
     // Resolved, never opened — the discriminator that keeps the path from being read as evidence.
     expect(result.structuredContent.contextDirExists).toBe(false)
-    expect(isListening).not.toHaveBeenCalled()
+    expect(hasListener).not.toHaveBeenCalled()
   })
 
   /**
@@ -210,7 +210,7 @@ describe('devStatus', () => {
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening: async () => {
+      hasListener: async () => {
         return true
       },
     })
@@ -228,7 +228,7 @@ describe('devStatus', () => {
     fs.mkdirSync(path.join(tmpRoot, '.infra-kit'), { recursive: true })
     await devStatus({
       cwd: tmpRoot,
-      isListening: async () => {
+      hasListener: async () => {
         return false
       },
     })
@@ -243,7 +243,7 @@ describe('devStatus', () => {
     writeFragment('web')
     await devStatus({
       cwd: tmpRoot,
-      isListening: async () => {
+      hasListener: async () => {
         return true
       },
       now: () => {
@@ -271,7 +271,7 @@ describe('devStatus', () => {
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening: async () => {
+      hasListener: async () => {
         return true
       },
       // 3600s after the fragment mtime — wall-clock would say ~120s.
@@ -299,7 +299,7 @@ describe('devStatus', () => {
 
     const tool = await devStatus({
       cwd: nested,
-      isListening: async () => {
+      hasListener: async () => {
         return false
       },
       now: () => {
@@ -332,13 +332,13 @@ describe('devStatus', () => {
 
     const now = tenMinAgoSec * 1000 + 600_000 // exactly 600s after the mtime
 
-    const isListening = vi.fn(async () => {
+    const hasListener = vi.fn(async () => {
       return true
     })
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening,
+      hasListener,
       now: () => {
         return now
       },
@@ -359,13 +359,13 @@ describe('devStatus', () => {
     // A .tmp file the runner leaves mid-rename must never be read.
     fs.writeFileSync(path.join(dir, 'web.json.999.tmp'), JSON.stringify(FRAGMENT_BASE))
 
-    const isListening = vi.fn(async () => {
+    const hasListener = vi.fn(async () => {
       return true
     })
 
     const result = await devStatus({
       cwd: tmpRoot,
-      isListening,
+      hasListener,
       now: () => {
         return FRAGMENT_BASE.writtenAt
       },

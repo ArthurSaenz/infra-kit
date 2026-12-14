@@ -116,7 +116,7 @@ describe('crashBarrier — the fault seam the dev entry replaces', () => {
  * Where the line between "survive" and "die" is drawn — and, far more importantly, where it is NOT.
  *
  * The barrier is load-bearing: an over-eager exit is a SILENT regression, in which sessions start dying on
- * faults they used to survive and nothing fails. So the discriminator is `isTerminalDead()` — a question
+ * faults they used to survive and nothing fails. So the discriminator is `hasDeadTerminal()` — a question
  * about our own stdio streams' IDENTITY — and never the shape of the error.
  */
 describe('crashBarrier — terminal death is fatal, and nothing else is', () => {
@@ -143,7 +143,7 @@ describe('crashBarrier — terminal death is fatal, and nothing else is', () => 
     registerCrashBarrier({
       register,
       onFault,
-      isTerminalDead: () => {
+      hasDeadTerminal: () => {
         return true
       },
       fileFault: (event, error) => {
@@ -186,7 +186,7 @@ describe('crashBarrier — terminal death is fatal, and nothing else is', () => 
       onFault: (_event, error) => {
         faults.push(error)
       },
-      isTerminalDead: () => {
+      hasDeadTerminal: () => {
         return false
       },
       onFatal,
@@ -204,7 +204,7 @@ describe('crashBarrier — terminal death is fatal, and nothing else is', () => 
     const { handlers, register } = capture()
     const faults: unknown[] = []
 
-    // No `isTerminalDead`, no `onFatal` — the shape every existing caller uses.
+    // No `hasDeadTerminal`, no `onFatal` — the shape every existing caller uses.
     registerCrashBarrier({
       register,
       onFault: (_event, error) => {
@@ -237,7 +237,7 @@ describe('crashBarrier — disarm() retires the barrier for a caller that alread
       },
       onFault,
       onFatal,
-      isTerminalDead: () => {
+      hasDeadTerminal: () => {
         return false
       },
       fileFault: (event, error) => {
@@ -310,7 +310,7 @@ describe('crashBarrier — disarm() retires the barrier for a caller that alread
 
   it('never re-fatals a disarmed fault even when stdio would otherwise be reported dead', () => {
     // Once orderly shutdown owns the process's fate, a disarmed fault must never fight it by taking the
-    // `isTerminalDead` branch into a second `onFatal` — that branch is for a fault ARRIVING while nothing
+    // `hasDeadTerminal` branch into a second `onFatal` — that branch is for a fault ARRIVING while nothing
     // else is tearing the process down.
     const handlers = new Map<string, (error: unknown) => void>()
     const onFatal = vi.fn()
@@ -320,7 +320,7 @@ describe('crashBarrier — disarm() retires the barrier for a caller that alread
       register: (event, handler) => {
         handlers.set(event, handler)
       },
-      isTerminalDead: () => {
+      hasDeadTerminal: () => {
         return true
       },
       onFatal,

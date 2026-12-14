@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
-import { isUiPackageFile } from '../../utils/component-file-scope'
+import { matchesUiPackageFile } from '../../utils/component-file-scope'
 import { matchesAnyGlob } from '../../utils/path-match'
 
 interface Options {
@@ -73,7 +73,7 @@ export const noHooksInServices: Rule.RuleModule = {
       TEST_OR_STORY_DIR.test(filename) ||
       TEST_OR_STORY_FILE.test(filename) ||
       // Backend packages have `src/services/` too, where `use*` means something else.
-      !isUiPackageFile(filename)
+      !matchesUiPackageFile(filename)
     ) {
       return {}
     }

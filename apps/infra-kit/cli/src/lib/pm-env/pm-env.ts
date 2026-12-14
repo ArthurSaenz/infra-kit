@@ -14,7 +14,7 @@
 // `isLocallyInstalled()` walks up from the CHILD's cwd, so in a consumer repo (where portless is a
 // transitive dep of infra-kit, absent from the root `node_modules`) it is false and the guard is
 // live. `pnpm exec infra-kit dev` exports `npm_command=exec` with no lifecycle event, so `isNpx`
-// holds, every portless call exits 1, `isAvailable()` is false, and `ensureProxy` aborts the whole
+// holds, every portless call exits 1, `hasAvailability()` is false, and `ensureProxy` aborts the whole
 // dev boot with "portless is not installed", on a machine where it plainly is.
 //
 // `PNPM_SCRIPT_SRC_DIR` must be dropped ALONGSIDE the `npm_*` block, not left behind: it is set by

@@ -14,7 +14,7 @@ interface Ctx {
   name: string | null
 }
 
-const isNode = (value: unknown): value is ESTree.Node => {
+const hasNodeShape = (value: unknown): value is ESTree.Node => {
   return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string'
 }
 
@@ -34,8 +34,8 @@ const childrenOf = (node: ESTree.Node): ESTree.Node[] => {
     const value = (node as unknown as Record<string, unknown>)[key]
 
     if (Array.isArray(value)) {
-      children.push(...value.filter(isNode))
-    } else if (isNode(value)) {
+      children.push(...value.filter(hasNodeShape))
+    } else if (hasNodeShape(value)) {
       children.push(value)
     }
   }

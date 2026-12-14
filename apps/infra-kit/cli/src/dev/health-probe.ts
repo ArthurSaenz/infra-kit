@@ -40,7 +40,7 @@ export interface ForeignAnswer {
 export type ProbeOutcome = 'ok' | 'refused' | ForeignAnswer
 
 /** Narrow a {@link ProbeOutcome} to the one arm that carries data. */
-export const isForeign = (outcome: ProbeOutcome): outcome is ForeignAnswer => {
+export const matchesForeignAnswer = (outcome: ProbeOutcome): outcome is ForeignAnswer => {
   return typeof outcome === 'object'
 }
 

@@ -1,7 +1,12 @@
 import type { Rule } from 'eslint'
 
 import type { ComponentFunction } from '../../utils/component'
-import { getAnnotatedParam, getComponentName, getPropsTypeNameFromFunction, isComponent } from '../../utils/component'
+import {
+  getAnnotatedParam,
+  getComponentName,
+  getPropsTypeNameFromFunction,
+  matchesComponent,
+} from '../../utils/component'
 import { matchesAnyGlob } from '../../utils/path-match'
 
 interface Options {
@@ -60,7 +65,7 @@ export const propsTypeName: Rule.RuleModule = {
     }
 
     const check = (node: ComponentFunction): void => {
-      if (!isComponent(node)) {
+      if (!matchesComponent(node)) {
         return
       }
 

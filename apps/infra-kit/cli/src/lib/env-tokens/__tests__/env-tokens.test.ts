@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Imported AFTER the hoisted mock factory below, so the modules under test see the fakes.
 import type { EnvAuthError } from 'src/lib/errors/env-auth-error'
-import { isEnvAuthFailure } from 'src/lib/errors/env-auth-error'
+import { matchesEnvAuthFailure } from 'src/lib/errors/env-auth-error'
 import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { getInfraKitConfig, resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
@@ -157,7 +157,7 @@ describe('readTokenStore', () => {
       return err
     })
 
-    expect(isEnvAuthFailure(error)).toBe(true)
+    expect(matchesEnvAuthFailure(error)).toBe(true)
     expect((error as EnvAuthError).env).toBeNull()
   })
 })

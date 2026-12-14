@@ -35,7 +35,7 @@ export interface ChromeCheckDeps {
   platform?: NodeJS.Platform
   home?: string
   readText?: (filePath: string) => string | null
-  isExecutable?: (filePath: string) => boolean
+  canExecute?: (filePath: string) => boolean
 }
 
 const defaultIsExecutable = (filePath: string): boolean => {
@@ -78,7 +78,7 @@ export const checkClaudeInChrome = (deps: ChromeCheckDeps = {}): ChromeCheck => 
   const platform = deps.platform ?? process.platform
   const home = deps.home ?? os.homedir()
   const readText = deps.readText ?? readTextFile
-  const isExecutable = deps.isExecutable ?? defaultIsExecutable
+  const isExecutable = deps.canExecute ?? defaultIsExecutable
   const dirSegments = CHROME_NATIVE_HOST_DIRS[platform]
 
   if (dirSegments === undefined) {
@@ -141,7 +141,7 @@ export const checkClaudeInChrome = (deps: ChromeCheckDeps = {}): ChromeCheck => 
  * @example
  * isChromeEnabledByDefault() // => true after `/chrome` → "Enabled by default"
  */
-export const isChromeEnabledByDefault = (deps: Pick<ChromeCheckDeps, 'home' | 'readText'> = {}): boolean => {
+export const hasChromeEnabledByDefault = (deps: Pick<ChromeCheckDeps, 'home' | 'readText'> = {}): boolean => {
   const home = deps.home ?? os.homedir()
   const readText = deps.readText ?? readTextFile
 

@@ -19,7 +19,7 @@ import { doctor } from '../doctor'
  * no tie-break rule. That disagreement is asserted below rather than merely described.
  */
 
-/** Where a brew-owned binary lives, in the one shape `isBrewKegOf` recognises. */
+/** Where a brew-owned binary lives, in the one shape `matchesBrewKegOf` recognises. */
 const cellarBin = (keg: string, version: string, bin: string): string => {
   return `/opt/homebrew/Cellar/${keg}/${version}/bin/${bin}`
 }

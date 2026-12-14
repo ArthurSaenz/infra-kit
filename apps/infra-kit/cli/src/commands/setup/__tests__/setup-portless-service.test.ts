@@ -162,7 +162,7 @@ const portlessDeps = (fixture: Fixture): PortlessServiceDeps & { nodeFs: FakeNod
   const home = fixture.home ?? HOME
   const linkCli = path.join(home, '.infra-kit', 'portless', 'dist', 'cli.js')
 
-  const isGlobal = (): boolean => {
+  const hasGlobalBinary = (): boolean => {
     return fixture.isGlobal ?? true
   }
 
@@ -170,7 +170,7 @@ const portlessDeps = (fixture: Fixture): PortlessServiceDeps & { nodeFs: FakeNod
     resolveBin: () => {
       return fixture.resolvedBin === undefined ? BIN : fixture.resolvedBin
     },
-    isGlobal,
+    hasGlobalBinary,
     home,
     fs: fakeLinkFs(fixture.linkFs),
   }
@@ -180,7 +180,7 @@ const portlessDeps = (fixture: Fixture): PortlessServiceDeps & { nodeFs: FakeNod
   return {
     link,
     node: {
-      isGlobal,
+      hasGlobalBinary,
       home,
       execPath: EXEC_PATH,
       version: NODE_VERSION,
@@ -194,7 +194,7 @@ const portlessDeps = (fixture: Fixture): PortlessServiceDeps & { nodeFs: FakeNod
       // real fs: the verdict and the printed line must never see two different nodes.
       nodeFs,
       nodeVersionOf: fixture.nodeVersionOf ?? runsAsThisNode,
-      isGlobal,
+      hasGlobalBinary,
       platform: fixture.platform ?? 'darwin',
       readServiceFile: () => {
         return fixture.serviceFile ?? null
@@ -487,7 +487,7 @@ describe('setup converges the portless link and node and prints the sudo line on
     expect(nodeVersionOf.mock.calls).toEqual([[HOME_NODE]])
   })
 
-  // A checkout is never allowed near `~/.infra-kit/node`: the gate is the same `isGlobal` the link uses,
+  // A checkout is never allowed near `~/.infra-kit/node`: the gate is the same `hasGlobalBinary` the link uses,
   // and the fake's call log is the witness that nothing was written. The candidate check still runs, so
   // the printed line is the deep one — runnable — rather than a file the checkout never made.
   it('skips the node step from a checkout, touching nothing, and prints the execPath line', async () => {

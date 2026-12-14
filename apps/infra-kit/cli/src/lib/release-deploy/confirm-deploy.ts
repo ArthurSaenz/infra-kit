@@ -1,6 +1,6 @@
 import confirm from '@inquirer/confirm'
 
-import { isHeadless } from 'src/lib/agent-mode'
+import { runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, refuseUnconfirmed } from 'src/lib/command-echo'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 
@@ -31,7 +31,7 @@ export const confirmDeploy = async (args: ConfirmDeployArgs): Promise<boolean> =
 
   const message = `Deploy ${branch} → ${env} via GitHub Actions?`
 
-  if (isHeadless()) refuseUnconfirmed(message, { branch, env })
+  if (runsHeadless()) refuseUnconfirmed(message, { branch, env })
 
   commandEcho.setInteractive()
 

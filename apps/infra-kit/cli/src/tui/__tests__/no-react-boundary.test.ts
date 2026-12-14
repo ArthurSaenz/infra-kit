@@ -36,7 +36,7 @@ const staticImportSpecifiers = (source: string): string[] => {
 }
 
 /** A specifier that would pull React/Ink onto a machine path if imported statically. */
-const isForbidden = (specifier: string): boolean => {
+const matchesForbiddenSpecifier = (specifier: string): boolean => {
   if (specifier === 'ink' || specifier === 'react' || specifier.startsWith('react/')) {
     return true
   }
@@ -51,7 +51,7 @@ describe('no-React boundary', () => {
     const source = fs.readFileSync(path.join(SRC_DIR, relative), 'utf-8')
 
     for (const specifier of staticImportSpecifiers(source)) {
-      expect(isForbidden(specifier), `forbidden static import in ${relative}: ${specifier}`).toBe(false)
+      expect(matchesForbiddenSpecifier(specifier), `forbidden static import in ${relative}: ${specifier}`).toBe(false)
     }
   })
 
@@ -69,7 +69,7 @@ describe('no-React boundary', () => {
 
     it('does not statically import ink/react/tui', () => {
       for (const specifier of staticImportSpecifiers(source)) {
-        expect(isForbidden(specifier), `forbidden static import in ${relative}: ${specifier}`).toBe(false)
+        expect(matchesForbiddenSpecifier(specifier), `forbidden static import in ${relative}: ${specifier}`).toBe(false)
       }
     })
 

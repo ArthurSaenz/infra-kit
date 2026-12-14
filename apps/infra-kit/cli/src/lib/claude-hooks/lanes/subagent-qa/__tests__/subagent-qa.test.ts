@@ -28,7 +28,7 @@ import {
   SCRATCH_LOG_DIR,
   freshLogDir,
   gateEnv,
-  isAlive,
+  hasLiveProcess,
   killAll,
   makeHangingProject,
   makeScratchProject,
@@ -482,7 +482,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
       expect(pids, 'precondition: qa and its own-group task both started').toHaveLength(2)
       expect(res.status, 'a qa the gate had to stop says nothing about the task').toBe(0)
       expect(res.stderr).toMatch(/qa was stopped \(timeout\)/)
-      expect(pids.filter(isAlive), 'no process from the qa tree may outlive the gate').toEqual([])
+      expect(pids.filter(hasLiveProcess), 'no process from the qa tree may outlive the gate').toEqual([])
 
       const end = readWaits(logDir).find(({ event }) => {
         return event === 'end'
@@ -518,7 +518,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
       const res = await pending
 
       expect(res.status).toBe(0)
-      expect(project.pids().filter(isAlive), 'qa must not outlive the gate').toEqual([])
+      expect(project.pids().filter(hasLiveProcess), 'qa must not outlive the gate').toEqual([])
       expect(
         readWaits(logDir).find(({ event }) => {
           return event === 'end'

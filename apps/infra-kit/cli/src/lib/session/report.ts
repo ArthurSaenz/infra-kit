@@ -51,7 +51,7 @@ export const captureSessionReportPath = (env: NodeJS.ProcessEnv = process.env): 
 }
 
 /** True when this process is running as a session-shell child (a report path was captured). */
-export const isSessionChild = (): boolean => {
+export const runsAsSessionChild = (): boolean => {
   return capturedReportPath != null
 }
 

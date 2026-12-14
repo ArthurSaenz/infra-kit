@@ -11,7 +11,7 @@ import { resetInfraKitConfigCache, resolveSchemaStamp, resolveUserGlobalConfigPa
 import { logger } from 'src/lib/logger'
 import { tildify } from 'src/lib/path-display'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -38,7 +38,7 @@ export const stampUserGlobalSchema = async (version: string): Promise<void> => {
     const raw = await fs.readFile(jsonPath, 'utf8')
     const current: unknown = JSON.parse(raw)
 
-    if (!isRecord(current)) return
+    if (!hasRecordShape(current)) return
 
     const $schema = resolveSchemaStamp(current.$schema, version)
 

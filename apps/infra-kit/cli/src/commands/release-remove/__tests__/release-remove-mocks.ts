@@ -112,7 +112,7 @@ export const findVersionByNameFake = (versions: JiraVersion[]) => {
  * configured with an unreleased fix version carrying no issues, no Orca terminal in the worktree, and
  * a caller that is not inside it.
  *
- * `isAgentMode` is deliberately NOT wired here — `release-remove-guard.test.ts` reads the real
+ * `hasAgentMode` is deliberately NOT wired here — `release-remove-guard.test.ts` reads the real
  * `agentMode` holder, and wiring a spy onto a real function would throw.
  */
 export const installDefaults = (): void => {

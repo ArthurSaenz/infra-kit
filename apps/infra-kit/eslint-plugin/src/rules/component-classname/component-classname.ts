@@ -3,7 +3,12 @@ import type * as ESTree from 'estree'
 
 import type { ComponentFunction } from '../../utils/component'
 import { collectOwnReturnArguments, getAnnotatedParam } from '../../utils/component'
-import { DUMB_COMPONENT_PATHS, isInScope, isStoryOrTestFile, isUiPackageFile } from '../../utils/component-file-scope'
+import {
+  DUMB_COMPONENT_PATHS,
+  liesInScope,
+  matchesStoryOrTestFile,
+  matchesUiPackageFile,
+} from '../../utils/component-file-scope'
 import type { ExportedComponent } from '../../utils/exported-components'
 import { collectExportedComponents } from '../../utils/exported-components'
 
@@ -62,7 +67,7 @@ type ClassNameBinding = { kind: 'identifier'; name: string } | { kind: 'member';
 
 const MAX_ALIAS_DEPTH = 5
 
-const isClassNameMember = (member: TsMember): boolean => {
+const matchesClassNameMember = (member: TsMember): boolean => {
   if (member.type !== 'TSPropertySignature' || member.computed) {
     return false
   }
@@ -88,7 +93,7 @@ const findTypeDeclaration = (program: ESTree.Program, name: string): TsDeclarati
 }
 
 const fromMembers = (members: TsMember[], body: MemberContainer['body']): PropsShape => {
-  return { hasClassName: members.some(isClassNameMember), container: { members, body } }
+  return { hasClassName: members.some(matchesClassNameMember), container: { members, body } }
 }
 
 const fromIntersection = (shapes: PropsShape[]): PropsShape => {
@@ -250,7 +255,7 @@ const referencesBinding = (
   })
 }
 
-const isFragment = (element: JsxNode): boolean => {
+const matchesFragment = (element: JsxNode): boolean => {
   const name = element.openingElement?.name
 
   if (name?.type === 'JSXIdentifier') {
@@ -265,7 +270,7 @@ const getRootElement = (fn: ComponentFunction): JsxNode | null => {
   const returns = collectOwnReturnArguments(fn)
   const root = returns.length === 1 ? (returns[0] as unknown as JsxNode) : null
 
-  return root?.type === 'JSXElement' && !isFragment(root) ? root : null
+  return root?.type === 'JSXElement' && !matchesFragment(root) ? root : null
 }
 
 const buildMemberFix = (sourceCode: SourceCode, container: MemberContainer): Rule.ReportFixer => {
@@ -333,9 +338,9 @@ export const componentClassname: Rule.RuleModule = {
     const filename = context.filename.split('\\').join('/')
 
     if (
-      isStoryOrTestFile(filename) ||
-      !isInScope(filename, options.paths ?? DUMB_COMPONENT_PATHS, options.ignore ?? []) ||
-      !isUiPackageFile(filename)
+      matchesStoryOrTestFile(filename) ||
+      !liesInScope(filename, options.paths ?? DUMB_COMPONENT_PATHS, options.ignore ?? []) ||
+      !matchesUiPackageFile(filename)
     ) {
       return {}
     }

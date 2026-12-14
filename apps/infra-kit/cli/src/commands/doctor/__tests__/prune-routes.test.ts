@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { pruneStalePortlessRoutes } from '../checks/portless'
-import { decidePrune, isDevSessionRunning, looksLikeDevRunner } from '../prune-routes'
+import { decidePrune, hasRunningDevSession, looksLikeDevRunner } from '../prune-routes'
 
 describe('decidePrune', () => {
   const dead = { name: 'feat-x.client-api', port: 3010, live: false }
@@ -61,10 +61,10 @@ describe('looksLikeDevRunner', () => {
   )
 })
 
-describe('isDevSessionRunning', () => {
+describe('hasRunningDevSession', () => {
   it('fails CLOSED — an unreadable process table is "maybe running", never "safe to prune"', () => {
     expect(
-      isDevSessionRunning(() => {
+      hasRunningDevSession(() => {
         throw new Error('ps: permission denied')
       }),
     ).toBe(true)
@@ -75,7 +75,7 @@ describe('isDevSessionRunning', () => {
       return ['/sbin/launchd', 'node /x/dist/cli.js doctor']
     }
 
-    expect(isDevSessionRunning(quiet)).toBe(false)
+    expect(hasRunningDevSession(quiet)).toBe(false)
   })
 })
 
@@ -86,7 +86,7 @@ describe('pruneStalePortlessRoutes', () => {
   ]
 
   /** Only :3020 answers — :3010 is the route a SIGKILLed runner left behind. */
-  const isListening = async (port: number): Promise<boolean> => {
+  const hasListener = async (port: number): Promise<boolean> => {
     return port === 3020
   }
 
@@ -97,7 +97,7 @@ describe('pruneStalePortlessRoutes', () => {
       routes: () => {
         return routes
       },
-      isListening,
+      hasListener,
       devSessionRunning: () => {
         return false
       },
@@ -118,7 +118,7 @@ describe('pruneStalePortlessRoutes', () => {
       routes: () => {
         return routes
       },
-      isListening,
+      hasListener,
       devSessionRunning: () => {
         return true
       },
@@ -139,7 +139,7 @@ describe('pruneStalePortlessRoutes', () => {
       routes: () => {
         return []
       },
-      isListening,
+      hasListener,
       devSessionRunning: () => {
         return false
       },

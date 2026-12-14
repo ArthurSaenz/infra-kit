@@ -152,7 +152,7 @@ const routeEdge = (id: string, from: string, to: string, data: RouteEdgeData, an
 }
 
 /** A live local edge animates; a cloud edge or one into a backend that is not up stays still. */
-const isFlowing = (route: AtlasRoute, backends: ReadonlyMap<string, AtlasBackend>): boolean => {
+const hasFlow = (route: AtlasRoute, backends: ReadonlyMap<string, AtlasBackend>): boolean => {
   if (route.target === null) return false
   if (route.target.kind === 'cloud') return true
 
@@ -234,13 +234,7 @@ export const toFlowGraph = (
     const targetId = targetNodeId(target)
 
     edges.push(
-      routeEdge(
-        `edge:${id}->${targetId}`,
-        id,
-        targetId,
-        { source: route.source, isViewer },
-        isFlowing(route, backends),
-      ),
+      routeEdge(`edge:${id}->${targetId}`, id, targetId, { source: route.source, isViewer }, hasFlow(route, backends)),
     )
   }
 

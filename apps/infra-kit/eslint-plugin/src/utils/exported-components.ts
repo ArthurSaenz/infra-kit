@@ -1,7 +1,7 @@
 import type * as ESTree from 'estree'
 
 import type { ComponentFunction } from './component'
-import { getComponentFunction, isComponent } from './component'
+import { getComponentFunction, matchesComponent } from './component'
 
 export interface ExportedComponent {
   /** Local (declared) name, or null for an anonymous default export. */
@@ -16,7 +16,7 @@ export interface ExportedComponent {
 type TopLevelStatement = ESTree.Statement | ESTree.ModuleDeclaration
 
 const fromFunctionDeclaration = (node: ESTree.FunctionDeclaration): ExportedComponent | null => {
-  if (!isComponent(node)) {
+  if (!matchesComponent(node)) {
     return null
   }
 
@@ -27,7 +27,7 @@ const fromVariableDeclaration = (node: ESTree.VariableDeclaration): ExportedComp
   return node.declarations.flatMap((declarator) => {
     const fn = getComponentFunction(declarator.init)
 
-    if (!fn || declarator.id.type !== 'Identifier' || !isComponent(fn)) {
+    if (!fn || declarator.id.type !== 'Identifier' || !matchesComponent(fn)) {
       return []
     }
 
@@ -82,7 +82,7 @@ const fromDefaultExport = (
 
   const fn = getComponentFunction(node)
 
-  return fn && isComponent(fn) ? [{ name: null, id: null, declaration: null, fn }] : []
+  return fn && matchesComponent(fn) ? [{ name: null, id: null, declaration: null, fn }] : []
 }
 
 const fromStatement = (statement: TopLevelStatement, local: Map<string, ExportedComponent>): ExportedComponent[] => {

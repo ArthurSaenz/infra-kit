@@ -3,7 +3,7 @@ import type * as ESTree from 'estree'
 
 import { attachedStart } from '../../utils/attached-comments'
 import { matchesAnyGlob } from '../../utils/path-match'
-import { isInE2ePackage, playwrightCallKind, staticTitle, testStatementNames } from '../../utils/playwright-call'
+import { liesInE2ePackage, playwrightCallKind, staticTitle, testStatementNames } from '../../utils/playwright-call'
 
 export interface Options {
   /** Globs; the rule is skipped for matching files. */
@@ -138,7 +138,7 @@ export const e2eTopLevelDescribe: Rule.RuleModule = {
       return {}
     }
 
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

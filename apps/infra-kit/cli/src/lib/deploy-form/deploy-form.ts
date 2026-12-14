@@ -5,7 +5,12 @@ import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { releaseBranchLabels } from 'src/lib/release-utils'
-import { deployableEnvs, isSharedEnv, readWorkflowEnvOptions, resolveProtectedEnvAccess } from 'src/lib/workflow-envs'
+import {
+  deployableEnvs,
+  matchesSharedEnv,
+  readWorkflowEnvOptions,
+  resolveProtectedEnvAccess,
+} from 'src/lib/workflow-envs'
 import { readGatesFromWorkflow } from 'src/lib/workflow-gates'
 import { parseServicesFromWorkflow } from 'src/lib/workflow-services'
 import type { ArgumentFormProvider } from 'src/types'
@@ -43,7 +48,7 @@ interface DeployFormProviderArgs {
 }
 
 /** A plain object — not an array, not `null`, not a primitive. */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -54,7 +59,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
  * explicitly; treating both as absent is the reading that lets the form fill it, and it stays safe
  * because `narrowsArgs` only checks that the key is PRESENT afterwards.
  */
-const isAbsent = (params: Record<string, unknown>, field: DeployFormField): boolean => {
+const hasNoFieldValue = (params: Record<string, unknown>, field: DeployFormField): boolean => {
   return params[field] === undefined
 }
 
@@ -162,10 +167,10 @@ export const createDeployFormProvider = (args: DeployFormProviderArgs): Argument
 
     if (envs.length === 0) return null
 
-    const shared = envs.filter(isSharedEnv)
+    const shared = envs.filter(matchesSharedEnv)
 
     const personal = envs.filter((env) => {
-      return !isSharedEnv(env)
+      return !matchesSharedEnv(env)
     })
 
     const current = roundOneString(params, 'env')
@@ -210,16 +215,16 @@ export const createDeployFormProvider = (args: DeployFormProviderArgs): Argument
   return {
     message: `Choose the arguments for ${toolName}. Anything left blank keeps what the caller sent.`,
 
-    isFormable: (params: unknown): boolean => {
-      if (!isRecord(params)) return false
+    canRenderForm: (params: unknown): boolean => {
+      if (!hasRecordShape(params)) return false
 
       return fields.some((field) => {
-        return isAbsent(params, field)
+        return hasNoFieldValue(params, field)
       })
     },
 
     buildRequestedSchema: async (params: unknown): Promise<z.ZodObject<z.ZodRawShape> | null> => {
-      const round1 = isRecord(params) ? params : {}
+      const round1 = hasRecordShape(params) ? params : {}
       // A MUTABLE shape: `z.ZodRawShape` is `Readonly` in zod 4, so it cannot be assembled in place.
       const shape: Record<string, z.ZodTypeAny> = {}
 
@@ -243,7 +248,7 @@ export const createDeployFormProvider = (args: DeployFormProviderArgs): Argument
       // picks a different NUMBER of services, `narrowsArgs` sees an array whose length changed,
       // discards the whole merge, and gates on the agent's list — the human's selection vanishes with
       // the gate showing something they never chose. The conditional is what makes that unreachable.
-      if (fields.includes('services') && isAbsent(round1, 'services')) {
+      if (fields.includes('services') && hasNoFieldValue(round1, 'services')) {
         const field = await servicesField()
 
         if (field === null) return noOptions('services')
@@ -263,7 +268,7 @@ export const createDeployFormProvider = (args: DeployFormProviderArgs): Argument
     // its round-1 value (which is also the drift escape hatch for an env this tree does not declare),
     // and no key outside round-1 keys ∪ `fields` can ever appear.
     toArgs: (content: Record<string, unknown>, params: unknown): Record<string, unknown> | null => {
-      const merged: Record<string, unknown> = { ...(isRecord(params) ? params : {}) }
+      const merged: Record<string, unknown> = { ...(hasRecordShape(params) ? params : {}) }
 
       for (const field of fields) {
         const value = content[field]

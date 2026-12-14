@@ -84,7 +84,7 @@ export const assertCleanTreeForSharedEnv = (args: { env: string; isShared: boole
 
   throw new OperationError(undefined, {
     operation: `deploy to shared environment "${env}"`,
-    // `git stash` alone is NOT enough and saying it was a real bug: `isWorkingTreeClean` is
+    // `git stash` alone is NOT enough and saying it was a real bug: `hasCleanWorkingTree` is
     // `git status --porcelain`, which counts UNTRACKED files, and plain `stash` leaves those behind —
     // so the refusal printed a fix that left the condition intact. Untracked files genuinely belong
     // in the check: the build reads the filesystem, not git, so an untracked source file does ship.

@@ -7,7 +7,7 @@ import {
   CACHE_FILE_NAME,
   CHECK_INTERVAL_MS,
   cacheFilePath,
-  isStale,
+  hasStaleLock,
   readUpdateCache,
   writeUpdateCache,
 } from '../update-cache'
@@ -120,20 +120,20 @@ describe('readUpdateCache — plugin field', () => {
   )
 })
 
-describe('isStale', () => {
+describe('hasStaleLock', () => {
   it('treats a missing cache as stale', () => {
-    expect(isStale(null, NOW)).toBe(true)
+    expect(hasStaleLock(null, NOW)).toBe(true)
   })
 
   it('is fresh inside the interval and stale at/after it', () => {
     const cache = { lastCheckMs: NOW, latestVersion: null, updateCommand: null }
 
-    expect(isStale(cache, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
-    expect(isStale(cache, NOW + CHECK_INTERVAL_MS)).toBe(true)
+    expect(hasStaleLock(cache, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
+    expect(hasStaleLock(cache, NOW + CHECK_INTERVAL_MS)).toBe(true)
   })
 
   it('treats a future timestamp as stale rather than locking the user out until the clock catches up', () => {
-    expect(isStale({ lastCheckMs: NOW + 1_000, latestVersion: null, updateCommand: null }, NOW)).toBe(true)
+    expect(hasStaleLock({ lastCheckMs: NOW + 1_000, latestVersion: null, updateCommand: null }, NOW)).toBe(true)
   })
 
   // Pins the ONE window against a re-introduced outcome-aware branch. A shorter window for transient
@@ -153,15 +153,15 @@ describe('isStale', () => {
   ])('gives the outcome %s the same window as every other outcome', (outcome) => {
     const cache = { lastCheckMs: NOW, latestVersion: null, updateCommand: null, outcome }
 
-    expect(isStale(cache, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
-    expect(isStale(cache, NOW + CHECK_INTERVAL_MS)).toBe(true)
+    expect(hasStaleLock(cache, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
+    expect(hasStaleLock(cache, NOW + CHECK_INTERVAL_MS)).toBe(true)
   })
 
   it('gives a cache with no outcome the same window too (pre-outcome format)', () => {
     // Back-compat: an on-disk cache written before `outcome` existed reads as a normal throttled entry.
     const legacy = { lastCheckMs: NOW, latestVersion: null, updateCommand: null }
 
-    expect(isStale(legacy, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
-    expect(isStale(legacy, NOW + CHECK_INTERVAL_MS)).toBe(true)
+    expect(hasStaleLock(legacy, NOW + CHECK_INTERVAL_MS - 1)).toBe(false)
+    expect(hasStaleLock(legacy, NOW + CHECK_INTERVAL_MS)).toBe(true)
   })
 })

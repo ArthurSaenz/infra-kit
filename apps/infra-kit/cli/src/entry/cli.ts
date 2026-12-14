@@ -14,7 +14,7 @@ import { buildPaletteItems as buildPaletteItemsFromCommands } from 'src/entry/co
 import type { PaletteItem } from 'src/entry/command-catalog/palette'
 import { buildProgram } from 'src/entry/program'
 import { exitForError } from 'src/entry/program/exit-for-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { safeRealpath, shouldWarnLocalInstall } from 'src/lib/install-manager'
 import { logger } from 'src/lib/logger'
 import { suppressTypelessPackageJsonWarning } from 'src/lib/node-warnings'
@@ -73,9 +73,9 @@ const runProgram = async (argv: string[] = process.argv): Promise<void> => {
  * throw and never change the exit code.
  *
  * BOTH a project install and a global root contain a `node_modules` segment (`pnpm root -g` is
- * `/Users/<me>/Library/pnpm/global/5/node_modules`), and the cwd clause in `isLocalNodeModulesInstall`
+ * `/Users/<me>/Library/pnpm/global/5/node_modules`), and the cwd clause in `hasLocalNodeModulesInstall`
  * is not enough on its own to tell them apart: every global layout under `$HOME` is "within" a cwd of
- * `$HOME`, so `cd ~ && infra-kit version` nagged the pnpm-global install. `isGlobalInstall` reads the
+ * `$HOME`, so `cd ~ && infra-kit version` nagged the pnpm-global install. `hasGlobalInstall` reads the
  * tree instead (a named manager, no `.git` above the outermost `node_modules`) and vetoes the advisory.
  *
  * `logger` is pino-pretty with `destination: 2`, i.e. stderr — never stdout, so `--json` payloads stay
@@ -179,7 +179,7 @@ const runInteractiveMenu = async (): Promise<string | null> => {
     }
   } catch (error) {
     // Ctrl-C / Esc at the menu is a clean back-out; leave `selected` as null.
-    if (!isPromptCancellation(error)) throw error
+    if (!matchesPromptCancellation(error)) throw error
   }
 
   return selected

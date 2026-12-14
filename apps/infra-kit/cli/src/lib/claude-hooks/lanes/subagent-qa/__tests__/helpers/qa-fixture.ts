@@ -73,7 +73,7 @@ export const readWaits = (dir: string): Record<string, unknown>[] => {
     })
 }
 
-export const isAlive = (pid: number): boolean => {
+export const hasLiveProcess = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
 

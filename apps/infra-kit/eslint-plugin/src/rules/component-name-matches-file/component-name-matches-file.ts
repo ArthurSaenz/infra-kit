@@ -2,7 +2,7 @@ import type { Rule, Scope } from 'eslint'
 import type * as ESTree from 'estree'
 import path from 'node:path'
 
-import { isInScope, isStoryOrTestFile, isUiPackageFile } from '../../utils/component-file-scope'
+import { liesInScope, matchesStoryOrTestFile, matchesUiPackageFile } from '../../utils/component-file-scope'
 import type { ExportedComponent } from '../../utils/exported-components'
 import { collectExportedComponents } from '../../utils/exported-components'
 
@@ -125,9 +125,9 @@ export const componentNameMatchesFile: Rule.RuleModule = {
     if (
       !file.endsWith('.tsx') ||
       file === 'index.tsx' ||
-      isStoryOrTestFile(filename) ||
-      !isInScope(filename, options.paths ?? DEFAULT_PATHS, options.ignore ?? DEFAULT_IGNORE) ||
-      !isUiPackageFile(filename)
+      matchesStoryOrTestFile(filename) ||
+      !liesInScope(filename, options.paths ?? DEFAULT_PATHS, options.ignore ?? DEFAULT_IGNORE) ||
+      !matchesUiPackageFile(filename)
     ) {
       return {}
     }

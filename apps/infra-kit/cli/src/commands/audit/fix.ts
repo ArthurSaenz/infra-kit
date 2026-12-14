@@ -18,7 +18,7 @@ import { logger } from 'src/lib/logger'
 // imports that subtree. The loader imports nothing from `agent-guidance`, so this edge is safe.
 import {
   findPackageRoot,
-  isVendorPackage,
+  matchesVendorPackage,
   partitionPackages,
   readAuditExclude,
   readDeclaredPackageType,
@@ -75,7 +75,7 @@ const PACKAGE_JSON = 'package.json'
  * get no entry: their bytes are checksum-guarded and synced from starter.
  */
 const wrapPackageScripts = (packageDir: string, repoRoot: string): GuidanceWrite[] => {
-  if (isVendorPackage(repoRoot, packageDir)) return []
+  if (matchesVendorPackage(repoRoot, packageDir)) return []
 
   const filePath = path.join(packageDir, PACKAGE_JSON)
 
@@ -176,16 +176,16 @@ const logWrites = (written: GuidanceWrite[], repoRoot: string): void => {
   }
 
   // Guidance never writes a package.json, so the file name alone tells the two kinds apart.
-  const isWrap = (file: GuidanceWrite): boolean => {
+  const matchesWrap = (file: GuidanceWrite): boolean => {
     return path.basename(file.path) === PACKAGE_JSON
   }
 
-  const wraps = written.filter(isWrap)
+  const wraps = written.filter(matchesWrap)
 
   logger.info(
     buildSummaryLine(
       written.filter((file) => {
-        return !isWrap(file)
+        return !matchesWrap(file)
       }),
       'Agent guidance synced',
     ),

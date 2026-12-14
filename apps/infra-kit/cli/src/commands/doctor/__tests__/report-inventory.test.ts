@@ -227,14 +227,14 @@ afterAll(() => {
 
 /**
  * The `portless node` row's seams, pinned so the inventory reconciles N2 deterministically from this
- * checkout: `isGlobal` false (the row is the skip), an EMPTY fake fs (the health resolution behind the
+ * checkout: `hasGlobalBinary` false (the row is the skip), an EMPTY fake fs (the health resolution behind the
  * skip must never `lstat` the author's real `~/.infra-kit/node`), and a `nodeVersionOf` that never spawns.
  */
 const runDoctorOptions = () => {
   return {
     catalog: commandCatalog,
     portlessDeps: {
-      isGlobal: () => {
+      hasGlobalBinary: () => {
         return false
       },
       nodeFs: fakeNodeFs(),

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { mirroredSha256 } from './hash'
-import { isSkippedPath } from './skip-sets'
+import { matchesSkippedPath } from './skip-sets'
 import { walkVendorTree } from './walk'
 
 /** Filename of the integrity manifest inside a `vendor/` tree. */
@@ -12,7 +12,7 @@ export const MANIFEST_FILE = '.sync-manifest.json'
 /**
  * Manifest schema version the CLI understands. A manifest with a HIGHER version
  * than this was written by a newer CLI and is treated as drift (fail-closed) —
- * see {@link isUnknownSchema}. Legacy manifests carry no `schemaVersion` field
+ * see {@link hasUnknownSchema}. Legacy manifests carry no `schemaVersion` field
  * and read as compatible.
  */
 export const CURRENT_SCHEMA_VERSION = 1
@@ -44,7 +44,7 @@ export interface ManifestDiff {
  * Whether a manifest's `schemaVersion` is newer than this CLI supports. Absent
  * (legacy) reads as compatible; only a strictly-greater version is unknown.
  */
-export const isUnknownSchema = (manifest: VendorManifest): boolean => {
+export const hasUnknownSchema = (manifest: VendorManifest): boolean => {
   return (manifest.schemaVersion ?? CURRENT_SCHEMA_VERSION) > CURRENT_SCHEMA_VERSION
 }
 
@@ -140,7 +140,7 @@ export const writeManifest = (
 export const compareToManifest = (vendorRoot: string, manifest: VendorManifest): ManifestDiff => {
   const expected = Object.fromEntries(
     Object.entries(manifest.files).filter(([rel]) => {
-      return !isSkippedPath(rel)
+      return !matchesSkippedPath(rel)
     }),
   )
 

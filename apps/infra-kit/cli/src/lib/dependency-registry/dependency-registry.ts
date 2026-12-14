@@ -2,14 +2,14 @@
  * What the six external tools are, how to recognise an existing install, and the exact argv that
  * installs or updates each one. Pure data and pure predicates: no `spawn`, no `process.env` read,
  * matching `lib/install-manager`'s discipline, so the whole matrix is table-testable. The one filesystem
- * touch is `isWithin`'s `realpath`, which resolves a constant this module declares and never a value a
+ * touch is `liesWithin`'s `realpath`, which resolves a constant this module declares and never a value a
  * caller supplied.
  *
  * Nothing here executes anything. `lib/dependency-install` is the only module that spawns, and it
  * decides what may run from {@link Recipe.needsSudo} and {@link Recipe.fetchesNetworkScript} — the two
  * literals declared below and derived from nothing.
  */
-import { hasSegment, isBrewKegOf, isWithin, npmPrefixOfPackage, safeRealpath } from 'src/lib/install-manager'
+import { hasSegment, liesWithin, matchesBrewKegOf, npmPrefixOfPackage, safeRealpath } from 'src/lib/install-manager'
 import type { InstallManager } from 'src/lib/install-manager'
 
 export type DependencyId = 'brew' | 'git' | 'aws' | 'gh' | 'doppler' | 'portless'
@@ -99,7 +99,7 @@ const UNIX: NodeJS.Platform[] = ['darwin', 'linux']
  */
 const brewKegIdentify = (kegName: string): DependencySpec['identify'] => {
   return (binRealPath) => {
-    return isBrewKegOf(binRealPath, kegName) ? 'homebrew' : 'unknown'
+    return matchesBrewKegOf(binRealPath, kegName) ? 'homebrew' : 'unknown'
   }
 }
 
@@ -190,7 +190,7 @@ const AWS_SYSTEM_DIR = '/usr/local/aws-cli'
 // root; the default is user-local under XDG paths. Handing a `/usr/local` install the user-local
 // command writes a SECOND aws into `~/.local/bin` that shadows or is shadowed by the first depending on
 // `PATH` order — the same split-brain the keg-vs-script distinction exists to prevent. That is why the
-// test is `isWithin` and not `startsWith`: `binRealPath` arrives canonicalised while the constant does
+// test is `liesWithin` and not `startsWith`: `binRealPath` arrives canonicalised while the constant does
 // not, and on a host where `/usr/local` is itself a symlink a prefix test silently answers "user-scope"
 // for a system install — the exact outcome this branch exists to avoid.
 //
@@ -201,13 +201,13 @@ const AWS_SYSTEM_DIR = '/usr/local/aws-cli'
 // "Updates in place" is the OUTCOME, not one mechanism: on Linux install.sh passes `--update` to the
 // unpacked installer, while on macOS it re-runs `installer -pkg` with a choices file and no such flag.
 //
-// `isWithin` canonicalises the PARENT only, which is right here because `binRealPath` already arrives
+// `liesWithin` canonicalises the PARENT only, which is right here because `binRealPath` already arrives
 // canonicalised from the probe — the two sides are resolved consistently. It does mean the constant is
 // resolved against the real filesystem: identity for a real directory and for a missing one (see
 // `safeRealpath`), so the only machine on which this reads differently is one where
 // `/usr/local/aws-cli` is itself a symlink. No such layout is one the vendor installer creates.
 const awsInstallerRerun = (binRealPath: string): Recipe => {
-  if (!isWithin(AWS_SYSTEM_DIR, binRealPath, safeRealpath)) return AWS_USER_INSTALL
+  if (!liesWithin(AWS_SYSTEM_DIR, binRealPath, safeRealpath)) return AWS_USER_INSTALL
 
   return {
     steps: [['sudo', '/bin/bash', '-c', `curl -fsSL ${AWS_INSTALL_SH} | bash -s -- --system`]],
@@ -218,7 +218,7 @@ const awsInstallerRerun = (binRealPath: string): Recipe => {
 
 /** The keg, then the installer's own two layouts (`~/.local/share/aws-cli`, `/usr/local/aws-cli`). */
 const AWS_IDENTIFY: DependencySpec['identify'] = (binRealPath) => {
-  if (isBrewKegOf(binRealPath, AWS_NAMES.kegName)) return 'homebrew'
+  if (matchesBrewKegOf(binRealPath, AWS_NAMES.kegName)) return 'homebrew'
   // Owned by no package manager. Which of the two script layouts it is, only `awsInstallerRerun` asks.
   if (hasSegment(binRealPath, 'aws-cli')) return 'script'
 
@@ -279,7 +279,7 @@ const GH: DependencySpec = {
 }
 
 // The tap-qualified spec `brew install` is given. The KEG it lands in is `Cellar/doppler` — asking
-// `isBrewKegOf(path, 'dopplerhq')` would miss every real install, which is why these are three fields
+// `matchesBrewKegOf(path, 'dopplerhq')` would miss every real install, which is why these are three fields
 // and not one, and why the helpers below read them rather than restating literals.
 const DOPPLER_NAMES = { brewFormula: 'doppler', brewInstallSpec: 'dopplerhq/cli/doppler', kegName: 'doppler' } as const
 

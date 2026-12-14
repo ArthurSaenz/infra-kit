@@ -201,7 +201,7 @@ const findLayoutViolation = (dirs: string[], entry: LayerEntry): LayoutViolation
 }
 
 // Uncached on purpose: an IDE session must see a required folder appear without a restart.
-const isDirectory = (dirPath: string): boolean => {
+const hasDirectoryAt = (dirPath: string): boolean => {
   return fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirectory() === true
 }
 
@@ -250,7 +250,7 @@ const inspect = (
   const required = runtime === null ? (entry.required ?? []) : REQUIRED_BY_RUNTIME[runtime]
 
   for (const name of required) {
-    if (!isDirectory(`${packageRoot}/src/${name}`)) {
+    if (!hasDirectoryAt(`${packageRoot}/src/${name}`)) {
       violations.push({ messageId: 'missingRequired', name, required })
     }
   }

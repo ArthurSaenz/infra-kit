@@ -121,7 +121,7 @@ export const writeConfigFileText = async ({
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
@@ -140,7 +140,7 @@ export const migrateConfigFile = async (filePath: string): Promise<FileMigration
 
   const parsed: unknown = JSON.parse(raw)
 
-  if (!isRecord(parsed)) {
+  if (!hasRecordShape(parsed)) {
     return { changed: false, result: {}, notes: [], path: filePath }
   }
 

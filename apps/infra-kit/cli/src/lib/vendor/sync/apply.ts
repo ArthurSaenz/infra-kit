@@ -16,7 +16,7 @@ import path from 'node:path'
 
 import { localBlockOf, withLocalBlock } from '../local-block'
 import { writeManifest } from '../manifest'
-import { VENDOR_DIR, isSkippedPath } from '../skip-sets'
+import { VENDOR_DIR, matchesSkippedPath } from '../skip-sets'
 import { fingerprintOnDisk } from './fingerprint'
 import { runGit, splitNul } from './git'
 import { VENDOR_MANIFEST_PATH, VENDOR_README_PATH, toVendorRelative, uniqueSorted } from './paths'
@@ -152,7 +152,7 @@ export const manifestPathsAfterApply = (
   const relative = [...fromSource, VENDOR_README_PATH, ...surviving]
     .map(toVendorRelative)
     .filter((rel): rel is string => {
-      return rel !== null && !isSkippedPath(rel)
+      return rel !== null && !matchesSkippedPath(rel)
     })
 
   return uniqueSorted(relative)

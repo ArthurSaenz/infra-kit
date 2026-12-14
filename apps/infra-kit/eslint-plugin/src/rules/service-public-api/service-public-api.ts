@@ -5,7 +5,7 @@ import {
   DEFAULT_ROOT_ALIAS,
   IMPORT_SELECTORS,
   fileDirsUnderSrc,
-  isFeaturePublicApi,
+  matchesFeaturePublicApi,
   readImportSource,
   resolveUnderSrc,
   srcDirOf,
@@ -129,14 +129,14 @@ export const servicePublicApi: Rule.RuleModule = {
 
       if (domain === ownDomain) {
         // A type-only import is erased at build time, so it closes no runtime cycle.
-        if (!source.typeOnly && !isDomainTest && isFeaturePublicApi(target!)) {
+        if (!source.typeOnly && !isDomainTest && matchesFeaturePublicApi(target!)) {
           context.report({ node: source.node, messageId: 'selfImport', data })
         }
 
         return
       }
 
-      if (!isFeaturePublicApi(target!)) {
+      if (!matchesFeaturePublicApi(target!)) {
         context.report({ node: source.node, messageId: 'deepImport', data })
       }
 

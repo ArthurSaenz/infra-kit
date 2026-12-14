@@ -9,7 +9,7 @@ import {
   formatJiraName,
   formatPrTitle,
   formatRcTitle,
-  isReleaseBranch,
+  matchesReleaseBranch,
   parseBranchName,
   parseReleaseRef,
   validateName,
@@ -262,22 +262,22 @@ describe('displayLabel', () => {
   })
 })
 
-describe('isReleaseBranch', () => {
+describe('matchesReleaseBranch', () => {
   it('returns true for both branch schemes', () => {
-    expect(isReleaseBranch('release/v1.2.3')).toBe(true)
-    expect(isReleaseBranch('release/checkout-redesign')).toBe(true)
-    expect(isReleaseBranch('refs/heads/release/v1.2.3')).toBe(true)
+    expect(matchesReleaseBranch('release/v1.2.3')).toBe(true)
+    expect(matchesReleaseBranch('release/checkout-redesign')).toBe(true)
+    expect(matchesReleaseBranch('refs/heads/release/v1.2.3')).toBe(true)
   })
 
   it('returns false for junk', () => {
-    expect(isReleaseBranch('feature/x')).toBe(false)
-    expect(isReleaseBranch('release/Bad_Name')).toBe(false)
-    expect(isReleaseBranch('main')).toBe(false)
+    expect(matchesReleaseBranch('feature/x')).toBe(false)
+    expect(matchesReleaseBranch('release/Bad_Name')).toBe(false)
+    expect(matchesReleaseBranch('main')).toBe(false)
   })
 
   it('returns false for null and undefined', () => {
-    expect(isReleaseBranch(null)).toBe(false)
-    expect(isReleaseBranch(undefined)).toBe(false)
+    expect(matchesReleaseBranch(null)).toBe(false)
+    expect(matchesReleaseBranch(undefined)).toBe(false)
   })
 })
 

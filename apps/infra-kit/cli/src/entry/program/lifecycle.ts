@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { cd } from 'zx'
 
-import { isLongRunningCommand } from 'src/entry/command-catalog'
+import { matchesLongRunningCommand } from 'src/entry/command-catalog'
 import { agentMode, resolveAgentModeSource } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { ensureUserProjectConfig } from 'src/lib/config-bootstrap'
@@ -117,7 +117,7 @@ export const registerLifecycleHooks = (program: Command): void => {
     // server is merely starting — and report-presence is exactly how the parent tells a completed run
     // from a cancel. It would stamp a Ctrl-C out of dev `⚠ completed with findings`, and an Esc out of
     // the dev wizard `✓ ok` (claiming a server ran when none did). No report: the exit code decides.
-    if (isLongRunningCommand(path)) {
+    if (matchesLongRunningCommand(path)) {
       return
     }
 

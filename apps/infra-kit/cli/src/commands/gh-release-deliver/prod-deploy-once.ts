@@ -3,7 +3,7 @@ import { $ } from 'zx'
 import { fetchPRMergeInfo, listDispatchRuns } from 'src/integrations/gh'
 import type { WorkflowRun } from 'src/integrations/gh'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { fetchOriginBranches, isAncestor, revParseVerify } from 'src/lib/git-utils'
+import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 const DEPLOY_WORKFLOW = 'deploy-all.yml'
@@ -72,7 +72,7 @@ export const findPriorProdDeploy = async ({
   mergedAt,
   mergeCommitOid,
 }: FindPriorProdDeployOptions): Promise<WorkflowRun | null> => {
-  // Checked first: `isAncestor` on a missing sha throws a generic "both refs must exist".
+  // Checked first: `hasAncestorCommit` on a missing sha throws a generic "both refs must exist".
   if ((await revParseVerify(cwd, mergeCommitOid)) === null) throw mergeCommitNotFound(landingPrNumber)
 
   const mergedAtMs = Date.parse(mergedAt)
@@ -95,7 +95,7 @@ export const findPriorProdDeploy = async ({
       })
     }
 
-    if (await isAncestor(cwd, mergeCommitOid, run.headSha)) return run
+    if (await hasAncestorCommit(cwd, mergeCommitOid, run.headSha)) return run
   }
 
   return null

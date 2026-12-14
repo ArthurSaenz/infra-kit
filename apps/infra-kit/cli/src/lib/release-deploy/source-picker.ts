@@ -1,7 +1,7 @@
 import select from '@inquirer/select'
 import process from 'node:process'
 
-import { isHeadless } from 'src/lib/agent-mode'
+import { runsHeadless } from 'src/lib/agent-mode'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 
 import { DEPLOY_SOURCES } from './deploy-source'
@@ -15,7 +15,7 @@ import type { DeploySource } from './deploy-source'
  * to stay a hard error, which is what keeps the strict contract for scripts, `--yes` and CI.
  */
 export const canPromptForDeploySource = (): boolean => {
-  return !isHeadless() && process.stdin.isTTY === true
+  return !runsHeadless() && process.stdin.isTTY === true
 }
 
 /** What each runner actually does, shown where the choice is made rather than buried in `--help`. */

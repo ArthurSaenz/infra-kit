@@ -5,13 +5,13 @@ export type { EnabledPlugin } from './enabled-plugins'
 export { installPluginForProject, MARKETPLACE_ADD_ARGV, PLUGIN_INSTALL_ARGV } from './install-plugin'
 export type { PluginInstallOutcome } from './install-plugin'
 export {
-  isMarketplaceRegistered,
+  hasMarketplaceRegistration,
   listProjectPluginInstallations,
   readInstalledPluginVersion,
   resolvePluginInstall,
 } from './install-state'
 export type { PluginInstallation, PluginInstallState } from './install-state'
-export { inspectLegacyMcpRegistration, isInfraKitServerEntry } from './mcp-registration'
+export { inspectLegacyMcpRegistration, matchesInfraKitServerEntry } from './mcp-registration'
 export type { McpRegistration } from './mcp-registration'
 export { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 export {

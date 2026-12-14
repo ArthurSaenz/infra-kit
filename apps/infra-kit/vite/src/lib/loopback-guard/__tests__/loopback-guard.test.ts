@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { LoopbackGuardMode } from '../loopback-guard'
-import { createLoopbackGuard, isLoopbackNavigation } from '../loopback-guard'
+import { createLoopbackGuard, matchesLoopbackNavigation } from '../loopback-guard'
 
 const ALIAS = 'main.client-ui.app.localhost'
 
@@ -47,27 +47,27 @@ const run = (mode: LoopbackGuardMode, req: IncomingMessage): { res: FakeResponse
   return { res, next }
 }
 
-describe('isLoopbackNavigation', () => {
+describe('matchesLoopbackNavigation', () => {
   it.each(['127.0.0.1:5399', 'localhost:5399', '[::1]:5399', 'localhost'])('matches a page load on %s', (host) => {
-    expect(isLoopbackNavigation(page(host))).toBe(true)
+    expect(matchesLoopbackNavigation(page(host))).toBe(true)
   })
 
   it('lets a request that came through the portless alias pass', () => {
     // portless forwards the browser's Host unchanged, so this is what vite sees behind the alias.
-    expect(isLoopbackNavigation(page(ALIAS))).toBe(false)
+    expect(matchesLoopbackNavigation(page(ALIAS))).toBe(false)
   })
 
   it('lets a LAN address pass, for a consumer that binds every interface on purpose', () => {
-    expect(isLoopbackNavigation(page('192.168.1.20:5399'))).toBe(false)
+    expect(matchesLoopbackNavigation(page('192.168.1.20:5399'))).toBe(false)
   })
 
   it('ignores assets, HMR and the runner health probe', () => {
-    expect(isLoopbackNavigation(request('/src/main.tsx', { host: '127.0.0.1:5399', accept: '*/*' }))).toBe(false)
-    expect(isLoopbackNavigation(request('/', { host: '127.0.0.1:5399', accept: 'text/x-vite-ping' }))).toBe(false)
+    expect(matchesLoopbackNavigation(request('/src/main.tsx', { host: '127.0.0.1:5399', accept: '*/*' }))).toBe(false)
+    expect(matchesLoopbackNavigation(request('/', { host: '127.0.0.1:5399', accept: 'text/x-vite-ping' }))).toBe(false)
   })
 
   it('ignores a non-GET request', () => {
-    expect(isLoopbackNavigation(request('/', { host: '127.0.0.1:5399', accept: 'text/html' }, 'POST'))).toBe(false)
+    expect(matchesLoopbackNavigation(request('/', { host: '127.0.0.1:5399', accept: 'text/html' }, 'POST'))).toBe(false)
   })
 })
 

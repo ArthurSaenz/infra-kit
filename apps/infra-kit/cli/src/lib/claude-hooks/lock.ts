@@ -66,7 +66,7 @@ const writtenWithinGrace = (lockPath: string): boolean => {
 
 // `process.kill(pid, 0)` sends no signal, it only asks whether the pid is signalable. ESRCH means
 // gone (steal); EPERM means alive under another user, so NOT stale.
-const isStale = (record: LockRecord | null, staleMs: number, lockPath: string): boolean => {
+const hasStaleLock = (record: LockRecord | null, staleMs: number, lockPath: string): boolean => {
   if (!record || typeof record.pid !== 'number' || typeof record.startedAt !== 'number') {
     return !writtenWithinGrace(lockPath)
   }
@@ -97,7 +97,7 @@ export interface StealOptions {
 export const trySteal = (lockPath: string, staleMs: number, { onClaimed }: StealOptions = {}): boolean => {
   const observedBefore = readRecord(lockPath)
 
-  if (!isStale(observedBefore, staleMs, lockPath)) return false
+  if (!hasStaleLock(observedBefore, staleMs, lockPath)) return false
 
   // Our OWN fresh nonce, never the observed one: with the observed nonce two stealers rename to the
   // same target, and POSIX rename-over-existing succeeds silently — so both believe they won.

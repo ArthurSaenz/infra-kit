@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import process from 'node:process'
 
-import { isAgentMode } from 'src/lib/agent-mode'
+import { hasAgentMode } from 'src/lib/agent-mode'
 import { assessRecipe, formatRecipe } from 'src/lib/dependency-install/risk-predicate'
 import type { RiskContext } from 'src/lib/dependency-install/risk-predicate'
 import type { Recipe } from 'src/lib/dependency-registry'
@@ -57,7 +57,7 @@ const scrubbed = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
 export const runRecipe = (recipe: Recipe, context: RiskContext, deps: InstallDeps = {}): InstallOutcome => {
   const spawn = deps.spawnSync ?? spawnSync
   const env = deps.env ?? process.env
-  const inAgentMode = (deps.agentMode ?? isAgentMode)()
+  const inAgentMode = (deps.agentMode ?? hasAgentMode)()
   const commands = formatRecipe(recipe)
   const verdict = assessRecipe(recipe, context)
 

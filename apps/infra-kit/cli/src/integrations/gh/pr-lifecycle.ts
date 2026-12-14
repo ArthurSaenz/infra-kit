@@ -87,7 +87,7 @@ export interface RenamePermissions {
 }
 
 // gh reports a missing branch as an HTTP 404 on stderr; for these probes that means "no protection".
-const isNotFound = (error: unknown): boolean => {
+const hasNotFoundStatus = (error: unknown): boolean => {
   const text = [(error as { stderr?: unknown }).stderr, (error as { message?: unknown }).message].join(' ')
 
   return /HTTP 404|Not Found/i.test(text)
@@ -99,7 +99,7 @@ const apiOrNull = async (path: string, jq?: string): Promise<string | null> => {
 
     return result.stdout.trim()
   } catch (error: unknown) {
-    if (isNotFound(error)) return null
+    if (hasNotFoundStatus(error)) return null
 
     throw error
   }

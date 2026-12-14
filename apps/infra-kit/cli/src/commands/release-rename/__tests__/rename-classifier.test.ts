@@ -13,7 +13,7 @@ import {
   classifyRemotePush,
   classifyRename,
   classifyWorktree,
-  isActive,
+  hasActiveRename,
   mergeOldIntoNewRemediation,
   shouldWarnHalfRenamed,
   supersededComment,
@@ -577,13 +577,13 @@ describe('classifyRename: global rules', () => {
   })
 })
 
-describe('isActive', () => {
+describe('hasActiveRename', () => {
   it.each<[string, RenameProbe, boolean]>([
     ['one open old PR', afterStep(0), true],
     ['pr-close done and exactly one NP', afterStep(8), true],
     ['no open PR anywhere', probe({ openOldPrs: [], anchorPr: null }), false],
   ])('%s → %s', (_name, input, expected) => {
-    expect(isActive(input, classifyPlaces(input))).toBe(expected)
+    expect(hasActiveRename(input, classifyPlaces(input))).toBe(expected)
   })
 })
 

@@ -4,7 +4,7 @@ import { $ } from 'zx'
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import type { ReleasePRInfo } from 'src/integrations/gh'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
@@ -26,7 +26,7 @@ import type { RequiredConfirmedOptionArg } from 'src/types'
 
 import { DEFAULT_VERIFY_COMMAND, planMergeRun, pushableRefs, reclassify, verifyMerges } from './merge-run'
 import type { MergePlanEntry, MergeStatus } from './merge-run'
-import { abortResolutions, continueResolutions, handOffBranches, isLockfileOnly, parseTrees } from './resolution'
+import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
 import type { Blocked, HandOffOutcome, Resolution, ResolutionResultStatus, ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
 
@@ -739,7 +739,7 @@ const planConfirmAndPush = async (args: {
       { plan: previewPlan(entries, selected, skipped) },
     )
   } catch (error) {
-    if (!isCommandDeclined(error)) throw error
+    if (!matchesCommandDeclined(error)) throw error
 
     return { ...idle, selected, declined: true }
   }
@@ -804,7 +804,7 @@ const previewPlan = (entries: MergePlanEntry[], selected: string[], skipped: Ski
           branch: entry.branch,
           status: entry.status,
           ...(entry.conflictPaths ? { conflictPaths: entry.conflictPaths } : {}),
-          ...(entry.status === 'conflict' ? { lockfileOnly: isLockfileOnly(entry.conflictPaths) } : {}),
+          ...(entry.status === 'conflict' ? { lockfileOnly: touchesLockfileOnly(entry.conflictPaths) } : {}),
           ...(entry.reason ? { reason: entry.reason } : {}),
         }
       }),

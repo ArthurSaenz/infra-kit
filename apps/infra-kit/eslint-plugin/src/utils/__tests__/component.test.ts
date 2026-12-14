@@ -3,7 +3,7 @@ import type * as ESTree from 'estree'
 import { describe, expect, it } from 'vitest'
 
 import { dedent } from '../../test-utils/dedent'
-import { collectOwnReturnArguments, isJsxNode } from '../component'
+import { collectOwnReturnArguments, matchesJsxNode } from '../component'
 import type { ComponentFunction } from '../component'
 
 // Parse a snippet and return the first function node found via a shallow walk —
@@ -205,6 +205,6 @@ describe('returnsJsx equivalence (the refactor contract)', () => {
   it.each(cases)('matches some(isJsxNode) for $name', ({ code, expected }) => {
     const fn = firstFunction(code)
 
-    expect(collectOwnReturnArguments(fn).some(isJsxNode)).toBe(expected)
+    expect(collectOwnReturnArguments(fn).some(matchesJsxNode)).toBe(expected)
   })
 })

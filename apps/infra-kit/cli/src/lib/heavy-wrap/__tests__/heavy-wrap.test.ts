@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import {
   HEAVY_TASKS,
-  isNoOpScript,
-  isWrapped,
+  hasWrap,
+  matchesNoOpScript,
   needsHeavyWrap,
   replaceScriptValue,
   unwrappedHeavyTasks,
@@ -53,7 +53,7 @@ describe('hEAVY_TASKS', () => {
   })
 })
 
-describe('isNoOpScript', () => {
+describe('matchesNoOpScript', () => {
   it.each([
     'echo skip',
     'true',
@@ -64,7 +64,7 @@ describe('isNoOpScript', () => {
     "echo 'consumed from source, nothing to build'",
     "echo 'a; b && c | d'",
   ])('exempts %j', (script) => {
-    expect(isNoOpScript(script)).toBe(true)
+    expect(matchesNoOpScript(script)).toBe(true)
     expect(needsHeavyWrap(script)).toBe(false)
   })
 
@@ -86,7 +86,7 @@ describe('isNoOpScript', () => {
     'echo "$(tsc)"',
     'echo "skip"',
   ])('wraps %j', (script) => {
-    expect(isNoOpScript(script)).toBe(false)
+    expect(matchesNoOpScript(script)).toBe(false)
     expect(needsHeavyWrap(script)).toBe(true)
   })
 })
@@ -115,7 +115,7 @@ describe('wrapScript', () => {
   it('leaves a script already in the bin form untouched', () => {
     const wrapped = `ik-heavy -- sh -c 'tsc && vitest "$@"' sh`
 
-    expect(isWrapped(wrapped)).toBe(true)
+    expect(hasWrap(wrapped)).toBe(true)
     expect(wrapScript(wrapped)).toBe(wrapped)
     expect(wrapScript(wrapScript('tsc --noEmit'))).toBe('ik-heavy -- tsc --noEmit')
   })
@@ -123,7 +123,7 @@ describe('wrapScript', () => {
   it.each(['ik heavy -- ', 'infra-kit heavy -- '])(
     'normalises a hand-written %j prefix without double-wrapping',
     (prefix) => {
-      expect(isWrapped(`${prefix}tsc --noEmit`)).toBe(false)
+      expect(hasWrap(`${prefix}tsc --noEmit`)).toBe(false)
       expect(needsHeavyWrap(`${prefix}tsc --noEmit`)).toBe(true)
       expect(wrapScript(`${prefix}tsc --noEmit`)).toBe('ik-heavy -- tsc --noEmit')
       expect(wrapScript(`${prefix}tsc && vitest`)).toBe('ik-heavy -- tsc && vitest')

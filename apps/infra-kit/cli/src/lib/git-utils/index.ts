@@ -8,12 +8,19 @@ export {
   getProjectRoot,
   getRepoName,
   getWorkingTreeStatus,
-  isInsideLinkedWorktree,
-  isWorkingTreeClean,
+  hasCleanWorkingTree,
+  liesInsideLinkedWorktree,
   listWorktrees,
 } from './git-utils'
 export type { WorktreeEntry } from './git-utils'
-export { fetchOriginBranches, isAncestor, lsRemoteHead, mergeTree, pushAtomic, revParseVerify } from './merge-refs'
+export {
+  fetchOriginBranches,
+  hasAncestorCommit,
+  lsRemoteHead,
+  mergeTree,
+  pushAtomic,
+  revParseVerify,
+} from './merge-refs'
 export type { AtomicPushRef, AtomicPushResult, MergeTreeResult } from './merge-refs'
 export {
   assertPristineWorktree,

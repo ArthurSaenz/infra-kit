@@ -7,7 +7,7 @@ export {
   formatRcTitle,
   InvalidReleaseNameError,
   InvalidReleaseRefError,
-  isReleaseBranch,
+  matchesReleaseBranch,
   parseBranchName,
   parseReleaseRef,
   type ReleaseId,

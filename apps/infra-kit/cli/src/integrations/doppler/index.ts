@@ -5,8 +5,8 @@ export {
   classifyDopplerDownloadError,
   classifyDopplerFailure,
   DopplerAuthError,
-  isDopplerAuthError,
-  isDopplerAuthFailure,
+  matchesDopplerAuthError,
+  matchesDopplerAuthFailure,
 } from './doppler-errors'
 export type { DopplerAuthKind, DopplerFailureKind, DopplerNotFoundKind } from './doppler-errors'
 export { getDopplerProject, probeEnvToken } from './doppler-project'

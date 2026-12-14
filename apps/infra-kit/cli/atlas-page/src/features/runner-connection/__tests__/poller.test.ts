@@ -44,7 +44,7 @@ const harness = (answers: Answer[]) => {
       return respond(answers.shift() ?? { status: 304 })
     },
     visibility: {
-      isHidden: () => {
+      hasHiddenDocument: () => {
         return hidden
       },
       subscribe: (listener) => {

@@ -1,7 +1,7 @@
 import { $ } from 'zx'
 
 import { OperationError } from 'src/lib/errors/operation-error'
-import { fetchOriginBranches, isAncestor, mergeTree, pushAtomic, revParseVerify } from 'src/lib/git-utils'
+import { fetchOriginBranches, hasAncestorCommit, mergeTree, pushAtomic, revParseVerify } from 'src/lib/git-utils'
 
 export type DevSyncOutcome = 'merged' | 'fast-forward' | 'up-to-date'
 
@@ -36,7 +36,7 @@ const resolveOriginBranch = async (cwd: string, branch: string): Promise<string>
   return sha
 }
 
-const isSigningConfigured = async (cwd: string): Promise<boolean> => {
+const hasSigningConfig = async (cwd: string): Promise<boolean> => {
   // Unset exits 1 with empty stdout, which reads as "do not sign".
   const result = await $({ cwd, quiet: true, nothrow: true })`git config --type=bool --get commit.gpgSign`
 
@@ -55,7 +55,7 @@ const commitMerge = async (cwd: string, devSha: string, mainSha: string, resumeC
   }
 
   // `commit-tree` ignores `commit.gpgSign`, so a repo that requires signed commits needs the explicit flag.
-  const sign = await isSigningConfigured(cwd)
+  const sign = await hasSigningConfig(cwd)
   const signFlag = sign ? ['-S'] : []
 
   try {
@@ -83,9 +83,9 @@ const attemptSync = async (cwd: string, resumeCommand: string): Promise<AttemptR
   const devSha = await resolveOriginBranch(cwd, 'dev')
   const mainSha = await resolveOriginBranch(cwd, 'main')
 
-  if (await isAncestor(cwd, mainSha, devSha)) return { outcome: 'up-to-date' }
+  if (await hasAncestorCommit(cwd, mainSha, devSha)) return { outcome: 'up-to-date' }
 
-  const fastForward = await isAncestor(cwd, devSha, mainSha)
+  const fastForward = await hasAncestorCommit(cwd, devSha, mainSha)
   const sha = fastForward ? mainSha : await commitMerge(cwd, devSha, mainSha, resumeCommand)
   const push = await pushAtomic(cwd, [{ branch: 'dev', sha }])
 

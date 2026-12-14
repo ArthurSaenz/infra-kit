@@ -5,7 +5,7 @@ import { OperationError } from 'src/lib/errors/operation-error'
 /**
  * Resolve a ref to a commit sha, or `null` when it does not exist.
  *
- * Callers must run this BEFORE {@link isAncestor} on any ref that might be gone:
+ * Callers must run this BEFORE {@link hasAncestorCommit} on any ref that might be gone:
  * `git merge-base --is-ancestor` exits 128 on an unknown ref, which is a fatal,
  * not a boolean — so a release branch deleted on origin between the PR listing
  * and the fetch would abort the whole run instead of failing that one branch.
@@ -35,7 +35,7 @@ export const revParseVerify = async (cwd: string, ref: string): Promise<string |
  * being flattened into `false` — a silent `false` would re-merge a branch that
  * was already done.
  */
-export const isAncestor = async (cwd: string, ancestor: string, descendant: string): Promise<boolean> => {
+export const hasAncestorCommit = async (cwd: string, ancestor: string, descendant: string): Promise<boolean> => {
   try {
     await $({ cwd, quiet: true })`git merge-base --is-ancestor ${ancestor} ${descendant}`
 

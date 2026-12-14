@@ -4,9 +4,9 @@ import * as path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  canHotReload,
   describeStaleFiles,
   filesServedInPlace,
-  isHotReloadableChange,
   readHandlerEntries,
   resetHandlerEntryCache,
 } from 'src/dev/reload-scope'
@@ -81,22 +81,22 @@ describe('readHandlerEntries', () => {
   })
 })
 
-describe('isHotReloadableChange', () => {
+describe('canHotReload', () => {
   it('is true for a handler entry file and false for anything it merely imports', () => {
     const app = makeApp(['dist/handler.ping'])
 
     // The one file a watch restart re-`import()`s.
-    expect(isHotReloadableChange(path.join(app, 'dist', 'handler.js'), app)).toBe(true)
+    expect(canHotReload(path.join(app, 'dist', 'handler.js'), app)).toBe(true)
 
     // A service the handler imports: re-evaluated never, because Node's ESM registry already holds it.
     // This is the case that used to print `✅ Restarted` while serving stale code.
-    expect(isHotReloadableChange(path.join(app, 'dist', 'services', 'products.js'), app)).toBe(false)
+    expect(canHotReload(path.join(app, 'dist', 'services', 'products.js'), app)).toBe(false)
   })
 
   it('is false for a shared package dist file, which is never an entry of any app', () => {
     const app = makeApp(['dist/handler.ping'])
 
-    expect(isHotReloadableChange(path.join(app, '..', 'packages', 'shared', 'dist', 'index.js'), app)).toBe(false)
+    expect(canHotReload(path.join(app, '..', 'packages', 'shared', 'dist', 'index.js'), app)).toBe(false)
   })
 })
 

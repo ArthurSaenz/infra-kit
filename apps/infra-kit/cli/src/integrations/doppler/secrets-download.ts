@@ -127,7 +127,7 @@ export const assertTokenScope = (pairs: Array<[string, string]>, config: string)
   if (actual === undefined || actual === config) return
 
   // A DopplerAuthError, not a plain Error: this IS an auth failure, and callers classify by TYPE
-  // (`isEnvAuthFailure`), so a plain Error would read as transient. The message stays richer than the
+  // (`matchesEnvAuthFailure`), so a plain Error would read as transient. The message stays richer than the
   // generic one: we know the token's real config.
   throw new DopplerAuthError(
     config,

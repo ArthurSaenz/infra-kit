@@ -55,7 +55,7 @@ const resolveRoots = async (roots?: string[]): Promise<string[]> => {
 }
 
 /** A candidate is worth stat-ing only if it is a directory or a symlink to one. */
-const isScanCandidate = (child: Dirent): boolean => {
+const matchesScanCandidate = (child: Dirent): boolean => {
   return child.isDirectory() || child.isSymbolicLink()
 }
 
@@ -66,7 +66,7 @@ const isScanCandidate = (child: Dirent): boolean => {
  * `repoRoot` is realpath'd; an unresolvable path yields `null`.
  */
 const resolveCandidate = async (root: string, child: Dirent): Promise<DiscoveredProject | null> => {
-  if (!isScanCandidate(child)) return null
+  if (!matchesScanCandidate(child)) return null
 
   const candidate = path.join(root, child.name)
 

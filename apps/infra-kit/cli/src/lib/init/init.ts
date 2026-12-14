@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 
 import type { GuidanceWrite } from 'src/lib/agent-guidance'
-import { checkClaudeInChrome, isChromeEnabledByDefault } from 'src/lib/claude-chrome'
+import { checkClaudeInChrome, hasChromeEnabledByDefault } from 'src/lib/claude-chrome'
 import { seedCreatedMessage, seedUserProjectConfig } from 'src/lib/config-bootstrap'
 import { CONFIG_STUB, buildUserGlobalExample, buildVendorExample } from 'src/lib/config-templates'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS, atomicWriteFileSync, getCacheRoot } from 'src/lib/constants'
@@ -293,7 +293,7 @@ const chromeEntry = (): InitEntry => {
     }
   }
 
-  if (!isChromeEnabledByDefault()) {
+  if (!hasChromeEnabledByDefault()) {
     return {
       step: 'chrome',
       outcome: 'manual',
@@ -1292,7 +1292,7 @@ const syncMcpProxies = async (root: string | null): Promise<InitEntry[]> => {
   return proxyEntry(root, reconcileMcpProxies({ projectRoot: root, proxies, write: true }))
 }
 
-const isBlockLine = (line: string): boolean => {
+const matchesBlockLine = (line: string): boolean => {
   return (
     line.startsWith('#') ||
     line.startsWith('alias ') ||
@@ -1329,7 +1329,7 @@ export const removeExistingBlock = (content: string): string => {
 
   let i = 0
 
-  while (i < afterLines.length && isBlockLine(afterLines[i]!)) {
+  while (i < afterLines.length && matchesBlockLine(afterLines[i]!)) {
     i++
   }
 
@@ -1355,7 +1355,7 @@ export const buildShellBody = (): string => {
     `env-status() { ${runCmd} env-status; }`,
     // No `alias ik=…` here: a global install provides real `infra-kit` and `ik` bins, and an alias
     // would SHADOW the global `ik`, forcing the project-local `pnpm exec` even when a global CLI exists.
-    // (`isBlockLine` still lists `alias ` so re-running `initCore` strips the stale alias from old configs.)
+    // (`matchesBlockLine` still lists `alias ` so re-running `initCore` strips the stale alias from old configs.)
   ].join('\n')
 }
 

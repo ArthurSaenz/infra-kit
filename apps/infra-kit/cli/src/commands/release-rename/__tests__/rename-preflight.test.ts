@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { STEP_ORDER } from '../rename-classifier'
 import type { RenamePlaces } from '../rename-classifier'
-import { formatPlaceTable, isPathInside, liveDevServerPorts, parseRenameRefs } from '../rename-preflight'
+import { formatPlaceTable, liesWithinPath, liveDevServerPorts, parseRenameRefs } from '../rename-preflight'
 
 describe('parseRenameRefs', () => {
   it('accepts every transition kind', () => {
@@ -61,17 +61,17 @@ describe('filesystem predicates', () => {
     await fs.rm(root, { recursive: true, force: true })
   })
 
-  it('isPathInside compares realpaths on both sides', async () => {
+  it('liesWithinPath compares realpaths on both sides', async () => {
     const real = path.join(root, 'real', 'wt')
     const link = path.join(root, 'link')
 
     await fs.mkdir(path.join(real, 'sub'), { recursive: true })
     await fs.symlink(path.join(root, 'real'), link)
 
-    expect(await isPathInside(path.join(link, 'wt', 'sub'), real)).toBe(true)
-    expect(await isPathInside(real, path.join(link, 'wt'))).toBe(true)
-    expect(await isPathInside(path.join(root, 'real'), real)).toBe(false)
-    expect(await isPathInside(`${real}-sibling`, real)).toBe(false)
+    expect(await liesWithinPath(path.join(link, 'wt', 'sub'), real)).toBe(true)
+    expect(await liesWithinPath(real, path.join(link, 'wt'))).toBe(true)
+    expect(await liesWithinPath(path.join(root, 'real'), real)).toBe(false)
+    expect(await liesWithinPath(`${real}-sibling`, real)).toBe(false)
   })
 
   const writeFragment = async (dir: string, port: number): Promise<void> => {

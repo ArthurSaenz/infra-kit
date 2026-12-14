@@ -13,7 +13,7 @@ import type { PortlessCheckDeps } from '../checks/portless'
 
 /**
  * One fixture per row of the plan's §5.5 N-table, driven through the `nodeFs` / `nodeVersionOf` /
- * `isGlobal` seams: no real `~/.infra-kit`, no real spawn. The verdict is observed two ways — the row
+ * `hasGlobalBinary` seams: no real `~/.infra-kit`, no real spawn. The verdict is observed two ways — the row
  * itself, and the `service install` line the `:443` row renders, which is the only witness of what
  * `stableNode` resolved to (a string renders through the stable node, `null` through `execPath`).
  */
@@ -60,8 +60,8 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     resolveBin: () => {
       return BIN
     },
-    isProxyServing: () => {
-      machine.order?.push('isProxyServing')
+    hasServingProxy: () => {
+      machine.order?.push('hasServingProxy')
 
       return Promise.resolve(false)
     },
@@ -74,7 +74,7 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     routes: () => {
       return []
     },
-    isListening: () => {
+    hasListener: () => {
       return Promise.resolve(true)
     },
     caPath: () => {
@@ -89,7 +89,7 @@ const depsFor = (machine: Machine): PortlessCheckDeps => {
     },
     execPath: EXEC_PATH,
     home: HOME,
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return machine.isGlobal ?? true
     },
     nodeFs: machine.nodeFs,
@@ -347,7 +347,7 @@ describe('portless node', () => {
 
     const { checks } = await run({ nodeFs, order })
 
-    expect(order).toEqual(['lstat', 'isProxyServing'])
+    expect(order).toEqual(['lstat', 'hasServingProxy'])
     expect(
       checks.slice(0, 3).map((check) => {
         return check.name

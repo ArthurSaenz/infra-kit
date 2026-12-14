@@ -111,7 +111,7 @@ const realpathCached = (p: string): string | null => {
 }
 
 /** Is `child` `parent` itself or inside it? Both sides must already be realpath'd by the caller. */
-const isUnder = (child: string, parent: string): boolean => {
+const liesUnder = (child: string, parent: string): boolean => {
   return child === parent || child.startsWith(parent + path.sep)
 }
 
@@ -134,13 +134,13 @@ const bustUrl = (url: string, current: HookState): string | null => {
 
   if (real === null) return null
   // Rule 1: inside the repo the runner is actually watching.
-  if (!isUnder(real, current.root)) return null
+  if (!liesUnder(real, current.root)) return null
   // Rule 2: on the REALPATH'd path — a workspace package reached through a `node_modules` symlink has
   // already been resolved out of it here, so it stays bustable while third-party deps do not.
   if (real.includes(`${path.sep}node_modules${path.sep}`)) return null
   // The CLI's own bundle. Excluded by realpath'd DIRECTORY, never by filename: the build emits
   // content-hashed chunks, so any name pattern would silently rot at the next build.
-  if (isUnder(real, current.selfDist)) return null
+  if (liesUnder(real, current.selfDist)) return null
 
   current.busted.add(real)
 
@@ -157,7 +157,7 @@ const resolveRegisterHooks = (): ((hooks: unknown) => void) | undefined => {
 }
 
 /** Is whole-graph invalidation available on this runtime at all? */
-export const isModuleGenerationSupported = (): boolean => {
+export const supportsModuleGeneration = (): boolean => {
   return typeof resolveRegisterHooks() === 'function'
 }
 
@@ -320,7 +320,7 @@ export const installModuleGeneration = (opts: InstallOptions): ModuleGenerationH
       const real = realpathCached(dir) ?? dir
 
       for (const p of current.busted) {
-        if (isUnder(p, real)) return true
+        if (liesUnder(p, real)) return true
       }
 
       return false

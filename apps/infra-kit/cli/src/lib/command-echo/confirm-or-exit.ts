@@ -11,7 +11,7 @@
  *
  * Esc aborts the prompt (via `withEscape`) rather than answering it — the caller
  * sees an `AbortPromptError`, which every command's boundary already treats as a
- * clean back-out through `isPromptCancellation`. That is deliberately NOT the same
+ * clean back-out through `matchesPromptCancellation`. That is deliberately NOT the same
  * as declining: a decline is an answer of "no" and throws `CommandDeclinedError`,
  * whereas Esc means "I never answered".
  *
@@ -21,14 +21,14 @@
  *
  * A decline throws rather than exiting so the caller's `finally` blocks run — a command that
  * already holds a lock or a scratch worktree when it prompts must release it on "no". Catches
- * between here and `exitForError` pass `isCommandDeclined` through; the boundary exits 0.
+ * between here and `exitForError` pass `matchesCommandDeclined` through; the boundary exits 0.
  *
  * Callers remain responsible for their own `commandEcho.addOption('--yes', …)`
  * bookkeeping, which varies between commands.
  */
 import confirm from '@inquirer/confirm'
 
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { CommandDeclinedError } from 'src/lib/errors/command-declined-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { rerunArgv } from 'src/lib/parsed-argv'
@@ -60,7 +60,7 @@ export interface ConfirmOrExitOptions {
  */
 // Thrown from HERE, not from `withEscape`'s headless branch, because it needs what only a confirm
 // site has: the message, the plan, and the knowledge that `--yes` is the answer. Callers key it on
-// `isHeadless()`, never on `confirmedCommand`, so their `--yes` short-circuit stays as it was for
+// `runsHeadless()`, never on `confirmedCommand`, so their `--yes` short-circuit stays as it was for
 // agent and human alike.
 export const refuseUnconfirmed = (message: string, plan?: unknown, rerun: string[] = rerunArgv()): never => {
   const { source } = agentMode
@@ -80,7 +80,7 @@ export const confirmOrExit = async (
   message: string,
   options: ConfirmOrExitOptions = {},
 ): Promise<void> => {
-  if (!confirmedCommand && isHeadless()) refuseUnconfirmed(message, options.plan, options.rerun)
+  if (!confirmedCommand && runsHeadless()) refuseUnconfirmed(message, options.plan, options.rerun)
 
   const answer = confirmedCommand
     ? true

@@ -10,7 +10,7 @@ import { EventEmitter } from 'node:events'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { installTerminalLiveness, isTerminalDead } from 'src/dev/terminal-liveness'
+import { hasDeadTerminal, installTerminalLiveness } from 'src/dev/terminal-liveness'
 import type { TerminalLiveness } from 'src/dev/terminal-liveness'
 
 /**
@@ -75,7 +75,7 @@ afterEach(() => {
     liveness.uninstall()
   }
   vi.restoreAllMocks()
-  expect(isTerminalDead()).toBe(false)
+  expect(hasDeadTerminal()).toBe(false)
 })
 
 describe('installTerminalLiveness', () => {
@@ -90,7 +90,7 @@ describe('installTerminalLiveness', () => {
       },
     })
 
-    expect(liveness.isDead()).toBe(false)
+    expect(liveness.hasDied()).toBe(false)
 
     // 100 writes, exactly as the storm did — the fault must be observed ONCE, not once per write.
     Array.from({ length: 100 }, () => {
@@ -99,7 +99,7 @@ describe('installTerminalLiveness', () => {
 
     await settle()
 
-    expect(liveness.isDead()).toBe(true)
+    expect(liveness.hasDied()).toBe(true)
     expect(deaths).toEqual(['stdout EIO'])
   })
 
@@ -113,7 +113,7 @@ describe('installTerminalLiveness', () => {
     install({
       streams: [asStream(stdout)],
       onDeath: () => {
-        deadWhenNotified = isTerminalDead()
+        deadWhenNotified = hasDeadTerminal()
       },
     })
 
@@ -160,7 +160,7 @@ describe('installTerminalLiveness', () => {
       stdout.write('x')
       await settle()
 
-      expect(liveness.isDead()).toBe(false)
+      expect(liveness.hasDied()).toBe(false)
       expect(deaths).toEqual([])
       liveness.uninstall()
     }
@@ -197,7 +197,7 @@ describe('installTerminalLiveness', () => {
     stdout.write('x')
     await settle()
 
-    expect(liveness.isDead()).toBe(true)
+    expect(liveness.hasDied()).toBe(true)
     // Both still claim the stream is perfectly healthy. That is the point.
     expect(stdout.destroyed).toBe(false)
     expect(stdout.writable).toBe(true)
@@ -217,7 +217,7 @@ describe('installTerminalLiveness', () => {
     handlerSocket.write('a response nobody is listening for')
     await settle()
 
-    expect(liveness.isDead()).toBe(false)
+    expect(liveness.hasDied()).toBe(false)
   })
 
   it('uninstall detaches the listener and clears the latch', async () => {
@@ -226,12 +226,12 @@ describe('installTerminalLiveness', () => {
 
     stdout.write('x')
     await settle()
-    expect(liveness.isDead()).toBe(true)
+    expect(liveness.hasDied()).toBe(true)
 
     liveness.uninstall()
 
-    expect(liveness.isDead()).toBe(false)
-    expect(isTerminalDead()).toBe(false)
+    expect(liveness.hasDied()).toBe(false)
+    expect(hasDeadTerminal()).toBe(false)
     expect(stdout.listenerCount('error')).toBe(0)
   })
 

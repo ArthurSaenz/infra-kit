@@ -118,7 +118,7 @@ const failureMessage = (result: z.infer<typeof resultSchema>): string | null => 
 
 type ReportTest = z.infer<typeof testSchema>
 
-const isFailedOutcome = (test: ReportTest): boolean => {
+const hasFailedOutcome = (test: ReportTest): boolean => {
   return test.status === 'unexpected' || test.status === 'flaky'
 }
 
@@ -149,7 +149,7 @@ const failureOf = (
   runs: ReportTest[],
   base: Pick<E2eFailure, 'title' | 'file' | 'line' | 'project'>,
 ): E2eFailure | null => {
-  const failedRuns = runs.filter(isFailedOutcome)
+  const failedRuns = runs.filter(hasFailedOutcome)
   const lastFailedRun = failedRuns.at(-1)
 
   if (!lastFailedRun) return null

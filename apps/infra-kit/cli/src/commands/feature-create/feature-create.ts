@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
@@ -168,7 +168,7 @@ const classify = async (branch: string, push: boolean): Promise<FeatureCreateSta
 const resolveBase = async (base: string | undefined): Promise<string> => {
   let chosen = base
 
-  if (chosen === undefined && !isHeadless()) {
+  if (chosen === undefined && !runsHeadless()) {
     const releases = (await getReleasePRsWithInfo()).map((pr) => {
       return pr.branch
     })

@@ -12,7 +12,7 @@ export {
   INFRA_KIT_ENV_PROJECT_VAR,
   INFRA_KIT_ENV_VAR,
   INFRA_KIT_SESSION_VAR,
-  isInEnvLoadScope,
+  liesInEnvLoadScope,
   parseUnsetNamesFromEnvFile,
   parseVarNamesFromEnvFile,
   parseVarsFromEnvFile,

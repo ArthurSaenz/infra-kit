@@ -5,7 +5,7 @@ import { PassThrough, Writable } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { agentMode } from 'src/lib/agent-mode'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { jsonOutput } from 'src/lib/json-output'
@@ -193,7 +193,7 @@ describe('withEscape — a real prompt, real bytes (THE GATE)', () => {
     )
 
     expect((error as Error).name).toBe('AbortPromptError')
-    expect(isPromptCancellation(error)).toBe(true)
+    expect(matchesPromptCancellation(error)).toBe(true)
   })
 
   it('does NOT abort on a 3-byte arrow-down chunk — it navigates', async () => {

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildCliBundle } from 'src/__tests__/helpers/build-cli-bundle'
 
-import { isReadOnlyGhCall, makeReleaseRenameFixture } from './helpers/release-rename-fixture'
+import { makeReleaseRenameFixture, matchesReadOnlyGhCall } from './helpers/release-rename-fixture'
 import type { ReleaseRenameFixture } from './helpers/release-rename-fixture'
 
 /**
@@ -290,7 +290,7 @@ describe('fake gh: writes', () => {
         .ghLog()
         .slice(callsBefore)
         .filter((argv) => {
-          return !isReadOnlyGhCall(argv)
+          return !matchesReadOnlyGhCall(argv)
         })
         .map((argv) => {
           return argv.slice(0, 2).join(' ')
@@ -299,19 +299,19 @@ describe('fake gh: writes', () => {
   })
 
   it('classifies the AC 1 allowlist exactly', () => {
-    expect(isReadOnlyGhCall(['--version'])).toBe(true)
-    expect(isReadOnlyGhCall(['auth', 'status'])).toBe(true)
-    expect(isReadOnlyGhCall(['pr', 'list', '--head', RELEASE])).toBe(true)
-    expect(isReadOnlyGhCall(['pr', 'view', '1', '--json', 'comments'])).toBe(true)
-    expect(isReadOnlyGhCall(['run', 'list', '--branch', RELEASE])).toBe(true)
-    expect(isReadOnlyGhCall(['api', 'repos/{owner}/{repo}'])).toBe(true)
-    expect(isReadOnlyGhCall(['api', 'repos/{owner}/{repo}', '--jq', '.permissions'])).toBe(true)
-    expect(isReadOnlyGhCall(['api', 'repos/{owner}/{repo}/git/refs', '-X', 'POST'])).toBe(false)
-    expect(isReadOnlyGhCall(['api', '-XDELETE', 'repos/{owner}/{repo}/git/refs/heads/x'])).toBe(false)
-    expect(isReadOnlyGhCall(['api', 'repos/{owner}/{repo}/pulls', '-f', 'title=x'])).toBe(false)
-    expect(isReadOnlyGhCall(['api', 'graphql', '--jq', '.data'])).toBe(false)
-    expect(isReadOnlyGhCall(['pr', 'edit', '1', '--base', 'dev'])).toBe(false)
-    expect(isReadOnlyGhCall(['workflow', 'run', 'deploy-all.yml'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['--version'])).toBe(true)
+    expect(matchesReadOnlyGhCall(['auth', 'status'])).toBe(true)
+    expect(matchesReadOnlyGhCall(['pr', 'list', '--head', RELEASE])).toBe(true)
+    expect(matchesReadOnlyGhCall(['pr', 'view', '1', '--json', 'comments'])).toBe(true)
+    expect(matchesReadOnlyGhCall(['run', 'list', '--branch', RELEASE])).toBe(true)
+    expect(matchesReadOnlyGhCall(['api', 'repos/{owner}/{repo}'])).toBe(true)
+    expect(matchesReadOnlyGhCall(['api', 'repos/{owner}/{repo}', '--jq', '.permissions'])).toBe(true)
+    expect(matchesReadOnlyGhCall(['api', 'repos/{owner}/{repo}/git/refs', '-X', 'POST'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['api', '-XDELETE', 'repos/{owner}/{repo}/git/refs/heads/x'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['api', 'repos/{owner}/{repo}/pulls', '-f', 'title=x'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['api', 'graphql', '--jq', '.data'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['pr', 'edit', '1', '--base', 'dev'])).toBe(false)
+    expect(matchesReadOnlyGhCall(['workflow', 'run', 'deploy-all.yml'])).toBe(false)
   })
 
   it('fails loudly and logs an unknown invocation', () => {

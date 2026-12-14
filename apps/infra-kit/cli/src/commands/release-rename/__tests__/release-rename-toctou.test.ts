@@ -63,12 +63,12 @@ const onceOnJira = (
 }
 
 // `mypermissions` is preflight's last Jira read, after the classifier has already judged the version.
-const isPermissionProbe = (request: JiraRequest): boolean => {
+const matchesPermissionProbe = (request: JiraRequest): boolean => {
   return request.path.startsWith('/rest/api/3/mypermissions')
 }
 
 // The `jira` step's PUT: preflight is over, and every later step is still ahead.
-const isJiraRename = (request: JiraRequest): boolean => {
+const matchesJiraRename = (request: JiraRequest): boolean => {
   return request.method === 'PUT'
 }
 
@@ -101,7 +101,7 @@ const followMergeRemediation = (fixture: ReleaseRenameFixture, text: string): vo
   expect(result.status, `${command}\n${result.stdout}\n${result.stderr}`).toBe(0)
 }
 
-const isAncestorOnOrigin = (fixture: ReleaseRenameFixture, ancestor: string, descendant: string): boolean => {
+const hasAncestorOnOrigin = (fixture: ReleaseRenameFixture, ancestor: string, descendant: string): boolean => {
   return (
     spawnSync('/usr/bin/git', ['--git-dir', fixture.originDir, 'merge-base', '--is-ancestor', ancestor, descendant], {
       env: fixture.env,
@@ -126,7 +126,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
         const baseline = captureBaseline(fixture)
         const id = fixture.jiraVersionId!
 
-        onceOnJira(fixture, isPermissionProbe, () => {
+        onceOnJira(fixture, matchesPermissionProbe, () => {
           fixture.patchJiraVersion(id, { [flag]: true })
         })
 
@@ -154,7 +154,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
         const baseline = captureBaseline(fixture)
         let teammateSha = ''
 
-        onceOnJira(fixture, isJiraRename, () => {
+        onceOnJira(fixture, matchesJiraRename, () => {
           teammateSha = fixture.pushAsTeammate(OLD_BRANCH)
         })
 
@@ -209,7 +209,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
 
         const mergedTip = fixture.originSha(NEW_BRANCH)!
 
-        expect(isAncestorOnOrigin(fixture, teammateSha, mergedTip)).toBe(true)
+        expect(hasAncestorOnOrigin(fixture, teammateSha, mergedTip)).toBe(true)
 
         const rerun = await renameOk(fixture, ARGS)
 
@@ -233,7 +233,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
           const { port } = server.address() as AddressInfo
 
           // The fragment the `infra-kit dev` runner writes, plus a socket really listening on its port.
-          onceOnJira(fixture, isJiraRename, () => {
+          onceOnJira(fixture, matchesJiraRename, () => {
             mkdirSync(join(stateDir, 'dev-context'), { recursive: true })
             writeFileSync(
               join(stateDir, 'dev-context', 'api.json'),
@@ -275,7 +275,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
         const newPath = fixture.worktreePathFor(NEW_SUFFIX)
         const obstacle = join(newPath, 'obstacle.txt')
 
-        onceOnJira(fixture, isJiraRename, () => {
+        onceOnJira(fixture, matchesJiraRename, () => {
           mkdirSync(newPath, { recursive: true })
           writeFileSync(obstacle, 'not a worktree\n')
         })
@@ -364,7 +364,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
 
         const mergedTip = fixture.originSha(NEW_BRANCH)!
 
-        expect(isAncestorOnOrigin(fixture, teammateSha, mergedTip)).toBe(true)
+        expect(hasAncestorOnOrigin(fixture, teammateSha, mergedTip)).toBe(true)
 
         const rerun = await renameOk(fixture, ARGS)
 

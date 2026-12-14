@@ -14,7 +14,7 @@ import { renderOpen } from '../../../verdict'
 import {
   freshLogDir,
   gateEnv,
-  isAlive,
+  hasLiveProcess,
   killAll,
   makeHangingProject,
   readWaits,
@@ -122,8 +122,9 @@ describe('process containment', () => {
       // SIGKILL delivery and reaping are not synchronous with the stage returning.
       const until = Date.now() + 2000
 
-      while (pids.some(isAlive) && Date.now() < until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
-      expect(pids.filter(isAlive), 'a tool pid outlived its stage — killSignal did not reach it').toEqual([])
+      while (pids.some(hasLiveProcess) && Date.now() < until)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+      expect(pids.filter(hasLiveProcess), 'a tool pid outlived its stage — killSignal did not reach it').toEqual([])
     } finally {
       pkg.cleanup()
     }
@@ -161,7 +162,7 @@ describe('process containment', () => {
         const [qaPid] = project.pids()
 
         expect(res.status).toBe(0)
-        expect(isAlive(qaPid!), 'qa must not outlive the gate').toBe(false)
+        expect(hasLiveProcess(qaPid!), 'qa must not outlive the gate').toBe(false)
         // The whole group: kill(-pgid, 0) is ESRCH once no member is left.
         expect(() => {
           return process.kill(-qaPid!, 0)

@@ -5,12 +5,12 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
-import { isHeadless } from 'src/lib/agent-mode'
+import { runsHeadless } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
 import { jsonOutput } from 'src/lib/json-output'
 import { logger } from 'src/lib/logger'
 import { spawnForwardingSignals } from 'src/lib/spawn-forwarding-signals'
-import { isProtectedEnv, resolveProtectedEnvAccess } from 'src/lib/workflow-envs'
+import { matchesProtectedEnv, resolveProtectedEnvAccess } from 'src/lib/workflow-envs'
 import type { ProtectedEnvAccess } from 'src/lib/workflow-envs'
 import { defineMcpTool, textContent } from 'src/types'
 
@@ -105,7 +105,7 @@ const assertLocalRoutesLive = (target: E2eTarget): void => {
 }
 
 const assertCloudEnvReachable = async (target: E2eTarget, deps: E2eDeps): Promise<void> => {
-  if (target.env === null || !isProtectedEnv(target.env)) return
+  if (target.env === null || !matchesProtectedEnv(target.env)) return
 
   const access = await (deps.protectedEnvAccess ?? resolveProtectedEnvAccess)()
 
@@ -209,7 +209,7 @@ const defaultRunPlaywright = async (
     // the UI's cloud-only routes there.
     env: { ...process.env, ...env, [E2E_MODE_ENV]: target.mode },
     // Under --json/agent mode stdout carries the result document; Playwright's report goes to stderr.
-    stdio: ['inherit', jsonOutput.enabled || isHeadless() ? 2 : 'inherit', 'inherit'],
+    stdio: ['inherit', jsonOutput.enabled || runsHeadless() ? 2 : 'inherit', 'inherit'],
   })
 }
 
@@ -303,12 +303,18 @@ const runAndReport = async (
   runPlaywright: NonNullable<E2eDeps['runPlaywright']>,
 ) => {
   // Per-test results are for a machine reader; a human already has Playwright's own report.
-  if (!isHeadless() || callerPicksReporter(plan.playwrightArgs)) {
+  if (!runsHeadless() || callerPicksReporter(plan.playwrightArgs)) {
     const exitCode = await runPlaywright(plan, plan.playwrightArgs, {})
 
     if (exitCode !== 0) process.exitCode = exitCode
 
-    return buildResult({ ...plan, ran: true, exitCode, ...NO_REPORT, report: isHeadless() ? 'caller-reporter' : 'off' })
+    return buildResult({
+      ...plan,
+      ran: true,
+      exitCode,
+      ...NO_REPORT,
+      report: runsHeadless() ? 'caller-reporter' : 'off',
+    })
   }
 
   const { args, outputDir } = withOwnOutputDir(plan, plan.playwrightArgs)

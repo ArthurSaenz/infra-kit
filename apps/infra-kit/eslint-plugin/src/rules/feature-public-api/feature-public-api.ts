@@ -5,8 +5,8 @@ import {
   IMPORT_SELECTORS,
   featureNameOf,
   fileDirsUnderSrc,
-  isFeaturePublicApi,
-  isLayeredFile,
+  matchesFeaturePublicApi,
+  matchesLayeredFile,
   readImportSource,
   resolveUnderSrc,
   srcDirOf,
@@ -53,7 +53,7 @@ export const featurePublicApi: Rule.RuleModule = {
     const filename = context.filename.split('\\').join('/')
     const srcDir = srcDirOf(filename)
 
-    if (srcDir === null || !isLayeredFile(filename, options.ignore ?? [])) {
+    if (srcDir === null || !matchesLayeredFile(filename, options.ignore ?? [])) {
       return {}
     }
 
@@ -65,7 +65,7 @@ export const featurePublicApi: Rule.RuleModule = {
       const target = source === null ? null : resolveUnderSrc(filename, srcDir, source.specifier, rootAlias)
       const feature = target === null ? null : featureNameOf(target)
 
-      if (source === null || feature === null || feature === ownFeature || isFeaturePublicApi(target!)) {
+      if (source === null || feature === null || feature === ownFeature || matchesFeaturePublicApi(target!)) {
         return
       }
 

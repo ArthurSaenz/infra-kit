@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import type { ReleaseRenameFixture } from 'src/__tests__/helpers/release-rename-fixture'
-import { isReadOnlyGhCall } from 'src/__tests__/helpers/release-rename-fixture'
+import { matchesReadOnlyGhCall } from 'src/__tests__/helpers/release-rename-fixture'
 
 import { STEP_ORDER } from '../rename-classifier'
 import type { RenameStep } from '../rename-classifier'
@@ -212,7 +212,7 @@ const expectEffectsThrough = (fixture: ReleaseRenameFixture, baseline: RenameBas
 }
 
 /** Every write is a forward one: a rollback would close the new PR, retarget back, or PUT the old name. */
-const isForwardGhWrite = (argv: string[], children: number[]): boolean => {
+const matchesForwardGhWrite = (argv: string[], children: number[]): boolean => {
   const [group, verb, target, flag, value] = argv
 
   if (group !== 'pr') return false
@@ -225,7 +225,7 @@ const isForwardGhWrite = (argv: string[], children: number[]): boolean => {
 
 const expectNoCompensation = (fixture: ReleaseRenameFixture, children: number[]): void => {
   const backward = fixture.mutatingGhCalls().filter((argv) => {
-    return !isForwardGhWrite(argv, children)
+    return !matchesForwardGhWrite(argv, children)
   })
 
   expect(backward).toStrictEqual([])
@@ -259,7 +259,7 @@ const expectRerunSkipsDone = (
     .ghLog()
     .slice(before.ghCalls)
     .filter((argv) => {
-      return !isReadOnlyGhCall(argv)
+      return !matchesReadOnlyGhCall(argv)
     })
     .map((argv) => {
       return argv[1]

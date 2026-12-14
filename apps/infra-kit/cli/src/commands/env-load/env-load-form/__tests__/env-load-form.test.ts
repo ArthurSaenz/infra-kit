@@ -89,7 +89,7 @@ describe('p1 — isFormable', () => {
     ['dev', false],
     [['dev'], false],
   ])('%j → %s', (params, expected) => {
-    expect(createEnvLoadFormProvider().isFormable(params)).toBe(expected)
+    expect(createEnvLoadFormProvider().canRenderForm(params)).toBe(expected)
   })
 })
 

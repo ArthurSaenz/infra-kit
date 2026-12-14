@@ -24,7 +24,7 @@ import type { DeployService } from '../service-discovery'
 const ACCOUNT_ID = '123456789012'
 
 /**
- * A PERSONAL env, so `isSharedEnv` is false and the guard reaches `@inquirer/confirm` rather than
+ * A PERSONAL env, so `matchesSharedEnv` is false and the guard reaches `@inquirer/confirm` rather than
  * `@inquirer/select`. Either prompt corrupts the transport; confirm is the cheaper of the two.
  */
 const PERSONAL_ENV = 'arthur'
@@ -90,7 +90,7 @@ vi.mock('src/lib/git-utils', async (importOriginal) => {
     getCurrentBranch: () => {
       return Promise.resolve('main')
     },
-    isWorkingTreeClean: () => {
+    hasCleanWorkingTree: () => {
       return Promise.resolve(true)
     },
   }
@@ -99,7 +99,7 @@ vi.mock('src/lib/git-utils', async (importOriginal) => {
 vi.mock('src/lib/workflow-envs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('src/lib/workflow-envs')>()
 
-  // The real `isProtectedEnv` / `assertDeployable` / `deployableEnvs` stay in play — only the two
+  // The real `matchesProtectedEnv` / `assertDeployable` / `deployableEnvs` stay in play — only the two
   // functions that touch disk (the workflow YAML and the project config) are replaced.
   return {
     ...actual,
@@ -115,7 +115,7 @@ vi.mock('src/lib/workflow-envs', async (importOriginal) => {
 vi.mock('../service-discovery', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../service-discovery')>()
 
-  // `eligibleServices` and `isEligible` stay real — the run must genuinely pass them.
+  // `eligibleServices` and `canDeployTo` stay real — the run must genuinely pass them.
   return {
     ...actual,
     discoverServices: () => {

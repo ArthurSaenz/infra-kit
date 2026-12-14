@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { $ } from 'zx'
 
-import { isAncestor, lsRemoteHead, pushAtomic, revParseVerify } from '../merge-refs'
+import { hasAncestorCommit, lsRemoteHead, pushAtomic, revParseVerify } from '../merge-refs'
 
 /**
  * Real repositories with a real remote. Every claim here is about git's
@@ -102,12 +102,12 @@ describe('revParseVerify', () => {
   })
 })
 
-describe('isAncestor', () => {
+describe('hasAncestorCommit', () => {
   it('reports containment both ways', async () => {
     const { repo } = await makeFixture()
 
     // A release branch forked off an older dev: dev is NOT yet contained in it.
-    expect(await isAncestor(repo, 'origin/dev', 'origin/release/v1.0.0')).toBe(false)
+    expect(await hasAncestorCommit(repo, 'origin/dev', 'origin/release/v1.0.0')).toBe(false)
 
     // After the merge lands, it is — this is the idempotency probe.
     await git(repo, 'switch', '-q', 'release/v1.0.0')
@@ -115,7 +115,7 @@ describe('isAncestor', () => {
     await git(repo, 'push', '-q', 'origin', 'release/v1.0.0')
     await git(repo, 'fetch', '-q', 'origin')
 
-    expect(await isAncestor(repo, 'origin/dev', 'origin/release/v1.0.0')).toBe(true)
+    expect(await hasAncestorCommit(repo, 'origin/dev', 'origin/release/v1.0.0')).toBe(true)
   })
 
   it('tHROWS on an unknown ref rather than reporting "not contained"', async () => {
@@ -124,7 +124,7 @@ describe('isAncestor', () => {
     // git exits 128 here, not 1. Flattening that to `false` would make the
     // command re-merge a branch it had already finished, so the distinction is
     // load-bearing rather than pedantic.
-    await expect(isAncestor(repo, 'origin/dev', 'origin/release/v9.9.9')).rejects.toBeDefined()
+    await expect(hasAncestorCommit(repo, 'origin/dev', 'origin/release/v9.9.9')).rejects.toBeDefined()
   })
 })
 

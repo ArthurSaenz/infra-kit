@@ -33,17 +33,17 @@ export interface Catalogs {
 }
 
 /** A workspace-internal spec is the CLI's own monorepo linking itself — never drift. */
-const isLocalSpec = (spec: string): boolean => {
+const matchesLocalSpec = (spec: string): boolean => {
   return spec.startsWith('workspace:') || spec.startsWith('link:') || spec.startsWith('file:')
 }
 
-const isCatalogSpec = (spec: string): boolean => {
+const matchesCatalogSpec = (spec: string): boolean => {
   return spec.startsWith('catalog:')
 }
 
 /** The range a spec means: a `catalog:` reference resolved, anything else as written. */
 const resolveSpec = (spec: string, catalogs: Catalogs, name: string): string | undefined => {
-  if (!isCatalogSpec(spec)) return spec
+  if (!matchesCatalogSpec(spec)) return spec
 
   const catalogName = spec.slice('catalog:'.length)
 
@@ -57,7 +57,7 @@ const floorMinor = (range: string): [number, number] | null => {
   return match ? [Number(match[1]), Number(match[2])] : null
 }
 
-const isMinorBehind = (range: string, current: string): boolean => {
+const hasMinorLag = (range: string, current: string): boolean => {
   const floor = floorMinor(range)
   const cli = floorMinor(current)
 
@@ -92,7 +92,7 @@ const catalogDrift = (kitSites: DependencySite[], catalogs: Catalogs): PackageCh
   return [...groupByName(kitSites)].flatMap(([name, sites]): PackageCheck[] => {
     if (catalogs.default[name] !== undefined) {
       const offCatalog = sites.filter((site) => {
-        return !isCatalogSpec(site.spec)
+        return !matchesCatalogSpec(site.spec)
       })
 
       if (offCatalog.length === 0) return []
@@ -132,7 +132,7 @@ const lockstepDrift = (kitSites: DependencySite[], catalogs: Catalogs, current: 
   for (const site of kitSites) {
     const range = resolveSpec(site.spec, catalogs, site.name)
 
-    if (range !== undefined && isMinorBehind(range, current)) behind.set(`${site.name}@${range}`, site.name)
+    if (range !== undefined && hasMinorLag(range, current)) behind.set(`${site.name}@${range}`, site.name)
   }
 
   return [...behind.keys()].map((key): PackageCheck => {
@@ -172,7 +172,7 @@ const cliPinDrift = (sites: DependencySite[]): PackageCheck[] => {
  */
 export const findFleetDrift = (sites: DependencySite[], catalogs: Catalogs, current: string): PackageCheck[] => {
   const external = sites.filter((site) => {
-    return !isLocalSpec(site.spec)
+    return !matchesLocalSpec(site.spec)
   })
 
   const kitSites = external.filter((site) => {
@@ -280,11 +280,13 @@ const withoutPin = (manifest: Manifest, section: Section): Manifest[Section] => 
  */
 const fixManifests = async (root: string, sites: DependencySite[], catalogs: Catalogs): Promise<FleetDriftFix> => {
   const external = sites.filter((site) => {
-    return !isLocalSpec(site.spec)
+    return !matchesLocalSpec(site.spec)
   })
 
   const offCatalog = external.filter((site) => {
-    return site.name.startsWith(KIT_SCOPE) && !isCatalogSpec(site.spec) && catalogs.default[site.name] !== undefined
+    return (
+      site.name.startsWith(KIT_SCOPE) && !matchesCatalogSpec(site.spec) && catalogs.default[site.name] !== undefined
+    )
   })
 
   const pins = external.filter((site) => {

@@ -6,10 +6,10 @@ describe('createReleaseRenameFormProvider', () => {
   const provider = createReleaseRenameFormProvider()
 
   it('is formable only while <old> is missing or blank', () => {
-    expect(provider.isFormable({})).toBe(true)
-    expect(provider.isFormable({ old: '' })).toBe(true)
-    expect(provider.isFormable({ old: '1.2.3' })).toBe(false)
-    expect(provider.isFormable(null)).toBe(false)
+    expect(provider.canRenderForm({})).toBe(true)
+    expect(provider.canRenderForm({ old: '' })).toBe(true)
+    expect(provider.canRenderForm({ old: '1.2.3' })).toBe(false)
+    expect(provider.canRenderForm(null)).toBe(false)
   })
 
   it('merges the picked fields over round 1', () => {

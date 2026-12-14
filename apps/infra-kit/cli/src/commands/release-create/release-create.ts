@@ -6,11 +6,11 @@ import { z } from 'zod'
 import { createReleaseFormProvider } from 'src/commands/release-create/release-form'
 import { loadJiraConfig } from 'src/integrations/jira'
 // Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
-// `isJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
+// `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
 // calls, and a partial mock drops every export it does not name — so a barrel import both broke
 // those tests and, worse, would have silently sent a mocked run down the wrong branch.
-import { isJiraApiError } from 'src/integrations/jira/jira-api-error'
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { matchesJiraApiError } from 'src/integrations/jira/jira-api-error'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -303,7 +303,7 @@ const collectEntries = async (
   // here headless means the provider judged the arguments unformable (or the empty gate was confirmed),
   // and the refusal has to say so — the wizard below would otherwise hit its first `'refuse'` site
   // nameless.
-  if (isAgentMode()) {
+  if (hasAgentMode()) {
     throw new StructuredRefusalError(
       { status: 'argument_required', argument: 'release', agentMode: agentMode.source },
       2,
@@ -400,7 +400,7 @@ const executeOne = async (
     // `cause.message`, so a JiraApiError — which has neither — rendered as nothing but the generic
     // remediation below. A dead token used to advise "verify the version or name is unique", which
     // sent operators to check two things that were both fine.
-    const jiraFailure = isJiraApiError(error) ? error : undefined
+    const jiraFailure = matchesJiraApiError(error) ? error : undefined
 
     // A refusal raised with its own next step keeps it: the generic advice below would replace the one
     // sentence that says what to do about THIS failure (see the existing-branch refusal).

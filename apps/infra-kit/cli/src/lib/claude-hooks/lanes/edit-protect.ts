@@ -25,7 +25,7 @@ const blocked = (filePath: string): Verdict => {
 /** Where a walk ended: a real path, or `null` when a link loop or an unreadable entry stopped it. */
 interface Walk {
   real: string | null
-  /** Every real directory the walk stood in, for the doubt rule in `isUnderProtectedBase`. */
+  /** Every real directory the walk stood in, for the doubt rule in `liesUnderProtectedBase`. */
   visited: string[]
 }
 
@@ -106,7 +106,7 @@ export const walkReal = (path: string): Walk => {
   return { real: state.current, visited: state.visited }
 }
 
-const isWithin = (path: string, dir: string): boolean => {
+const liesWithin = (path: string, dir: string): boolean => {
   return path === dir || path.startsWith(`${dir}${sep}`)
 }
 
@@ -117,7 +117,7 @@ const landsInBase = (filePath: string, project: string, base: string): boolean =
   if (walk.real !== null) return walk.real.startsWith(`${base}${sep}`)
 
   return walk.visited.some((dir) => {
-    return isWithin(dir, project)
+    return liesWithin(dir, project)
   })
 }
 
@@ -133,7 +133,7 @@ const landsInBase = (filePath: string, project: string, base: string): boolean =
  * the base between this check and the write. One that never entered the project cannot reach the base
  * without passing through it, so it allows.
  */
-export const isUnderProtectedBase = (filePath: string, projectDir: string): boolean => {
+export const liesUnderProtectedBase = (filePath: string, projectDir: string): boolean => {
   const project = walkReal(projectDir).real
 
   // An unresolvable project dir leaves no base to compare against; a closed lane then blocks.
@@ -158,7 +158,7 @@ const decide = (rawPath: unknown, projectDir: string | null): Verdict => {
     return blocked(rawPath)
   }
 
-  if (projectDir !== null && isUnderProtectedBase(rawPath, projectDir)) return blocked(rawPath)
+  if (projectDir !== null && liesUnderProtectedBase(rawPath, projectDir)) return blocked(rawPath)
 
   return { kind: 'allow' }
 }

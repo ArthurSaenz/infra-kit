@@ -13,7 +13,7 @@ const WORKTREE_LIST_LIMIT = '500'
  * tab nobody can see (docs/orca-cli-findings.md, gate outcome), so callers use
  * this to report `orcaHidden` instead of a silent success.
  */
-export const isOrcaWorktreeListed = async (mainRepoRoot: string, cwd: string): Promise<boolean> => {
+export const hasOrcaWorktreeListing = async (mainRepoRoot: string, cwd: string): Promise<boolean> => {
   const [{ worktrees = [] }, wanted] = await Promise.all([
     runOrca<OrcaWorktreeListResult>([
       'worktree',

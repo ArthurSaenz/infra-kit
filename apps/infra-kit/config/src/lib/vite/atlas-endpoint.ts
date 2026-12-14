@@ -23,7 +23,7 @@ export const serializeAtlasEndpoint = (endpoint: AtlasEndpoint): string => {
 // The runner binds 127.0.0.1 only: `localhost` can resolve to ::1, and a token sent to any other
 // host would leave the machine. Matched on the raw string because `URL` normalizes away default
 // ports and trailing slashes, which would let a path-bearing value through.
-const isLoopbackUrl = (url: string): boolean => {
+const matchesLoopbackUrl = (url: string): boolean => {
   const match = LOOPBACK_URL_PATTERN.exec(url)
 
   return match !== null && Number(match[1]) <= MAX_PORT
@@ -54,7 +54,7 @@ export const readAtlasEndpoint = (env: NodeJS.ProcessEnv = process.env): AtlasEn
   if (typeof url !== 'string' || typeof token !== 'string') {
     return null
   }
-  if (!TOKEN_PATTERN.test(token) || !isLoopbackUrl(url)) {
+  if (!TOKEN_PATTERN.test(token) || !matchesLoopbackUrl(url)) {
     return null
   }
 

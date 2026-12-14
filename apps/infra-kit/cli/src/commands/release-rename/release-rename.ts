@@ -10,11 +10,11 @@ import { fetchPRReviewState } from 'src/integrations/gh/pr-status'
 import type { PRReviewState } from 'src/integrations/gh/pr-status'
 import { buildJiraVersionUrl, loadJiraConfigOptional } from 'src/integrations/jira/api'
 import type { JiraConfig } from 'src/integrations/jira/types'
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { formatZxError } from 'src/lib/errors/format-zx-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveGitFlow } from 'src/lib/git-flow'
@@ -33,7 +33,7 @@ import type { ReleaseType } from 'src/lib/release-utils/release-utils'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
-import { STEP_ORDER, classifyRename, isActive } from './rename-classifier'
+import { STEP_ORDER, classifyRename, hasActiveRename } from './rename-classifier'
 import type { RenameClassification, RenamePlaces, RenameProbe, RenameStep } from './rename-classifier'
 import { buildFollowUps, buildPreviewLines, formatFollowUp, placeWord, reviewersToRedo } from './rename-output'
 import type { FollowUp } from './rename-output'
@@ -70,7 +70,7 @@ const POSITIONAL_REMEDIATION = 'pass <old> and <new> as the two positional argum
 
 /** `refuseMissingArguments` names `--<argument>`; these are positionals, so the remediation is replaced. */
 const refuseMissingRenameArguments = async (options: ReleaseRenameArgs): Promise<void> => {
-  if (!isHeadless()) return
+  if (!runsHeadless()) return
 
   if (options.old && options.new) return
 
@@ -120,7 +120,7 @@ const pickOld = async (): Promise<string> => {
   try {
     return await pickReleaseBranch(formatBranchPickerItems({ branches, descriptions, types }))
   } catch (error) {
-    if (isPromptCancellation(error)) throw error
+    if (matchesPromptCancellation(error)) throw error
 
     throw new OperationError(error, {
       operation: 'select a release to rename',
@@ -201,7 +201,7 @@ const runPreflight = async (input: PreflightInput): Promise<PreflightResult> => 
   const { target, probe, details, classification, jiraConfig } = input
   const { places } = classification
 
-  assertActive(target, isActive(probe, places))
+  assertActive(target, hasActiveRename(probe, places))
   await assertGitHubPermissions(target, places)
   await assertJiraPermission(places, jiraConfig)
   await assertNoActiveRuns(target, places)
@@ -409,7 +409,7 @@ export const releaseRename = async (options: ReleaseRenameArgs) => {
   try {
     return await renameRelease(options, config)
   } catch (error) {
-    if (isPromptCancellation(error) || isCommandDeclined(error)) throw error
+    if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) throw error
     if (error instanceof OperationError) throw error
 
     logger.error({ err: formatZxError(error) }, '❌ Error renaming release')

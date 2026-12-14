@@ -190,7 +190,7 @@ const repoName = (cwd: string): string => {
 /** The tools whose call means the subagent wrote a file. A write through Bash is not seen. */
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -207,11 +207,13 @@ const lineCallsEditTool = (line: string): boolean => {
     return false
   }
 
-  const message = isRecord(entry) ? entry.message : null
-  const content = isRecord(message) && Array.isArray(message.content) ? message.content : []
+  const message = hasRecordShape(entry) ? entry.message : null
+  const content = hasRecordShape(message) && Array.isArray(message.content) ? message.content : []
 
   return content.some((block) => {
-    return isRecord(block) && block.type === 'tool_use' && typeof block.name === 'string' && EDIT_TOOLS.has(block.name)
+    return (
+      hasRecordShape(block) && block.type === 'tool_use' && typeof block.name === 'string' && EDIT_TOOLS.has(block.name)
+    )
   })
 }
 

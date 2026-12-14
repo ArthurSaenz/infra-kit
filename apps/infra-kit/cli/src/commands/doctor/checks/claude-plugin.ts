@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import { checkClaudeInChrome } from 'src/lib/claude-chrome'
 import type { ChromeCheckDeps } from 'src/lib/claude-chrome'
-import { isWithin, safeRealpath } from 'src/lib/install-manager'
+import { liesWithin, safeRealpath } from 'src/lib/install-manager'
 import { tildify } from 'src/lib/path-display'
 import {
   MARKETPLACE_NAME,
@@ -11,7 +11,7 @@ import {
   PLUGIN_INSTALL_COMMAND,
   PLUGIN_KEY,
   PLUGIN_UPDATE_COMMAND,
-  isMarketplaceRegistered,
+  hasMarketplaceRegistration,
   listUninstalledEnabledPlugins,
   readInstalledPluginVersion,
   readProjectEnabledPlugins,
@@ -20,7 +20,7 @@ import {
 import type { PluginInstallState } from 'src/lib/plugin-pointer'
 import { readMarketplacePluginVersion } from 'src/lib/plugin-pointer/install-state'
 import { MCP_FILE_NAME, SERVERS_KEY } from 'src/lib/plugin-pointer/mcp-registration'
-import { isNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/update-check/semver'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
 import type { CheckResult } from '../check-result'
@@ -38,7 +38,7 @@ import { checkCommand } from './command'
 const fetchedNotAppliedAdvisory = (served: string): { text: string; run: string[] } => {
   const fetched = readMarketplacePluginVersion()
 
-  if (fetched === null || !isNewerVersion(fetched, served)) return { text: '', run: [] }
+  if (fetched === null || !hasNewerVersion(fetched, served)) return { text: '', run: [] }
 
   return { text: ` — plugin ${fetched} is fetched but not applied`, run: [PLUGIN_UPDATE_COMMAND] }
 }
@@ -104,8 +104,8 @@ const subdirectoryAdvisory = (origin: DoctorOrigin | undefined): string => {
   if (origin.projectDir !== null) {
     if (samePath(origin.projectDir, origin.gitRoot)) return ''
 
-    // `realpath` on the child too (`isWithin` resolves the parent only): `/var` vs `/private/var`.
-    const where = isWithin(origin.gitRoot, safeRealpath(origin.projectDir), safeRealpath)
+    // `realpath` on the child too (`liesWithin` resolves the parent only): `/var` vs `/private/var`.
+    const where = liesWithin(origin.gitRoot, safeRealpath(origin.projectDir), safeRealpath)
       ? 'below the repo root'
       : 'not this checkout'
 
@@ -342,7 +342,7 @@ export const checkEnabledPlugins = (root: string | null): CheckResult => {
  */
 export const checkClaudePlugin = (root: string | null, origin?: DoctorOrigin): CheckResult[] => {
   const state = resolvePluginInstall(root === null ? {} : { projectPath: root })
-  const registered = isMarketplaceRegistered()
+  const registered = hasMarketplaceRegistration()
 
   return [
     registered

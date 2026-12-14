@@ -100,7 +100,7 @@ const comparePrerelease = (a: string[], b: string[]): number => {
  * isNewerVersion('0.1.130', '0.1.130') // => false
  * isNewerVersion('garbage', '0.1.0') // => false
  */
-export const isNewerVersion = (latest: string, current: string): boolean => {
+export const hasNewerVersion = (latest: string, current: string): boolean => {
   const parsedLatest = parseSemver(latest)
   const parsedCurrent = parseSemver(current)
 

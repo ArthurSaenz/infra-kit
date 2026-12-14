@@ -18,7 +18,7 @@ export interface DistBuildTrackerDeps {
   /** Runs one shell build command; the same seam the runner builds with. */
   runBuild: (cmd: string, logFn?: LogFn) => Promise<void>
   /** Once true, no rebuild is started and no verdict is printed. */
-  isStopped: () => boolean
+  hasStopped: () => boolean
 }
 
 /**
@@ -126,7 +126,7 @@ export class DistBuildTracker {
     })
 
     // A build that wrote in the meantime brings its own dist change and restart, which re-checks.
-    if (this.deps.isStopped() || readLatestBuildInfo(pkgDir)?.mtimeMs !== info.mtimeMs) return
+    if (this.deps.hasStopped() || readLatestBuildInfo(pkgDir)?.mtimeMs !== info.mtimeMs) return
 
     this.nudgedStaleness.set(pkgDir, staleness)
     await this.forceRebuild(pkgDir, stale)
@@ -167,7 +167,7 @@ export class DistBuildTracker {
 
     const retry = readLatestBuildInfo(pkgDir)
 
-    if (this.deps.isStopped() || !retry || findStaleSources(retry, pkgDir).length === 0) return
+    if (this.deps.hasStopped() || !retry || findStaleSources(retry, pkgDir).length === 0) return
 
     this.deps.log(
       `⚠️  ${pkgName}: ${files} changed but a forced rebuild still did not compile it — the server may be ` +

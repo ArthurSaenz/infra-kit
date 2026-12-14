@@ -1,9 +1,9 @@
 export {
   assertIsoDate,
   InvalidReleaseDateError,
-  isIsoDate,
   ISO_DATE_PATTERN,
   isoDateOrClearSchema,
   isoDateSchema,
+  matchesIsoDate,
   validateOptionalIsoDate,
 } from './release-date'

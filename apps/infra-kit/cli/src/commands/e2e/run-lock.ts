@@ -11,7 +11,7 @@ export const runLockPath = (testsDir: string): string => {
   return path.join(testsDir, 'node_modules', '.cache', 'infra-kit-e2e.lock')
 }
 
-const isAlive = (pid: number): boolean => {
+const hasLiveProcess = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
 
@@ -94,7 +94,7 @@ export const acquireRunLock = (
   if (!tryCreate(lockPath, command)) {
     const holder = holderOf(lockPath)
 
-    if (holder !== null && holder.pid !== process.pid && isAlive(holder.pid)) return { holder }
+    if (holder !== null && holder.pid !== process.pid && hasLiveProcess(holder.pid)) return { holder }
 
     fs.rmSync(lockPath, { force: true })
     // Lost to another run taking the same stale lock in the same instant.

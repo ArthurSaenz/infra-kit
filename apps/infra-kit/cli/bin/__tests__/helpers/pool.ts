@@ -169,7 +169,7 @@ export const waitFor = async (check: () => boolean, timeoutMs = 15_000): Promise
   }
 }
 
-export const isAlive = (pid: number): boolean => {
+export const hasLiveProcess = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
 

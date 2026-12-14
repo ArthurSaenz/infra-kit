@@ -74,7 +74,7 @@ const registeredWorktreePaths = async (): Promise<string[]> => {
     })
 }
 
-/** The scratch-style detached checkout: no branch, so `isReleaseBranch` can never match it. */
+/** The scratch-style detached checkout: no branch, so `matchesReleaseBranch` can never match it. */
 const addDetachedMergeDevWorktree = async (): Promise<string> => {
   const worktreePath = path.join(worktreeDir, MERGE_DEV_SUBPATH)
 

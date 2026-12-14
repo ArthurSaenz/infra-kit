@@ -116,7 +116,7 @@ const renderMember = (key: string, value: unknown, indent: string, eol: string):
   return `${indent}${JSON.stringify(key)}: ${rendered}`
 }
 
-const isMultiLine = (raw: string, scan: TopLevelScan): boolean => {
+const spansMultipleLines = (raw: string, scan: TopLevelScan): boolean => {
   return /[\r\n]/u.test(raw.slice(scan.open, scan.close))
 }
 
@@ -143,7 +143,7 @@ export const prependTopLevelMembers = (raw: string, entries: [string, unknown][]
     return `${raw.slice(0, scan.open)}{${eol}${body}${eol}}${raw.slice(scan.close + 1)}`
   }
 
-  const inserted = isMultiLine(raw, scan)
+  const inserted = spansMultipleLines(raw, scan)
     ? entries
         .map(([key, value]) => {
           return `${eol}${renderMember(key, value, indent, eol)},`
@@ -170,7 +170,7 @@ export const appendTopLevelMembers = (raw: string, entries: [string, unknown][],
 
   const eol = lineBreakOf(raw)
 
-  const inserted = isMultiLine(raw, scan)
+  const inserted = spansMultipleLines(raw, scan)
     ? entries
         .map(([key, value]) => {
           return `,${eol}${renderMember(key, value, indent, eol)}`
@@ -202,7 +202,7 @@ interface Splice {
   text: string
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+const hasPlainObjectShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -271,7 +271,8 @@ const splicesToMatch = (
 
     if (isDeepStrictEqual(before, after)) continue
 
-    const inner = isPlainObject(before) && isPlainObject(after) ? scanObjectAt(raw, member.valueStart) : null
+    const inner =
+      hasPlainObjectShape(before) && hasPlainObjectShape(after) ? scanObjectAt(raw, member.valueStart) : null
 
     if (inner !== null) {
       const nested = splicesToMatch(
@@ -310,7 +311,7 @@ export const editToMatch = (raw: string, target: Record<string, unknown>, indent
   const scan = scanTopLevel(raw)
   const current: unknown = scan === null ? null : JSON.parse(raw)
 
-  if (scan === null || !isPlainObject(current)) return null
+  if (scan === null || !hasPlainObjectShape(current)) return null
 
   const splices = splicesToMatch(raw, scan, current, target, indentUnit)
 

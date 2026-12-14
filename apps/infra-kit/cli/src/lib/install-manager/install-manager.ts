@@ -70,7 +70,7 @@ const pinSpec = (command: string[], version: string | undefined): string[] => {
  * `/Users/x/pnpm-ish` a child of `/Users/x/pnpm`. `parent` is canonicalised first because it arrives raw
  * from the environment while `child` is already a realpath.
  */
-export const isWithin = (parent: string, child: string, realpath: RealpathFn): boolean => {
+export const liesWithin = (parent: string, child: string, realpath: RealpathFn): boolean => {
   const rel = path.relative(realpath(path.resolve(parent)), path.resolve(child))
 
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
@@ -96,7 +96,7 @@ export const hasSegment = (p: string, name: string): boolean => {
  * (`Cellar/infra-kit/1.2.3/libexec/lib/node_modules/infra-kit/dist/cli.js`). Do NOT try to tell them
  * apart by excluding `node_modules` — the second one contains it.
  */
-export const isBrewKegOf = (p: string, name: string): boolean => {
+export const matchesBrewKegOf = (p: string, name: string): boolean => {
   const segments = path.resolve(p).split(path.sep)
   const cellar = segments.indexOf('Cellar')
 
@@ -181,7 +181,7 @@ export const formatUpdateCommand = (command: string[]): string => {
 const underEnvDir = (env: NodeJS.ProcessEnv, key: string, selfRealPath: string, realpath: RealpathFn): boolean => {
   const dir = env[key]
 
-  return dir != null && dir !== '' && isWithin(dir, selfRealPath, realpath)
+  return dir != null && dir !== '' && liesWithin(dir, selfRealPath, realpath)
 }
 
 interface Matcher extends Omit<InstallManagerInfo, 'manager'> {
@@ -213,7 +213,7 @@ const WRAPPER_MATCHERS: Matcher[] = [
     manager: 'homebrew',
     // `brew upgrade` can touch the prefix, relink, and prompt — never ours to run unattended.
     //
-    // Our own keg is the ONLY sound signal — see `isBrewKegOf`. Two broader tests look plausible
+    // Our own keg is the ONLY sound signal — see `matchesBrewKegOf`. Two broader tests look plausible
     // and are both wrong, because each answers "did brew put something here?" when the question is "does
     // brew own THIS package?":
     //   - `HOMEBREW_PREFIX` containment: when node comes from brew, npm's global prefix IS
@@ -224,7 +224,7 @@ const WRAPPER_MATCHERS: Matcher[] = [
     // very fix for it can never reach them. Detection runs on the realpath, and a linked brew bin always
     // resolves into its own keg, so the narrow test has no false negatives to trade for this.
     test: ({ selfRealPath }) => {
-      return isBrewKegOf(selfRealPath, PACKAGE_NAME)
+      return matchesBrewKegOf(selfRealPath, PACKAGE_NAME)
     },
     updateCommand: ['brew', 'upgrade', PACKAGE_NAME],
     canSelfSpawn: false,
@@ -345,7 +345,7 @@ const detectUnpinned = (input: DetectInstallManagerInput): InstallManagerInfo =>
 
   const npmRoot = lazyNpmRoot?.()
 
-  if (npmRoot != null && npmRoot !== '' && isWithin(npmRoot, selfRealPath, realpath)) {
+  if (npmRoot != null && npmRoot !== '' && liesWithin(npmRoot, selfRealPath, realpath)) {
     return { manager: 'npm', updateCommand: NPM_UPDATE_COMMAND, canSelfSpawn: true }
   }
 
@@ -369,8 +369,8 @@ const detectUnpinned = (input: DetectInstallManagerInput): InstallManagerInfo =>
  * @example
  * isLocalNodeModulesInstall('/repo/node_modules/infra-kit/dist/cli.js', '/repo', (p) => p) // => true
  */
-export const isLocalNodeModulesInstall = (selfRealPath: string, cwd: string, realpath: RealpathFn): boolean => {
-  return hasSegment(selfRealPath, 'node_modules') && isWithin(cwd, selfRealPath, realpath)
+export const hasLocalNodeModulesInstall = (selfRealPath: string, cwd: string, realpath: RealpathFn): boolean => {
+  return hasSegment(selfRealPath, 'node_modules') && liesWithin(cwd, selfRealPath, realpath)
 }
 
 /** Does this path exist at all — directory, file, or symlink? Injected so the walk never touches the real disk in tests. */
@@ -453,7 +453,7 @@ const hasGitAncestor = (start: string, homeReal: string, exists: ExistsFn): bool
 //     unconverged forever. A global install whose manager cannot be identified in a stripped env (no
 //     `PNPM_HOME`, no derivable prefix) reports false: fail-safe, since a skipped write is never wrong and
 //     the next shell-run command converges it.
-//   - Not `isLocalNodeModulesInstall`: its cwd clause calls every global layout under `$HOME` "local" the
+//   - Not `hasLocalNodeModulesInstall`: its cwd clause calls every global layout under `$HOME` "local" the
 //     moment cwd is `$HOME` — which is exactly the cwd the background updater spawns with, and a plain
 //     `cd ~ && infra-kit version` reproduces it. This predicate reads the tree, not the cwd.
 //   - Why the `.git` walk at all: the cheap matchers are segment heuristics that also fire on
@@ -464,7 +464,7 @@ const hasGitAncestor = (start: string, homeReal: string, exists: ExistsFn): bool
 //     install permanently. Every checkout under `$HOME` (`~/repo/.git`) is still strictly below it.
 //   - Why `.git` ONLY, not `pnpm-workspace.yaml`: pnpm 12 writes one INSIDE the global install dir, so
 //     that marker would refuse the very install this is for.
-export const isGlobalInstall = (input: IsGlobalInstallInput): boolean => {
+export const hasGlobalInstall = (input: IsGlobalInstallInput): boolean => {
   try {
     const { selfRealPath, env, realpath, home, exists } = input
 
@@ -479,10 +479,10 @@ export const isGlobalInstall = (input: IsGlobalInstallInput): boolean => {
 /**
  * The advisory gate for `warnIfLocalInstall`, pulled out so it is testable without spawning the CLI.
  * Warn only when the install is provably NOT global AND looks project-local: the second clause alone
- * fires on a global pnpm root whenever cwd is `$HOME` (see {@link isGlobalInstall}).
+ * fires on a global pnpm root whenever cwd is `$HOME` (see {@link hasGlobalInstall}).
  */
 export const shouldWarnLocalInstall = (input: IsGlobalInstallInput & { cwd: string }): boolean => {
   const { selfRealPath, cwd, realpath } = input
 
-  return !isGlobalInstall(input) && isLocalNodeModulesInstall(selfRealPath, cwd, realpath)
+  return !hasGlobalInstall(input) && hasLocalNodeModulesInstall(selfRealPath, cwd, realpath)
 }

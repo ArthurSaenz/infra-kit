@@ -36,7 +36,7 @@ interface Violation {
   data: Record<string, number | string>
 }
 
-const isTargetFn = (node: ESTree.Node | null | undefined): node is FunctionNode => {
+const matchesTargetFn = (node: ESTree.Node | null | undefined): node is FunctionNode => {
   return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression'
 }
 
@@ -59,7 +59,7 @@ const targetsFromDeclaration = (declaration: ESTree.Node, anchors: ESTree.Node[]
 
   if (declaration.type === 'VariableDeclaration') {
     return declaration.declarations.flatMap((declarator) => {
-      return declarator.id.type === 'Identifier' && isTargetFn(declarator.init)
+      return declarator.id.type === 'Identifier' && matchesTargetFn(declarator.init)
         ? [{ fn: declarator.init, name: declarator.id.name, anchors }]
         : []
     })

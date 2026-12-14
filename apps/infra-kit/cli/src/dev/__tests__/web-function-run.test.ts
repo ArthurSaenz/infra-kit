@@ -68,7 +68,7 @@ const makeWebApp = (): string => {
 
 /**
  * Build a runner over fakes. `onSpawn` decides what each child does; a port "listens" once `listen(port)`
- * is called from it, which the fake `isListening` reports.
+ * is called from it, which the fake `hasListener` reports.
  */
 const harness = (
   onSpawn: (child: FakeChild, index: number, listen: (port: number) => void) => void,
@@ -133,7 +133,7 @@ const harness = (
           },
         }
       },
-      isListening: (port) => {
+      hasListener: (port) => {
         return Promise.resolve(listening.has(port))
       },
       ...deps,
@@ -360,7 +360,7 @@ describe('webFunctionRun — unexpected exit', () => {
 })
 
 /** Is `pid` still a live process? `kill(pid, 0)` throws ESRCH once it is gone. */
-const isAlive = (pid: number): boolean => {
+const hasLiveProcess = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
 
@@ -376,7 +376,7 @@ const allGoneWithin = async (pids: number[], ms: number): Promise<boolean> => {
 
   while (
     pids.some((pid) => {
-      return isAlive(pid)
+      return hasLiveProcess(pid)
     })
   ) {
     if (Date.now() >= deadline) return false
@@ -426,7 +426,7 @@ describe('webFunctionRun — real process tree', () => {
     } finally {
       await run.close()
       for (const pid of pids) {
-        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+        if (hasLiveProcess(pid)) process.kill(pid, 'SIGKILL')
       }
     }
   }, 20000)
@@ -476,7 +476,7 @@ describe('webFunctionRun — a child killed from outside', () => {
     } finally {
       await run.close()
       for (const pid of pids) {
-        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+        if (hasLiveProcess(pid)) process.kill(pid, 'SIGKILL')
       }
     }
   }, 20000)
@@ -524,7 +524,7 @@ describe('webFunctionRun — close() during boot', () => {
       () => {},
       {},
       {
-        isListening: () => {
+        hasListener: () => {
           return probe.promise
         },
       },
@@ -567,7 +567,7 @@ describe('webFunctionRun — close() during boot', () => {
       () => {},
       {},
       {
-        isListening: () => {
+        hasListener: () => {
           calls += 1
           // Call 1 is the pre-spawn check; call 2 is the first listen poll, which close() races.
           if (calls === 2) closing = h.run.close()
@@ -616,7 +616,7 @@ describe('webFunctionRun — close() during boot', () => {
       expect(await allGoneWithin(pids, 2000)).toBe(true)
     } finally {
       for (const pid of pids) {
-        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+        if (hasLiveProcess(pid)) process.kill(pid, 'SIGKILL')
       }
     }
   }, 20000)

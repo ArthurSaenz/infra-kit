@@ -16,7 +16,7 @@ import {
   checkScripts,
   checkTurbo,
 } from './checks'
-import { isVendorPackage, loadAuthoredPackageConfig, readDeclaredPackageType, readPackageJson } from './loader'
+import { loadAuthoredPackageConfig, matchesVendorPackage, readDeclaredPackageType, readPackageJson } from './loader'
 import type { PackageCheck, PackageValidationResult } from './types'
 
 // Re-exported on the historical import path so consumers and tests that reach
@@ -130,7 +130,7 @@ export const validatePackage = async (
 
   // Outside `rules` like the e2e convention: an emptied `requiredScripts` must not switch the slot off.
   // Vendor bytes are checksum-guarded and synced from starter, so the wrap cannot be written there.
-  if (!options.isRoot && !(options.repoRoot && isVendorPackage(options.repoRoot, packageDir))) {
+  if (!options.isRoot && !(options.repoRoot && matchesVendorPackage(options.repoRoot, packageDir))) {
     checks.push(...checkHeavyWrap(packageName, pkgJson.scripts ?? {}))
   }
 

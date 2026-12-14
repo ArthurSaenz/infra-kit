@@ -218,7 +218,7 @@ export const displayLabel = (id: ReleaseId): string => {
 }
 
 /** True iff `branch` is a valid release branch under either scheme. */
-export const isReleaseBranch = (branch: string | null | undefined): boolean => {
+export const matchesReleaseBranch = (branch: string | null | undefined): boolean => {
   if (branch === null || branch === undefined) return false
 
   return parseBranchName(branch) !== null

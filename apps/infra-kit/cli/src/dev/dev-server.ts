@@ -69,9 +69,9 @@ import type { DevLogSink } from './log-sink.js'
 import { killDescendantGroupsNow } from './managed-child.js'
 import {
   installModuleGeneration as installGenerationHook,
-  isModuleGenerationSupported,
   resolveStopBudget,
   selfDistDir,
+  supportsModuleGeneration,
 } from './module-generation.js'
 import type { ModuleGenerationHandle } from './module-generation.js'
 import { installOutputIntercept } from './output-intercept.js'
@@ -87,7 +87,7 @@ import {
 } from './proxy/portless-driver.js'
 import type { PortlessDriver } from './proxy/portless-driver.js'
 import { serviceInstallCommand } from './proxy/portless-link.js'
-import { describeStaleFiles, filesServedInPlace, isHotReloadableChange } from './reload-scope.js'
+import { canHotReload, describeStaleFiles, filesServedInPlace } from './reload-scope.js'
 import { DevRenderer, resolveEndpointUrl } from './render.js'
 import type { DegradedRow, EndpointRow, HealthState, LogLevel, ProxyRouteRow, ReadySummary, UiRef } from './render.js'
 import { RestartScheduler } from './restart-scheduler.js'
@@ -228,7 +228,7 @@ export class DevServerRunner {
   /** When a restart runs and which changed files it answers for; the runner supplies the restart. */
   private readonly restarts = new RestartScheduler({
     debounceMs: DevServerRunner.WATCH_DEBOUNCE_MS,
-    isStopped: () => {
+    hasStopped: () => {
       return this.shuttingDown
     },
     onError: (key, error) => {
@@ -405,7 +405,7 @@ export class DevServerRunner {
       log: (message, level) => {
         this.renderer.log(message, level)
       },
-      isStopped: () => {
+      hasStopped: () => {
         return this.shuttingDown
       },
     })
@@ -1050,7 +1050,7 @@ export class DevServerRunner {
     // report, and it is made here rather than passed downstream.
     const bin = this.proxy.binPath()
 
-    if (bin == null || !(await this.proxy.isAvailable())) {
+    if (bin == null || !(await this.proxy.hasAvailability())) {
       throw new Error(
         'infra-kit dev: portless is not installed, so no dev URL can resolve. It ships as a dependency of infra-kit — reinstall with `pnpm install`.',
       )
@@ -1082,7 +1082,7 @@ export class DevServerRunner {
     // `'unknown'` (an uncovered platform) falls through to the "installed but down" branch rather than
     // guessing `'no'`, since a wrong guess there would send an already-provisioned machine back through a
     // root install for nothing.
-    if (this.proxy.isServiceInstalled() === 'no') {
+    if (this.proxy.hasInstalledService() === 'no') {
       throw new Error(
         `infra-kit dev: no portless daemon is serving HTTPS on :${this.proxyPort}, and its OS service is not ` +
           'installed yet, so no dev URL can resolve. Install it once (this is the only step that needs root):\n' +
@@ -1282,12 +1282,12 @@ export class DevServerRunner {
         // session no matter how many times you fixed and saved the file that broke it. Its frontend sat
         // there proxying to cloud the entire time. Everything else — an app the run never launched — is
         // neither, and is correctly skipped.
-        return t.idx >= 0 || this.isFailedApp(t.app.name)
+        return t.idx >= 0 || this.hasFailedApp(t.app.name)
       })
   }
 
   /** Did this app fail to start (and is therefore still absent from {@link appServers})? */
-  private isFailedApp(name: string): boolean {
+  private hasFailedApp(name: string): boolean {
     return this.failedApps.some((f) => {
       return f.app.name === name
     })
@@ -1569,7 +1569,7 @@ export class DevServerRunner {
 
     return changed.filter((file) => {
       return !targets.some((t) => {
-        return isHotReloadableChange(file, t.app.path)
+        return canHotReload(file, t.app.path)
       })
     })
   }
@@ -1790,7 +1790,7 @@ export class DevServerRunner {
     // A restart of EVERY app is already pending (the no-closure-map fail-safe below): this app is in
     // it. A second timer under the app's own key would restart it again moments later — one save,
     // two restarts, and twice the module generations charged to the reload budget. Fold in instead.
-    if (this.restarts.isAllPending()) {
+    if (this.restarts.hasAllPending()) {
       this.scheduleRestartAll(apps, filePath)
 
       return
@@ -1842,7 +1842,7 @@ export class DevServerRunner {
     // already cancels a pending timer for a key it sees again — so the app restarts once per burst.
     // Same fold as the app-dist branch: a restart of every app pending from before the map landed
     // already covers these targets.
-    if (targets.length > 0 && this.restarts.isAllPending()) {
+    if (targets.length > 0 && this.restarts.hasAllPending()) {
       this.scheduleRestartAll(apps, filePath)
 
       return
@@ -1868,7 +1868,7 @@ export class DevServerRunner {
       return
     }
 
-    if (!isModuleGenerationSupported()) {
+    if (!supportsModuleGeneration()) {
       this.renderer.log(
         `⚠️  This Node (${process.version}) has no \`module.registerHooks\`, so only handler entry files reload in place.`,
         'warn',
@@ -2648,7 +2648,7 @@ export class DevServerRunner {
     // call is self-bounded by the driver's own subprocess timeout, so this caps the pre-reap delay at
     // roughly one timeout regardless of alias count, and `Promise.all` cannot reject. That bound holds
     // only because `availability` is already warm here: an alias can exist only after `registerAlias`,
-    // which awaits `isAvailable()`, and `ensureProxy` awaits it during `start()`. Register an alias
+    // which awaits `hasAvailability()`, and `ensureProxy` awaits it during `start()`. Register an alias
     // without a prior availability check and this silently becomes two subprocesses per alias.
     this.stage = 'removeAlias'
     await Promise.all(

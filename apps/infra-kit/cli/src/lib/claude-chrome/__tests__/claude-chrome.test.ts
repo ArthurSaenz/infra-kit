@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { isChromeEnabledByDefault } from '../claude-chrome'
+import { hasChromeEnabledByDefault } from '../claude-chrome'
 
 const HOME = '/home/dev'
 
 const enabledWith = (state: string | null): boolean => {
-  return isChromeEnabledByDefault({
+  return hasChromeEnabledByDefault({
     home: HOME,
     readText: (filePath) => {
       return filePath === `${HOME}/.claude.json` ? state : null
@@ -13,7 +13,7 @@ const enabledWith = (state: string | null): boolean => {
   })
 }
 
-describe('isChromeEnabledByDefault', () => {
+describe('hasChromeEnabledByDefault', () => {
   it('is true only when /chrome stored "Enabled by default"', () => {
     expect(enabledWith(JSON.stringify({ claudeInChromeDefaultEnabled: true }))).toBe(true)
     expect(enabledWith(JSON.stringify({ claudeInChromeDefaultEnabled: false }))).toBe(false)

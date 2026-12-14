@@ -5,7 +5,7 @@ import {
   OrcaError,
   addOrcaRepo,
   findOrcaRepo,
-  isOrcaWorktreeListed,
+  hasOrcaWorktreeListing,
   openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
@@ -76,7 +76,7 @@ vi.mock('src/integrations/orca', async (importOriginal) => {
     findOrcaRepo: vi.fn(),
     addOrcaRepo: vi.fn(),
     openOrcaWorktreeTerminal: vi.fn(),
-    isOrcaWorktreeListed: vi.fn(),
+    hasOrcaWorktreeListing: vi.fn(),
   }
 })
 
@@ -121,7 +121,7 @@ beforeEach(() => {
   vi.mocked(findOrcaRepo).mockResolvedValue({ registered: true, visibility: 'show' })
   vi.mocked(addOrcaRepo).mockResolvedValue({ visibility: 'hide' })
   vi.mocked(openOrcaWorktreeTerminal).mockResolvedValue('h0')
-  vi.mocked(isOrcaWorktreeListed).mockResolvedValue(true)
+  vi.mocked(hasOrcaWorktreeListing).mockResolvedValue(true)
 })
 
 describe('worktrees add — the Orca leg on a shown, registered repo', () => {
@@ -137,7 +137,7 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
         focus: true,
       }),
     )
-    expect(isOrcaWorktreeListed).toHaveBeenCalledWith(MAIN_REPO_ROOT, `${WORKTREE_DIR}/${BRANCH_A}`)
+    expect(hasOrcaWorktreeListing).toHaveBeenCalledWith(MAIN_REPO_ROOT, `${WORKTREE_DIR}/${BRANCH_A}`)
     expect(result.structuredContent).toEqual({
       kind: 'release',
       createdWorktrees: [BRANCH_A],
@@ -176,7 +176,7 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
   })
 
   it('routes a worktree the sidebar does not list to orcaHidden with the UI steps', async () => {
-    vi.mocked(isOrcaWorktreeListed).mockResolvedValue(false)
+    vi.mocked(hasOrcaWorktreeListing).mockResolvedValue(false)
 
     const result = await run({ versions: '1.2.5', orca: true })
 
@@ -209,7 +209,7 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
 describe('worktrees add — a hidden repo never gets --focus (axis 1 = no)', () => {
   it('opens a single target in the background when the repo hides external worktrees', async () => {
     vi.mocked(findOrcaRepo).mockResolvedValue({ registered: true, visibility: 'hide' })
-    vi.mocked(isOrcaWorktreeListed).mockResolvedValue(false)
+    vi.mocked(hasOrcaWorktreeListing).mockResolvedValue(false)
 
     const result = await run({ versions: '1.2.5', orca: true })
 
@@ -221,7 +221,7 @@ describe('worktrees add — a hidden repo never gets --focus (axis 1 = no)', () 
 describe('worktrees add — an unregistered repo is registered after the confirm, before git', () => {
   it('runs orca repo add once, then opens without focus (a fresh row is hidden)', async () => {
     vi.mocked(findOrcaRepo).mockResolvedValue({ registered: false })
-    vi.mocked(isOrcaWorktreeListed).mockResolvedValue(false)
+    vi.mocked(hasOrcaWorktreeListing).mockResolvedValue(false)
 
     const order: string[] = []
 

@@ -405,19 +405,19 @@ export function classifyDistChange(
 ): ChangeClassification {
   const normalized = path.normalize(changedPath)
 
-  const isInside = (dir: string): boolean => {
+  const liesInside = (dir: string): boolean => {
     const normalizedDir = path.normalize(dir)
 
     return normalized === normalizedDir || normalized.startsWith(normalizedDir + path.sep)
   }
 
-  const matchedPackageDir = packageDistDirs.find(isInside)
+  const matchedPackageDir = packageDistDirs.find(liesInside)
 
   if (matchedPackageDir) {
     return { kind: 'package', packageDir: matchedPackageDir }
   }
 
-  const matchedDir = appDistDirs.find(isInside)
+  const matchedDir = appDistDirs.find(liesInside)
 
   return { kind: 'app', app: matchedDir }
 }

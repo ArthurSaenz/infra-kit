@@ -29,7 +29,7 @@
  * same-version relink) — because doctor's "daemon predates Node …" advisory must not nag after every
  * global install. Neither is an fs timestamp: a hardlink's mtime is the source's install time.
  *
- * Same gate and contract as the link: `isGlobalInstall` is the only thing between a checkout and the
+ * Same gate and contract as the link: `hasGlobalInstall` is the only thing between a checkout and the
  * root daemon; nothing here spawns, writes stdout, or throws.
  */
 import fs from 'node:fs'
@@ -62,7 +62,7 @@ export interface PortlessNodeSidecar {
   versionChangedAt: string
 }
 
-const isSidecar = (value: unknown): value is PortlessNodeSidecar => {
+const hasSidecarShape = (value: unknown): value is PortlessNodeSidecar => {
   if (typeof value !== 'object' || value === null) return false
   const record = value as Record<string, unknown>
   const strings = ['version', 'arch', 'platform', 'source', 'refreshedAt', 'versionChangedAt']
@@ -119,7 +119,7 @@ export interface PortlessNodeResult {
 
 export interface EnsurePortlessNodeDeps {
   /** The SAME memoised closure the link uses — the ONLY gate between a checkout and the root daemon. */
-  isGlobal: () => boolean
+  hasGlobalBinary: () => boolean
   home: string
   execPath: string
   version: string
@@ -141,7 +141,7 @@ export const readPortlessNodeSidecar = (home: string, nodeFs: PortlessNodeFs = f
   try {
     const parsed: unknown = JSON.parse(nodeFs.readFileSync(portlessNodeSidecar(home), 'utf8'))
 
-    return isSidecar(parsed) ? parsed : null
+    return hasSidecarShape(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -186,7 +186,7 @@ const describesProcess = (sidecar: PortlessNodeSidecar, deps: NodeTriple): boole
  * (doctor printing the wrong version, the restart advisory keyed on a clock that is too old). On the copy
  * path the inode can never match, so the size is the second witness beside the version triple.
  */
-const isConverged = (
+const hasConverged = (
   current: PortlessNodeStat,
   exec: PortlessNodeStat,
   sidecar: PortlessNodeSidecar,
@@ -342,7 +342,7 @@ export const ensurePortlessNode = (deps: EnsurePortlessNodeDeps): PortlessNodeRe
   }
 
   if (deps.platform !== 'darwin' && deps.platform !== 'linux') return result('skipped-platform', null)
-  if (!deps.isGlobal()) return result('skipped-local', null)
+  if (!deps.hasGlobalBinary()) return result('skipped-local', null)
 
   try {
     nodeFs.mkdirSync(dirname(node), { recursive: true })
@@ -357,7 +357,7 @@ export const ensurePortlessNode = (deps: EnsurePortlessNodeDeps): PortlessNodeRe
 
     const previous = readPortlessNodeSidecar(home, nodeFs)
 
-    if (current !== undefined && previous !== null && isConverged(current, exec, previous, deps)) {
+    if (current !== undefined && previous !== null && hasConverged(current, exec, previous, deps)) {
       return result('unchanged', previous.method)
     }
 

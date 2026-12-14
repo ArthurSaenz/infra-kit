@@ -11,7 +11,7 @@ import {
   buildOrcaTerminalTitle,
   createOrcaOpenPoll,
   findOrcaRepo,
-  isOrcaWorktreeListed,
+  hasOrcaWorktreeListing,
   openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
@@ -19,8 +19,8 @@ import type { OrcaProbe, OrcaRepoVisibility } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
@@ -31,7 +31,7 @@ import { logger } from 'src/lib/logger'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
-import { formatBranchName, isReleaseBranch, parseReleaseRef } from 'src/lib/release-id'
+import { formatBranchName, matchesReleaseBranch, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems, getJiraDescriptions, releaseBranchLabels } from 'src/lib/release-utils'
 import type { ReleaseType } from 'src/lib/release-utils'
 import { defineMcpTool, textContent } from 'src/types'
@@ -66,7 +66,7 @@ const OPERATION = 'create worktrees'
 // it keeps the bytes out of the stream, but turns a documented harmless default into a hard failure
 // and makes the command unusable under `--agent` unless a caller passes both booleans explicitly.
 //
-// The guard lives in `withEscape` keyed on `isAgentMode()`, never `process.stdin.isTTY`: the agent
+// The guard lives in `withEscape` keyed on `hasAgentMode()`, never `process.stdin.isTTY`: the agent
 // signal is declared (`--agent`/env), and an isTTY key would misfire on the zsh wrappers' `$(…)`
 // captures. And never on `confirmedCommand`, which carries the CLI's `--yes` (`entry/program/register/worktrees.ts`): keying
 // on that would stop `worktrees add --yes` prompting on a terminal, breaking the documented order for
@@ -246,7 +246,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
     // A cancelled prompt (Ctrl-C / Esc) or a declined confirm is a user back-out, not a failure: let it
     // reach the top-level boundary untouched so it exits cleanly, instead of being
     // logged as an error with a misleading "branches already exist" remediation.
-    if (isPromptCancellation(error) || isCommandDeclined(error)) throw error
+    if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) throw error
 
     // A refusal with a payload (the confirm site's `confirmation_required`, the explicit-`--orca`
     // refusals) must reach the boundary intact: rewrapped, its `structuredContent` and exit code
@@ -625,7 +625,7 @@ const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs):
         poll,
       })
 
-      if (await isOrcaWorktreeListed(mainRepoRoot, cwd)) {
+      if (await hasOrcaWorktreeListing(mainRepoRoot, cwd)) {
         outcomes.orcaOpened.push({ branch })
       } else {
         outcomes.orcaHidden.push({ branch, path: cwd, fix: hiddenRowFix(repoName) })
@@ -683,7 +683,7 @@ const categorizeWorktrees = (args: CategorizeWorktreesArgs): { branchesToCreate:
   const { selectedReleaseBranches, currentWorktrees } = args
 
   const currentBranchNames = currentWorktrees.filter((branch) => {
-    return isReleaseBranch(branch)
+    return matchesReleaseBranch(branch)
   })
 
   const branchesToCreate = selectedReleaseBranches.filter((branch) => {

@@ -132,7 +132,7 @@ export const fileDirsUnderSrc = (filename: string, srcDir: string): string[] => 
 }
 
 /** `features/<name>` or `features/<name>/index.*` — the only paths that form a feature's public API. */
-export const isFeaturePublicApi = (target: readonly string[]): boolean => {
+export const matchesFeaturePublicApi = (target: readonly string[]): boolean => {
   return target.length === 2 || (target.length === 3 && INDEX_FILE.test(target[2]!))
 }
 
@@ -157,7 +157,7 @@ export const IMPORT_SELECTORS = [
 const UNLAYERED_TYPES = new Set(['backend', 'e2e'])
 
 /** Whether the src-layout import rules apply to `filename`: not ignored, not in a backend or e2e package. */
-export const isLayeredFile = (filename: string, ignore: readonly string[]): boolean => {
+export const matchesLayeredFile = (filename: string, ignore: readonly string[]): boolean => {
   if (ignore.length > 0 && matchesAnyGlob(filename, ignore)) {
     return false
   }

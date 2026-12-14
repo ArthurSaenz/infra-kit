@@ -6,11 +6,11 @@ import { $ } from 'zx'
 
 import { agentMode } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import {
-  isAncestor,
+  hasAncestorCommit,
   listWorktrees,
   lsRemoteHead,
   pushAtomic,
@@ -175,7 +175,7 @@ const idleOutcome = (): ResolutionRunOutcome => {
   return { results: [], atomicPush: { attempted: false, aborted: false }, declined: false }
 }
 
-export const isLockfileOnly = (conflictPaths: string[] | undefined): boolean => {
+export const touchesLockfileOnly = (conflictPaths: string[] | undefined): boolean => {
   return conflictPaths?.length === 1 && conflictPaths[0] === LOCKFILE
 }
 
@@ -196,7 +196,7 @@ const scopeOf = (record: ResolutionRecord): string[] => {
   return record.editablePaths ?? record.conflictPaths
 }
 
-const isManifest = (file: string): boolean => {
+const matchesManifest = (file: string): boolean => {
   return path.posix.basename(file) === 'package.json'
 }
 
@@ -220,7 +220,7 @@ const lockfileIsCliOwned = async (cwd: string, record: ResolutionRecord): Promis
     await git(cwd, ['diff', '--cached', '--name-only', '-z', '--no-renames', record.autoMergeTree]),
   )
 
-  return [...(await worktreeSideChanges(cwd)), ...staged].some(isManifest)
+  return [...(await worktreeSideChanges(cwd)), ...staged].some(matchesManifest)
 }
 
 const outOfScopeDetail = (record: ResolutionRecord): string => {
@@ -286,7 +286,7 @@ const rererePreResolvedPaths = async (cwd: string, unmerged: string[]): Promise<
   })
 }
 
-const isUnderNodeModules = (file: string): boolean => {
+const liesUnderNodeModules = (file: string): boolean => {
   return file.split('/').includes('node_modules')
 }
 
@@ -318,7 +318,7 @@ const scopeViolations = async (cwd: string, record: ResolutionRecord): Promise<s
   })
 
   const newlyIgnored = (await ignoredPaths(cwd)).filter((file) => {
-    return !knownIgnored.has(file) && !isUnderNodeModules(file)
+    return !knownIgnored.has(file) && !liesUnderNodeModules(file)
   })
 
   return [...new Set([...touched, ...newlyIgnored, ...(await hiddenByIndexFlags(cwd))])].sort()
@@ -594,7 +594,7 @@ const describeHandOff = async (
     conflictPaths: unmerged,
     autoMergeTree,
     rererePreResolved: await rererePreResolvedPaths(worktreePath, unmerged),
-    lockfileOnly: isLockfileOnly(unmerged),
+    lockfileOnly: touchesLockfileOnly(unmerged),
   }
 }
 
@@ -742,7 +742,7 @@ const selectRecords = async (args: {
 
 // --- continue ---
 
-const isRegisteredWorktree = async (cwd: string, worktreePath: string): Promise<boolean> => {
+const hasRegisteredWorktree = async (cwd: string, worktreePath: string): Promise<boolean> => {
   const wanted = await fs.realpath(worktreePath).catch(() => {
     return null
   })
@@ -785,7 +785,7 @@ const prepareBranch = async (cwd: string, record: ResolutionRecord, extraVerify?
     rerereFiles: record.rererePreResolved,
   }
 
-  if (!(await isRegisteredWorktree(cwd, wt))) {
+  if (!(await hasRegisteredWorktree(cwd, wt))) {
     return blockRow(row, 'parents-mismatch', `the resolution worktree ${wt} is gone — run --abort, then start again`)
   }
 
@@ -988,7 +988,7 @@ const verifyTree = async (
   // Recorded on a failure too: the fix loop's next `--continue` scope-checks before verifying again,
   // and would otherwise blame the resolver for the failed run's `.eslintcache`/`.turbo/`/`*.tsbuildinfo`.
   const created = (await ignoredPaths(wt)).filter((file) => {
-    return !ignoredBefore.has(file) && !isUnderNodeModules(file) && path.posix.basename(file) !== '.gitignore'
+    return !ignoredBefore.has(file) && !liesUnderNodeModules(file) && path.posix.basename(file) !== '.gitignore'
   })
 
   record.ignoredByVerify = [...new Set([...(record.ignoredByVerify ?? []), ...created])]
@@ -1206,7 +1206,7 @@ const reclassifyAgainstRecord = async (
 
   // A non-forced push would reject a moved branch anyway; a force-REWIND to an ancestor is the case
   // it would not — the push would fast-forward and resurrect the dropped commits.
-  const rewound = remote !== null && (await isAncestor(cwd, remote, record.baseSha))
+  const rewound = remote !== null && (await hasAncestorCommit(cwd, remote, record.baseSha))
 
   const blocked: Blocked = {
     code: 'parents-mismatch',
@@ -1294,7 +1294,7 @@ export const continueResolutions = async (args: {
       { plan, rerun: rerunWithTrees(approved) },
     )
   } catch (error) {
-    if (!isCommandDeclined(error)) throw error
+    if (!matchesCommandDeclined(error)) throw error
 
     return { ...idleOutcome(), declined: true }
   }
@@ -1491,7 +1491,7 @@ export const abortResolutions = async (args: {
       { plan },
     )
   } catch (error) {
-    if (!isCommandDeclined(error)) throw error
+    if (!matchesCommandDeclined(error)) throw error
 
     return { ...idleOutcome(), declined: true }
   }

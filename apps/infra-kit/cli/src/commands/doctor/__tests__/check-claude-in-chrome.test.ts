@@ -18,7 +18,7 @@ const run = (files: Record<string, string>, executables: string[], overrides: Ch
     readText: (filePath) => {
       return files[filePath] ?? null
     },
-    isExecutable: (filePath) => {
+    canExecute: (filePath) => {
       return executables.includes(filePath)
     },
     ...overrides,

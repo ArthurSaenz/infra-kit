@@ -4,14 +4,14 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { assertNever } from 'src/lib/assert-never'
 import { tryAutoMigrateLayer } from 'src/lib/config-migrations'
 import { USER_CONFIG_DIR_NAME } from 'src/lib/constants'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { PROTECTED_CHILD_ENV_NAMES } from 'src/lib/mcp-proxy/protected-env'
-import { isNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/update-check/semver'
 
 const INFRA_KIT_CONFIG_FILE = 'infra-kit.json'
 
@@ -305,7 +305,7 @@ export const resolveSchemaStamp = (current: unknown, version: string): unknown =
   const stampedBy = stampedSchemaVersion(current)
 
   const keep =
-    (current !== undefined && stampedBy === null) || (stampedBy !== null && isNewerVersion(stampedBy, version))
+    (current !== undefined && stampedBy === null) || (stampedBy !== null && hasNewerVersion(stampedBy, version))
 
   return keep ? current : configSchemaUrl(version)
 }
@@ -536,7 +536,7 @@ export const getInfraKitConfig = async (options: GetInfraKitConfigOptions = {}):
     }
 
     throw new Error(
-      isAgentMode()
+      hasAgentMode()
         ? `infra-kit.json not found at ${paths.main} — the working directory is not an infra-kit project. Run infra-kit from inside an infra-kit project repo, or pass \`-C <dir>\` naming one.`
         : `infra-kit.json not found at ${paths.main} — this git repo is not an infra-kit project. Run \`infra-kit setup --skip-tools\` here to create it, cd into an infra-kit project repo, or check out a branch that has infra-kit.json.`,
     )
@@ -761,17 +761,17 @@ const loadLayer = async (layer: ConfigLayer): Promise<Record<string, unknown> | 
   // pasted a live Doppler service token into a file that may be committed, backed up by their editor,
   // or opened by `config edit`. The first instruction has to be REVOKE, not "fix your config". Narrow
   // by construction — every other unknown key keeps the generic error.
-  if (isRecord(parsedRaw) && 'envTokens' in parsedRaw) {
+  if (hasRecordShape(parsedRaw) && 'envTokens' in parsedRaw) {
     throw new Error(buildEnvTokensRejectionMessage(layer))
   }
 
-  if (isRecord(parsedRaw)) {
+  if (hasRecordShape(parsedRaw)) {
     assertNoMisplacedKeys(layer, parsedRaw)
   }
 
   // Before the strict parse: a file from a newer CLI usually carries keys this one does not know, and
   // the strict error (or an auto-migrate rewrite of a newer file) would hide the real cause.
-  if (layer.required && isRecord(parsedRaw)) {
+  if (layer.required && hasRecordShape(parsedRaw)) {
     assertConfigVersionSupported(parsedRaw, layer.path)
   }
 
@@ -787,7 +787,7 @@ const loadLayer = async (layer: ConfigLayer): Promise<Record<string, unknown> | 
   // `null` mtime here means the file did not exist when `getInfraKitConfig` stat'ed it and appeared
   // before the read above — with no baseline the rewrite could clobber whoever just created it, so
   // that race keeps the strict error.
-  if (!isRecord(parsedRaw) || layer.mtimeMs === null) {
+  if (!hasRecordShape(parsedRaw) || layer.mtimeMs === null) {
     throw originalError
   }
 
@@ -975,7 +975,7 @@ export const resolveHeavySlots = (config: { heavySlots?: number }, cpuCount: num
  * isRecord(['envTokens'])     // => false
  * isRecord(null)              // => false
  */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 

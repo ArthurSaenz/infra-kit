@@ -24,7 +24,7 @@ import {
   cleanEnv,
   createPool,
   fixtureArgv,
-  isAlive,
+  hasLiveProcess,
   maxConcurrentHolders,
   readLog,
   removePool,
@@ -275,7 +275,7 @@ describe('aC5: exit codes and signals', () => {
     // Forwarded after the 1 s delay, well before the SIGKILL at 6 s.
     expect(Date.now() - sentAt).toBeLessThan(5000)
     expect(fs.readFileSync(trace, 'utf8')).toBe('got\n')
-    expect(isAlive(sleepPid)).toBe(false)
+    expect(hasLiveProcess(sleepPid)).toBe(false)
   })
 
   it('holds the slot until a re-parented grandchild that ignores SIGINT is gone', async () => {
@@ -293,10 +293,10 @@ describe('aC5: exit codes and signals', () => {
     process.kill(-wrapper.pid, 'SIGINT')
     await sleep(2000)
 
-    expect(isAlive(grandchildPid)).toBe(true)
+    expect(hasLiveProcess(grandchildPid)).toBe(true)
     expect(JSON.parse(await readBanner(pool.portBase))).toMatchObject({ pid: wrapper.pid })
     expect(await wrapper.exited).toBe(130)
-    expect(isAlive(grandchildPid)).toBe(false)
+    expect(hasLiveProcess(grandchildPid)).toBe(false)
   })
 
   it('holds the slot when the child dies of a signal the wrapper never receives', async () => {
@@ -319,11 +319,11 @@ describe('aC5: exit codes and signals', () => {
     process.kill(Number(fs.readFileSync(childPidFile, 'utf8')), 'SIGINT')
     await sleep(2000)
 
-    expect(isAlive(grandchildPid)).toBe(true)
+    expect(hasLiveProcess(grandchildPid)).toBe(true)
     expect(JSON.parse(await readBanner(pool.portBase))).toMatchObject({ pid: wrapper.pid })
     // The child's own report passes through: macOS sh exits 129 on SIGINT, a shell killed outright gives 130.
     expect([129, 130]).toContain(await wrapper.exited)
-    expect(isAlive(grandchildPid)).toBe(false)
+    expect(hasLiveProcess(grandchildPid)).toBe(false)
   })
 
   it('releases at once on an ordinary exit and leaves a background process it started alone', async () => {
@@ -339,7 +339,7 @@ describe('aC5: exit codes and signals', () => {
         return record.event === 'end'
       })!
 
-      expect(isAlive(background)).toBe(true)
+      expect(hasLiveProcess(background)).toBe(true)
       // No forward delay and no sweep: the slot is released as soon as the command returns.
       expect(end.exit).toBe(0)
       expect(end.ranMs).toBeLessThan(1000)

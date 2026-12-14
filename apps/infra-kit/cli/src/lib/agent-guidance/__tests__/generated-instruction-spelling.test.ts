@@ -37,7 +37,7 @@ const instructionFiles = (): string[] => {
  * Whatever binary precedes the word disambiguates it, and only `ik` / `infra-kit`
  * name this one.
  */
-const isBareSetupInvocation = (spelling: string): boolean => {
+const matchesBareSetupInvocation = (spelling: string): boolean => {
   return spelling === 'setup' || spelling.startsWith('setup ')
 }
 
@@ -78,7 +78,7 @@ const commandSpellings = (markdown: string): string[] => {
 }
 
 const unqualifiedSetupSpellings = (markdown: string): string[] => {
-  return commandSpellings(markdown).filter(isBareSetupInvocation)
+  return commandSpellings(markdown).filter(matchesBareSetupInvocation)
 }
 
 describe('i-13 — generated instructions spell `setup` binary-qualified', () => {
@@ -105,7 +105,7 @@ describe('i-13 — generated instructions spell `setup` binary-qualified', () =>
    * leads with `setup`.
    *
    * That is the whole reason the positional rule, and not a word match, is the invariant — pinned
-   * here so a rewrite of `isBareSetupInvocation` to a substring test reddens on the identity it
+   * here so a rewrite of `matchesBareSetupInvocation` to a substring test reddens on the identity it
    * would start flagging, rather than on every consumer's next `audit --fix`.
    */
   it('does not mistake an MCP tool identity for a bare invocation, on either route', () => {

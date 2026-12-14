@@ -48,12 +48,12 @@ export const MANIFEST_SKIP_FILES: ReadonlySet<string> = new Set([
 export const MANIFEST_SKIP_SUFFIXES: readonly string[] = ['.tsbuildinfo']
 
 /** Whether a directory name should be skipped when walking the vendor tree. */
-export const isSkippedDir = (name: string): boolean => {
+export const matchesSkippedDir = (name: string): boolean => {
   return MANIFEST_SKIP_DIRS.has(name)
 }
 
 /** Whether a file name should be skipped when walking the vendor tree. */
-export const isSkippedFile = (name: string): boolean => {
+export const matchesSkippedFile = (name: string): boolean => {
   if (MANIFEST_SKIP_FILES.has(name)) {
     return true
   }
@@ -73,13 +73,13 @@ export const isSkippedFile = (name: string): boolean => {
  * emits it, and without this filter the comparison would report a phantom
  * "removed" for a file that is sitting right there.
  */
-export const isSkippedPath = (relativePath: string): boolean => {
+export const matchesSkippedPath = (relativePath: string): boolean => {
   const segments = relativePath.split('/')
   const name = segments.pop() ?? ''
 
   const inSkippedDir = segments.some((segment) => {
-    return isSkippedDir(segment)
+    return matchesSkippedDir(segment)
   })
 
-  return inSkippedDir || isSkippedFile(name)
+  return inSkippedDir || matchesSkippedFile(name)
 }

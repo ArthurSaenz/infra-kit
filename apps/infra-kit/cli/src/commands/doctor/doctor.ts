@@ -33,7 +33,7 @@ import { MARKER_END, MARKER_START, buildShellBlock } from 'src/lib/init/init'
 import { extractVersion, hasManagedBlock } from 'src/lib/managed-block'
 import { discoverPackages } from 'src/lib/package-validator/loader'
 import { tildify } from 'src/lib/path-display'
-import { isNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/update-check/semver'
 import { sortVersions } from 'src/lib/version-utils'
 import { defineMcpTool, textContent } from 'src/types'
 
@@ -285,7 +285,7 @@ const PLAIN_SEMVER = /^\d+\.\d+\.\d+$/
  * as NOT older: a block written by a prerelease or otherwise unparseable build must never be
  * counted as stale on the strength of a `NaN` comparison.
  */
-const isOlderVersion = (candidate: string, current: string): boolean => {
+const hasOlderVersion = (candidate: string, current: string): boolean => {
   if (candidate === current) return false
   if (!PLAIN_SEMVER.test(candidate) || !PLAIN_SEMVER.test(current)) return false
 
@@ -341,7 +341,7 @@ const guidanceVersionCheck = async (root: string, rootContent: string, current: 
   const all = rootVersion === null ? packageVersions : [rootVersion, ...packageVersions]
 
   const newer = all.filter((version) => {
-    return isNewerVersion(version, current)
+    return hasNewerVersion(version, current)
   })
 
   if (newer.length > 0) {
@@ -355,10 +355,10 @@ const guidanceVersionCheck = async (root: string, rootContent: string, current: 
     }
   }
 
-  const rootStale = rootVersion !== null && isOlderVersion(rootVersion, current)
+  const rootStale = rootVersion !== null && hasOlderVersion(rootVersion, current)
 
   const stalePackages = packageVersions.filter((version) => {
-    return isOlderVersion(version, current)
+    return hasOlderVersion(version, current)
   })
 
   if (!rootStale && stalePackages.length === 0) {

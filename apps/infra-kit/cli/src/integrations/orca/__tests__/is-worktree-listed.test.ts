@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isOrcaWorktreeListed } from '../is-worktree-listed'
+import { hasOrcaWorktreeListing } from '../is-worktree-listed'
 import { ok, orcaCli } from './orca-cli-mock'
 
 vi.mock('zx', async () => {
@@ -22,7 +22,7 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true })
 })
 
-describe('isOrcaWorktreeListed', () => {
+describe('hasOrcaWorktreeListing', () => {
   beforeEach(() => {
     orcaCli.reset()
   })
@@ -32,7 +32,7 @@ describe('isOrcaWorktreeListed', () => {
       return ok({ worktrees: [{ path: MAIN }, { path: realpathSync(worktree) }] })
     }
 
-    await expect(isOrcaWorktreeListed(MAIN, worktreeLink)).resolves.toBe(true)
+    await expect(hasOrcaWorktreeListing(MAIN, worktreeLink)).resolves.toBe(true)
     expect(orcaCli.calls).toEqual([['worktree', 'list', '--repo', `path:${MAIN}`, '--limit', '500']])
   })
 
@@ -41,6 +41,6 @@ describe('isOrcaWorktreeListed', () => {
       return ok({ worktrees: [{ path: MAIN }] })
     }
 
-    await expect(isOrcaWorktreeListed(MAIN, worktree)).resolves.toBe(false)
+    await expect(hasOrcaWorktreeListing(MAIN, worktree)).resolves.toBe(false)
   })
 })

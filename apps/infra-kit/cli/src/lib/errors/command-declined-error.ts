@@ -21,6 +21,6 @@ export class CommandDeclinedError extends Error {
 }
 
 /** Narrow an unknown catch binding to a decline. */
-export const isCommandDeclined = (error: unknown): error is CommandDeclinedError => {
+export const matchesCommandDeclined = (error: unknown): error is CommandDeclinedError => {
   return error instanceof CommandDeclinedError
 }

@@ -22,7 +22,7 @@ const failed = (filePath: string, message: string): GuidanceWrite[] => {
   return [{ path: filePath, action: 'failed', message }]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -81,7 +81,7 @@ export const migrateRootAuditConfig = async (repoRoot: string): Promise<Guidance
       const raw = await fs.readFile(jsonPath, 'utf8')
       const current: unknown = JSON.parse(raw)
 
-      if (!isRecord(current)) {
+      if (!hasRecordShape(current)) {
         return failed(jsonPath, 'is not a JSON object')
       }
 
@@ -155,7 +155,7 @@ export const stampRootConfig = async (repoRoot: string, version: string): Promis
     const raw = await fs.readFile(jsonPath, 'utf8')
     const current: unknown = JSON.parse(raw)
 
-    if (!isRecord(current)) return failed(jsonPath, 'is not a JSON object')
+    if (!hasRecordShape(current)) return failed(jsonPath, 'is not a JSON object')
 
     if (typeof current.configVersion === 'number' && current.configVersion > SUPPORTED_CONFIG_VERSION) {
       return failed(

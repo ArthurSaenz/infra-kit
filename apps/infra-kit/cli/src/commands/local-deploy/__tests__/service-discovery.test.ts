@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { discoverServices, eligibleServices, isEligible, orderForDeploy, resolveSsmPrefix } from '../service-discovery'
+import { canDeployTo, discoverServices, eligibleServices, orderForDeploy, resolveSsmPrefix } from '../service-discovery'
 import type { DeployService } from '../service-discovery'
 
 let repo: string
@@ -151,10 +151,10 @@ describe('eligibility', () => {
 
   it('treats a null allow-list as deploy-anywhere', () => {
     expect(
-      isEligible({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: null, ssmPrefix: null }, 'anything'),
+      canDeployTo({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: null, ssmPrefix: null }, 'anything'),
     ).toBe(true)
     expect(
-      isEligible({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: ['dev'], ssmPrefix: null }, 'anything'),
+      canDeployTo({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: ['dev'], ssmPrefix: null }, 'anything'),
     ).toBe(false)
   })
 })

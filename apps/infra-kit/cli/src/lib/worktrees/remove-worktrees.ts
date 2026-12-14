@@ -68,7 +68,7 @@ interface RegistrationArgs {
  * Whether git still lists `worktreePath` as a worktree. Unknown (git itself failed) is reported as
  * `true`: the sweep must never run when git cannot be asked.
  */
-const isWorktreeRegisteredOrUnknown = async (args: RegistrationArgs): Promise<boolean> => {
+const hasRegisteredOrUnknownWorktree = async (args: RegistrationArgs): Promise<boolean> => {
   const { projectRoot, worktreePath } = args
 
   try {
@@ -111,7 +111,7 @@ const failedOutcome = (branch: string, error: unknown, remediation: string): Rem
 const recoverFromRejectedRemove = async (args: RecoverArgs): Promise<RemovalOutcome> => {
   const { branch, worktreePath, projectRoot, error, sleep } = args
 
-  if (await isWorktreeRegisteredOrUnknown({ projectRoot, worktreePath })) {
+  if (await hasRegisteredOrUnknownWorktree({ projectRoot, worktreePath })) {
     return failedOutcome(branch, error, DIRTY_TREE_REMEDIATION)
   }
 

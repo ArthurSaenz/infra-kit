@@ -16,7 +16,7 @@ export const VENDOR_MANIFEST_PATH = `${VENDOR_DIR}/${MANIFEST_FILE}`
  * isVendoredTarget('vendor/configs') // => true
  * isVendoredTarget('.claude')        // => false
  */
-export const isVendoredTarget = (target: string): boolean => {
+export const matchesVendoredTarget = (target: string): boolean => {
   return target.startsWith(VENDOR_PREFIX)
 }
 
@@ -38,7 +38,7 @@ export const resolveCopyEntry = (entry: CopyEntry): ResolvedCopyEntry => {
   const source = toCanonical(entry.path)
   const target = entry.target === undefined ? source : toCanonical(entry.target)
 
-  return { path: source, target, vendored: isVendoredTarget(target), module: entry.module ?? null }
+  return { path: source, target, vendored: matchesVendoredTarget(target), module: entry.module ?? null }
 }
 
 /** The sync's only entry point into a spec, so every path it probes, diffs or writes is canonical. */

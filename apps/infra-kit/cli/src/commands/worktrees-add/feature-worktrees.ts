@@ -96,7 +96,7 @@ export const featurePickerLabel = (row: FeatureBranchRow, now?: Date): string =>
 export const createFeatureBranchForm = (rows: FeatureBranchRow[]): ArgumentFormProvider => {
   return {
     message: 'Pick the feature branches to open',
-    isFormable: (params) => {
+    canRenderForm: (params) => {
       return (params as { feature?: unknown } | null)?.feature === ''
     },
     buildRequestedSchema: async () => {

@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 
-import { isSkippedDir, isSkippedFile } from './skip-sets'
+import { matchesSkippedDir, matchesSkippedFile } from './skip-sets'
 
 /**
  * Convert a (possibly Windows) relative path to a POSIX-normalized form so the
@@ -34,7 +34,7 @@ export const walkVendorTree = (vendorRoot: string): string[] => {
       const full = path.join(dir, entry.name)
 
       if (entry.isDirectory()) {
-        if (isSkippedDir(entry.name)) {
+        if (matchesSkippedDir(entry.name)) {
           continue
         }
 
@@ -42,7 +42,7 @@ export const walkVendorTree = (vendorRoot: string): string[] => {
         continue
       }
 
-      if (isSkippedFile(entry.name)) {
+      if (matchesSkippedFile(entry.name)) {
         continue
       }
 

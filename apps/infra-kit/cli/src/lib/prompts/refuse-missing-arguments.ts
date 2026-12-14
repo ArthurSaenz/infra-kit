@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { logger } from 'src/lib/logger'
 import type { ArgumentFormProvider } from 'src/types'
@@ -20,7 +20,7 @@ import type { ArgumentFormProvider } from 'src/types'
 
 export interface RefuseMissingArgumentsInput {
   provider: ArgumentFormProvider
-  /** The handler's arguments as received — what `isFormable` and `buildRequestedSchema` inspect. */
+  /** The handler's arguments as received — what `canRenderForm` and `buildRequestedSchema` inspect. */
   params: unknown
   operation: string
   /**
@@ -54,7 +54,7 @@ const requestedSchema = async (input: RefuseMissingArgumentsInput): Promise<z.Zo
  * // agent, `config` omitted → throws { status: 'argument_required', argument: 'config', choices: {...} }
  */
 export const refuseMissingArguments = async (input: RefuseMissingArgumentsInput): Promise<void> => {
-  if (!isHeadless() || !input.provider.isFormable(input.params)) return
+  if (!runsHeadless() || !input.provider.canRenderForm(input.params)) return
 
   const schema = await requestedSchema(input)
 

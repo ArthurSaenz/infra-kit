@@ -105,7 +105,7 @@ export const getMenuGroupEntries = (group: MenuGroup): CommandCatalogEntry[] => 
  * isLongRunningCommand('dev')          // => true  (no verdict to report; exits 128+signo)
  * isLongRunningCommand('vendor check') // => false
  */
-export const isLongRunningCommand = (commandPath: string): boolean => {
+export const matchesLongRunningCommand = (commandPath: string): boolean => {
   return commandCatalog.some((entry) => {
     return entry.longRunning === true && entry.groupPath.join(' ') === commandPath
   })

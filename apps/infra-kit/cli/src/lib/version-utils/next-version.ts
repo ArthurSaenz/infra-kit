@@ -114,7 +114,7 @@ export const suggestNextVersion = (known: SemVer[], type: ReleaseType): string |
   }
 }
 
-const isNextToken = (token: string): boolean => {
+const matchesNextToken = (token: string): boolean => {
   return token.trim().toLowerCase() === NEXT_TOKEN
 }
 
@@ -133,7 +133,7 @@ const isNextToken = (token: string): boolean => {
  * classifyReleaseToken('checkout') // => { name: 'checkout' }
  */
 export const classifyReleaseToken = (token: string): { version: string } | { name: string } => {
-  if (isNextToken(token) || tryParse(token) !== null) return { version: token }
+  if (matchesNextToken(token) || tryParse(token) !== null) return { version: token }
 
   return { name: token }
 }
@@ -179,11 +179,11 @@ export interface ReleaseEntry {
   releaseDate?: string
 }
 
-const isReleaseType = (value: string): value is ReleaseType => {
+const matchesReleaseType = (value: string): value is ReleaseType => {
   return value === 'regular' || value === 'hotfix'
 }
 
-const isNamedReleaseInput = (input: ReleaseInput): input is NamedReleaseInput => {
+const matchesNamedReleaseInput = (input: ReleaseInput): input is NamedReleaseInput => {
   return 'name' in input
 }
 
@@ -244,7 +244,7 @@ export const parseReleaseSpec = (raw: string): ReleaseInput => {
     description = secondColon === -1 ? '' : rest.slice(secondColon + 1).trim()
     const typeLower = typeRaw.toLowerCase()
 
-    if (!isReleaseType(typeLower)) {
+    if (!matchesReleaseType(typeLower)) {
       throw new Error(`Invalid release type "${typeRaw}". Expected "regular" or "hotfix".`)
     }
 
@@ -318,7 +318,7 @@ export const resolveReleaseEntries = (entries: ReleaseInput[], known: SemVer[]):
   const running: SemVer[] = [...known]
 
   return entries.map((entry) => {
-    if (isNamedReleaseInput(entry)) {
+    if (matchesNamedReleaseInput(entry)) {
       return resolveNamedInput(entry)
     }
 
@@ -328,7 +328,7 @@ export const resolveReleaseEntries = (entries: ReleaseInput[], known: SemVer[]):
       throw new Error('Release entry has an empty version')
     }
 
-    if (isNextToken(trimmed)) {
+    if (matchesNextToken(trimmed)) {
       const next = computeNextVersion(running, entry.type)
 
       running.push(parseVersion(`v${next}`))
@@ -352,6 +352,6 @@ export const resolveReleaseEntries = (entries: ReleaseInput[], known: SemVer[]):
 
 export const hasNextToken = (entries: ReleaseInput[]): boolean => {
   return entries.some((e) => {
-    return !isNamedReleaseInput(e) && isNextToken(e.version)
+    return !matchesNamedReleaseInput(e) && matchesNextToken(e.version)
   })
 }

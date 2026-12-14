@@ -299,7 +299,7 @@ const snapshotProcRowsAsync = async (): Promise<ProcRow[]> => {
 }
 
 /** Does `pid` currently exist and name a direct child of `parentPid`? Guards against pid reuse. */
-export const isChildOf = (pid: number, parentPid: number, rows: TopologyRow[]): boolean => {
+export const descendsFrom = (pid: number, parentPid: number, rows: TopologyRow[]): boolean => {
   return rows.some((row) => {
     return row.pid === pid && row.ppid === parentPid
   })
@@ -635,7 +635,7 @@ export function superviseChild(
       // deliberately left alone here: this state is genuinely ambiguous (did the pid really get
       // recycled, or did `ps` just fail?), and the safe default is to let a later reap re-decide with a
       // fresh read, not to guess by dropping the one record we have.
-      if (rows.length > 0 && !isChildOf(pid, process.pid, rows)) return
+      if (rows.length > 0 && !descendsFrom(pid, process.pid, rows)) return
 
       // The live walk alone misses a task group whose intermediate parent already died (reparented to
       // init) while this child still looks alive — and the `exit` handler's record-based reap is skipped

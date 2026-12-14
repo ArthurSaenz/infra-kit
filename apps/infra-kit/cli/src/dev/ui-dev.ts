@@ -137,7 +137,7 @@ export const parseTurboTaskFailure = (raw: string): string | null => {
  * (`cache bypass, force executing <hash>`) and the echoed command (`$ pnpm exec vike dev`).
  * Neither is dev signal — both are already implied by the app appearing in the ready header.
  */
-const isTaskChrome = (text: string): boolean => {
+const matchesTaskChrome = (text: string): boolean => {
   return /^cache (?:bypass|hit|miss)/.test(text) || text.startsWith('$ ')
 }
 
@@ -165,7 +165,7 @@ export const parseTurboDevLine = (raw: string): TurboDevLine | null => {
   const redraw = lastRedraw(raw)
   const text = redraw == null ? line.slice(match[0].length) : stripAnsi(redraw).trimEnd()
 
-  if (text.trim() === '' || isTaskChrome(text.trim())) {
+  if (text.trim() === '' || matchesTaskChrome(text.trim())) {
     return null
   }
 

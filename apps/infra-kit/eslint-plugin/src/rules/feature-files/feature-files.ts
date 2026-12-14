@@ -2,7 +2,7 @@ import type { Rule } from 'eslint'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { isUiPackageFile } from '../../utils/component-file-scope'
+import { matchesUiPackageFile } from '../../utils/component-file-scope'
 import { fileDirsUnderSrc, srcDirOf } from '../../utils/import-target'
 import { matchesAnyGlob } from '../../utils/path-match'
 
@@ -40,7 +40,7 @@ interface Violation {
 }
 
 /** `features/<feature>/services.*` or anything under `features/<feature>/services/`. */
-const isServiceFile = (filename: string, dirs: readonly string[]): boolean => {
+const matchesServiceFile = (filename: string, dirs: readonly string[]): boolean => {
   return dirs[2] === SERVICES || (dirs.length === 2 && stemOf(path.posix.basename(filename)) === SERVICES)
 }
 
@@ -152,7 +152,7 @@ export const featureFiles: Rule.RuleModule = {
 
     const dirs = fileDirsUnderSrc(filename, srcDir)
 
-    if (dirs[0] !== 'features' || dirs.length < 2 || !isUiPackageFile(filename)) {
+    if (dirs[0] !== 'features' || dirs.length < 2 || !matchesUiPackageFile(filename)) {
       return {}
     }
 
@@ -166,7 +166,7 @@ export const featureFiles: Rule.RuleModule = {
       }
     }
 
-    if (isServiceFile(filename, dirs)) {
+    if (matchesServiceFile(filename, dirs)) {
       let reported = false
 
       const reportJsx = (node: Rule.Node): void => {

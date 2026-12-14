@@ -23,7 +23,7 @@ export interface DevStatusDeps {
    * `net.connect`) — the same one `doctor` uses. `dev-status` NEVER asserts liveness it did not probe:
    * every `live` value below is a real connect result, not an inference from fragment presence.
    */
-  isListening?: (port: number) => Promise<boolean>
+  hasListener?: (port: number) => Promise<boolean>
 }
 
 /**
@@ -55,7 +55,7 @@ export interface DevStatusDeps {
 //     would be actively misleading.
 export const devStatus = async (deps: DevStatusDeps = {}) => {
   const now = deps.now ?? Date.now
-  const isListening = deps.isListening ?? defaultIsListening
+  const isListening = deps.hasListener ?? defaultIsListening
 
   const snapshot = readDevContext(deps.cwd)
   const at = now()

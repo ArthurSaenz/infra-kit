@@ -15,12 +15,12 @@ import { buildJiraVersionUrl, findVersionByName, loadJiraConfigOptional } from '
 import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
 import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { listOrcaTerminals, orcaCallerInsideTargets } from 'src/integrations/orca'
-import { agentMode, isAgentMode } from 'src/lib/agent-mode'
+import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { formatZxError } from 'src/lib/errors/format-zx-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { OperationError } from 'src/lib/errors/operation-error'
 import type { OperationErrorContext } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -171,7 +171,7 @@ const refuseAgentInput = (
 }
 
 const assertAgentRemoveInput = (args: ReleaseRemoveArgs): void => {
-  if (!isAgentMode()) return
+  if (!hasAgentMode()) return
 
   if (!args.version) {
     refuseAgentInput(
@@ -829,7 +829,7 @@ const resolveTargetBranch = async (version?: string): Promise<string> => {
   try {
     return await pickReleaseBranch(formatBranchPickerItems({ branches, descriptions, types }))
   } catch (error) {
-    if (isPromptCancellation(error)) throw error
+    if (matchesPromptCancellation(error)) throw error
 
     throw new OperationError(error, {
       operation: 'select a release to remove',
@@ -908,7 +908,7 @@ export const releaseRemove = async (options: ReleaseRemoveArgs) => {
     // A cancelled prompt (Esc / Ctrl-C) is "I never answered" and exits 0 at the boundary; a decline
     // is "I answered, and the answer was no" and must reach `entry/cli.ts` intact to exit 1. Neither
     // is a failure, so neither gets the generic wrap.
-    if (isPromptCancellation(error) || isCommandDeclined(error)) throw error
+    if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) throw error
 
     // Guard refusals and residue reports already carry an actionable remediation.
     if (error instanceof OperationError) throw error

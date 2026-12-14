@@ -25,7 +25,7 @@ export interface RefusalStructuredContent {
  * )
  */
 // Extends `OperationError`, not `Error`, ON PURPOSE. Seven of the eight confirm sites sit under a
-// handler-level `catch` that passes through only `isPromptCancellation`, `isCommandDeclined` and
+// handler-level `catch` that passes through only `matchesPromptCancellation`, `matchesCommandDeclined` and
 // `instanceof OperationError` and REWRAPS everything else into a generic `OperationError`
 // (`release-remove.ts` near the `gh auth status` remediation, `worktrees-add.ts`, `worktrees-sync.ts`,
 // `release-create.ts`). A plain `Error` subclass would lose the payload and the exit code at exactly

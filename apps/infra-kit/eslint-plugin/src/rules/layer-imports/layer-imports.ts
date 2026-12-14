@@ -30,7 +30,7 @@ export interface Options {
 // and it is not part of the runtime graph the layers protect.
 const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 
-const isTestFile = (filename: string): boolean => {
+const matchesTestFile = (filename: string): boolean => {
   return filename.includes('/__tests__/') || TEST_FILE.test(filename)
 }
 
@@ -136,7 +136,7 @@ export const layerImports: Rule.RuleModule = {
     if (
       srcDir === null ||
       defaultLayers === null ||
-      isTestFile(filename) ||
+      matchesTestFile(filename) ||
       (ignore.length > 0 && matchesAnyGlob(filename, ignore))
     ) {
       return {}

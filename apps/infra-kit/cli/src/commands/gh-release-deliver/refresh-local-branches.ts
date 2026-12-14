@@ -1,7 +1,7 @@
 import { $ } from 'zx'
 
 import { formatZxError } from 'src/lib/errors/format-zx-error'
-import { fetchOriginBranches, isAncestor, revParseVerify } from 'src/lib/git-utils'
+import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 export interface LocalRefreshOutcome {
@@ -83,7 +83,7 @@ const refreshBranch = async (cwd: string, branch: string): Promise<LocalRefreshO
 
   if (localSha === originSha) return { branch, result: 'current' }
 
-  if (!(await isAncestor(cwd, localSha, originSha))) {
+  if (!(await hasAncestorCommit(cwd, localSha, originSha))) {
     return skipped(
       branch,
       `has commits that are not on origin/${branch}`,

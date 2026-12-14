@@ -116,7 +116,7 @@ export const deriveServed = (
   })
 }
 
-const isServedEntry = (value: unknown): value is { host: string | null; user: boolean } => {
+const hasServedEntryShape = (value: unknown): value is { host: string | null; user: boolean } => {
   if (typeof value !== 'object' || value === null) return false
 
   const { host, user } = value as Record<string, unknown>
@@ -141,7 +141,7 @@ export const parseServedRoutes = (raw: string | undefined): ServedRoutes | null 
   const routes = new Map<string, { host: string | null; user: boolean }>()
 
   for (const [key, entry] of Object.entries(value)) {
-    if (!isServedEntry(entry)) return null
+    if (!hasServedEntryShape(entry)) return null
     // Re-reduced here: the header is a request input, and the snapshot promises hostnames only.
     routes.set(key, { host: entry.host === null ? null : hostOnly(`https://${entry.host}`), user: entry.user })
   }

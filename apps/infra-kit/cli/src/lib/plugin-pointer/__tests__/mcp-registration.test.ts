@@ -3,9 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { inspectLegacyMcpRegistration, isInfraKitServerEntry } from '../mcp-registration'
+import { inspectLegacyMcpRegistration, matchesInfraKitServerEntry } from '../mcp-registration'
 
-/** The entry the CLI used to write into consumer repos — the shape `isInfraKitServerEntry` recognises. */
+/** The entry the CLI used to write into consumer repos — the shape `matchesInfraKitServerEntry` recognises. */
 const buildServerEntry = (): Record<string, unknown> => {
   return { type: 'stdio', command: 'infra-kit', args: ['mcp'] }
 }
@@ -190,7 +190,7 @@ describe('inspectLegacyMcpRegistration — verdicts', () => {
 })
 
 /** The "ours" predicate, positive and negative — exact fields, never a substring. */
-describe('isInfraKitServerEntry', () => {
+describe('matchesInfraKitServerEntry', () => {
   it.each([
     ['the reference entry', buildServerEntry(), true],
     ['the reference entry without type', { command: 'infra-kit', args: ['mcp'] }, true],
@@ -219,7 +219,7 @@ describe('isInfraKitServerEntry', () => {
     ['not an object', 'infra-kit mcp', false],
     ['null', null, false],
   ])('%s → %s', (_label, entry, expected) => {
-    expect(isInfraKitServerEntry(entry)).toBe(expected)
+    expect(matchesInfraKitServerEntry(entry)).toBe(expected)
   })
 })
 

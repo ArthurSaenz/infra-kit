@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
-  isMarketplaceRegistered,
+  hasMarketplaceRegistration,
   listProjectPluginInstallations,
   readInstalledPluginVersion,
   resolvePluginInstall,
@@ -45,16 +45,16 @@ afterEach(() => {
   fs.rmSync(repo, { recursive: true, force: true })
 })
 
-describe('isMarketplaceRegistered', () => {
+describe('hasMarketplaceRegistration', () => {
   it('is false when the file does not exist', () => {
-    expect(isMarketplaceRegistered(home)).toBe(false)
+    expect(hasMarketplaceRegistration(home)).toBe(false)
   })
 
   it('is false when the file is unparseable', () => {
     fs.mkdirSync(pluginsDir(), { recursive: true })
     fs.writeFileSync(path.join(pluginsDir(), 'known_marketplaces.json'), '{ broken', 'utf-8')
 
-    expect(isMarketplaceRegistered(home)).toBe(false)
+    expect(hasMarketplaceRegistration(home)).toBe(false)
   })
 
   it('is false when other marketplaces are registered but ours is not', () => {
@@ -62,7 +62,7 @@ describe('isMarketplaceRegistered', () => {
       'context-mode': { source: { source: 'github', repo: 'mksglu/context-mode' } },
     })
 
-    expect(isMarketplaceRegistered(home)).toBe(false)
+    expect(hasMarketplaceRegistration(home)).toBe(false)
   })
 
   it('is true once the infra-kit marketplace is present', () => {
@@ -70,7 +70,7 @@ describe('isMarketplaceRegistered', () => {
       'infra-kit': { source: { source: 'github', repo: 'ArthurSaenz/infra-kit' } },
     })
 
-    expect(isMarketplaceRegistered(home)).toBe(true)
+    expect(hasMarketplaceRegistration(home)).toBe(true)
   })
 })
 

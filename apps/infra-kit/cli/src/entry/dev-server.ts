@@ -22,7 +22,7 @@ import type { DevPreset } from 'src/dev/presets'
 import type { DevServerOptions } from 'src/dev/runner-types'
 import { exitCodeForSignal, registerSignalShutdown } from 'src/dev/signal-shutdown'
 import { installTerminalLiveness } from 'src/dev/terminal-liveness'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 
 /**
  * Exit code when the session dies because its own stdio is unwritable. Not 0 — the process did not stop
@@ -476,7 +476,7 @@ export const runDevServer = async (rawOptions: DevServerOptions): Promise<void> 
   // `● ok` and `⚠ 0`. Routing it through the runner both counts it (the row turns red) and punches it
   // onto the terminal through the panel's bypass.
   //
-  // `isTerminalDead` is the one thing that may turn a fault fatal, and it is a STREAM-IDENTITY question,
+  // `hasDeadTerminal` is the one thing that may turn a fault fatal, and it is a STREAM-IDENTITY question,
   // never an error-code one: a handler writing to a client socket that hung up throws `EPIPE` too, and
   // sniffing for that would let one closed browser tab kill the whole session.
   const boundRunner = runner
@@ -485,7 +485,7 @@ export const runDevServer = async (rawOptions: DevServerOptions): Promise<void> 
     onFault: (event, error) => {
       boundRunner.reportFault(formatFault(event, error))
     },
-    isTerminalDead: liveness.isDead,
+    hasDeadTerminal: liveness.hasDied,
     fileFault: (event, error) => {
       boundRunner.fileFault(formatFault(event, error, false))
     },
@@ -581,7 +581,7 @@ export const runDevServerCli = async (raw: DevCliOptions, tty: boolean, json: bo
     try {
       result = await runDevWizard()
     } catch (error) {
-      if (isPromptCancellation(error)) return
+      if (matchesPromptCancellation(error)) return
 
       throw error
     }

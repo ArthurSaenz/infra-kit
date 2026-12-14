@@ -6,7 +6,7 @@ export { applyTargetPlan, manifestPathsAfterApply, recoveryArgv, writeVendorMeta
 export { commitSyncedPaths, syncCommitMessage } from './commit'
 export type { CommitResult } from './commit'
 export { runGit } from './git'
-export { isVendoredTarget, resolveCopyEntry } from './paths'
+export { matchesVendoredTarget, resolveCopyEntry } from './paths'
 export { buildTargetPlan, diffEntry } from './plan'
 export { parsePorcelainZ, probeSource, probeTarget } from './probe'
 export type { ApplyResult, ModuleSelection, SourceFacts, SyncSpec, TargetFacts, TargetPlan, TargetRef } from './types'

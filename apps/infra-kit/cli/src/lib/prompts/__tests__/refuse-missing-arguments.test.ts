@@ -20,7 +20,7 @@ const SCHEMA = z.object({
 const provider = (overrides: Partial<ArgumentFormProvider> = {}): ArgumentFormProvider => {
   return {
     message: 'pick',
-    isFormable: (params) => {
+    canRenderForm: (params) => {
       return (params as { env?: string }).env === undefined
     },
     buildRequestedSchema: () => {

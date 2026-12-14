@@ -11,7 +11,7 @@ import {
   atomicWriteFileSync,
   getCacheRoot,
   getSessionCacheDir,
-  isInEnvLoadScope,
+  liesInEnvLoadScope,
   parseUnsetNamesFromEnvFile,
   parseVarNamesFromEnvFile,
 } from '../constants'
@@ -26,7 +26,7 @@ const withTmpDir = (fn: (dir: string) => void): void => {
   }
 }
 
-describe('isInEnvLoadScope', () => {
+describe('liesInEnvLoadScope', () => {
   const scoped = (dir: string, cwd: string): boolean => {
     const repo = fs.realpathSync(dir)
     const rootFile = path.join(repo, 'env-load.root')
@@ -34,7 +34,7 @@ describe('isInEnvLoadScope', () => {
     fs.writeFileSync(rootFile, `${path.join(repo, 'hulyo')}\n${path.join(repo, 'hulyo-worktrees')}\n`)
     fs.mkdirSync(path.join(repo, cwd), { recursive: true })
 
-    return isInEnvLoadScope(rootFile, path.join(repo, cwd))
+    return liesInEnvLoadScope(rootFile, path.join(repo, cwd))
   }
 
   it('is in scope at a listed root and under it', () => {
@@ -54,7 +54,7 @@ describe('isInEnvLoadScope', () => {
 
   it('is in scope everywhere when there is no sidecar (a load written before it existed)', () => {
     withTmpDir((dir) => {
-      expect(isInEnvLoadScope(path.join(dir, 'env-load.root'), dir)).toBe(true)
+      expect(liesInEnvLoadScope(path.join(dir, 'env-load.root'), dir)).toBe(true)
     })
   })
 })

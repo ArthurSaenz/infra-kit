@@ -70,7 +70,7 @@ interface SpawnOutput {
   stderr: string
 }
 
-const isEnoent = (error: unknown): boolean => {
+const hasEnoentCode = (error: unknown): boolean => {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ENOENT'
 }
 
@@ -80,7 +80,7 @@ const spawnOrca = async (argv: string[]): Promise<SpawnOutput> => {
     // rejection; the catch covers the shell-less spawn failure shape.
     return await $({ nothrow: true, quiet: true })`orca ${argv} --json`
   } catch (error) {
-    if (isEnoent(error)) {
+    if (hasEnoentCode(error)) {
       throw new OrcaAbsentError()
     }
 

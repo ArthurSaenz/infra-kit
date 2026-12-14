@@ -198,12 +198,12 @@ export const createDocsAggregation = (params: { callerDir: string; contentRel: s
 
   // The prerender list applies the caller guard as a predicate: node's fs.glob does not take
   // extglob negations.
-  const isOutsideCallerContent = (rel: string): boolean => {
+  const liesOutsideCallerContent = (rel: string): boolean => {
     return callerRel !== '' && rel.startsWith(`${callerRel}/`) && !rel.startsWith(`${appContentRel}/`)
   }
 
-  const isIgnoredDocPath = (rel: string): boolean => {
-    return IGNORE_RE.test(rel) || isOutsideCallerContent(rel)
+  const matchesIgnoredDocPath = (rel: string): boolean => {
+    return IGNORE_RE.test(rel) || liesOutsideCallerContent(rel)
   }
 
   /**
@@ -221,7 +221,7 @@ export const createDocsAggregation = (params: { callerDir: string; contentRel: s
       // fs.glob also yields directories (`notes.md/`); fumadocs-mdx globs files only, and the
       // glob descends into the directory on its own. `stat` follows symlinks, as fumadocs does;
       // a dangling one is not a doc, and must not abort the build.
-      if (isIgnoredDocPath(rel)) continue
+      if (matchesIgnoredDocPath(rel)) continue
 
       try {
         if ((await stat(path.join(repoRoot, entry))).isFile()) out.push(rel)

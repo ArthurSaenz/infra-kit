@@ -102,7 +102,7 @@ export const DEV_CONTEXT_WIRE_VERSION = 2
  * `*.localhost` origin under the RFC 6265 §5.3 public-suffix rule. `secure: false` appears on BOTH sources
  * but for different reasons: a cloud target may serve a cert the local store rejects, and a local target
  * is served by portless from its own private CA — set there only for a loopback host (see
- * {@link isLoopbackTarget}). `headers` is present only when HTTP Basic Auth is injected (see
+ * {@link matchesLoopbackTarget}). `headers` is present only when HTTP Basic Auth is injected (see
  * {@link buildBasicAuthHeader}) — it carries the `Authorization` header applied
  * uniformly to every route so upstream environments behind auth (e2e/staging)
  * stay reachable.
@@ -370,7 +370,7 @@ const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1'])
  * wrote there. Scoping it to `.localhost`/loopback is what makes "no MITM surface" true by construction.
  * An unparseable target is NOT local (the caller then leaves `secure` unset — fail closed).
  */
-const isLoopbackTarget = (target: string): boolean => {
+const matchesLoopbackTarget = (target: string): boolean => {
   let hostname: string
 
   try {
@@ -405,7 +405,9 @@ const resolveRoute = ({
     // http-proxy validates the upstream chain against the system store, which does not contain that CA,
     // so every proxied request fails with SELF_SIGNED_CERT_IN_CHAIN (confirmed empirically — see
     // `.omc/research/portless-https-spike.md`). Only a loopback target earns the exemption.
-    return isLoopbackTarget(target) ? { target, changeOrigin: true, secure: false } : { target, changeOrigin: true }
+    return matchesLoopbackTarget(target)
+      ? { target, changeOrigin: true, secure: false }
+      : { target, changeOrigin: true }
   }
 
   if (!cloud.url) {
@@ -751,7 +753,7 @@ const emptyLocalContext = (): LocalContext => {
  * pid exists under another uid, which is still a live process. A fragment with no `pid` predates the
  * field and is trusted (back-compat) rather than dropped.
  */
-const isFragmentWriterAlive = (pid: number | undefined): boolean => {
+const hasLiveFragmentWriter = (pid: number | undefined): boolean => {
   if (pid == null) return true
 
   try {
@@ -797,7 +799,7 @@ const readFragmentDir = (dir: string): LocalContext => {
       // A runner killed with SIGKILL (or crashed) leaves its fragment AND its portless alias behind.
       // Trusting it would route this package's `/api` at an alias nothing serves — a silent 502 with
       // no diagnostic. The writer already stamps its pid; honour it.
-      if (!isFragmentWriterAlive(parsed.data.pid)) continue
+      if (!hasLiveFragmentWriter(parsed.data.pid)) continue
 
       packages.add(parsed.data.package)
       info.set(parsed.data.package, {

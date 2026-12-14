@@ -1,4 +1,4 @@
-import { agentMode, isHeadless } from 'src/lib/agent-mode'
+import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 
@@ -40,7 +40,7 @@ export const parseDeploySource = (from: string | undefined): DeploySource => {
     // Structured for an agent / `--json` consumer, with the flag named and NO `choices`: `--from`
     // is a two-value enum the remediation already spells, not a form. A non-TTY human run (CI, a
     // script) keeps the plain error — nothing is parsing its stdout.
-    if (isHeadless()) {
+    if (runsHeadless()) {
       throw new StructuredRefusalError(
         { status: 'argument_required', argument: 'from', agentMode: agentMode.source },
         2,

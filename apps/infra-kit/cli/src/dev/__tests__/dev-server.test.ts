@@ -1111,7 +1111,7 @@ describe('start — port-conflict pre-check', () => {
  * the turbo shell-out the fixtures deliberately do not provide.
  */
 /** The runner announces every restart with this prefix; counting them is how a watch burst is judged. */
-const isRestartLine = (line: string): boolean => {
+const matchesRestartLine = (line: string): boolean => {
   return line.includes('🔄 Restarting')
 }
 
@@ -2343,7 +2343,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       }
 
       const restartLines = (): string[] => {
-        return logs.filter(isRestartLine)
+        return logs.filter(matchesRestartLine)
       }
 
       const deadline = Date.now() + 8000
@@ -2428,7 +2428,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       fs.rmSync(doomed)
 
       const restartLines = (): string[] => {
-        return logs.filter(isRestartLine)
+        return logs.filter(matchesRestartLine)
       }
 
       const deadline = Date.now() + 8000
@@ -3573,13 +3573,13 @@ describe('devServerRunner — the reload budget stops the session rather than ha
 
       const firstDeadline = Date.now() + 8000
 
-      while (Date.now() < firstDeadline && !logs.some(isRestartLine)) {
+      while (Date.now() < firstDeadline && !logs.some(matchesRestartLine)) {
         await new Promise((r) => {
           return setTimeout(r, 100)
         })
       }
 
-      expect(logs.filter(isRestartLine), 'the first save should still restart normally').toHaveLength(1)
+      expect(logs.filter(matchesRestartLine), 'the first save should still restart normally').toHaveLength(1)
 
       // Save two: the streak reaches two and the session stops instead of reloading.
       fs.writeFileSync(distHandler, handlerSource(3))
@@ -3596,7 +3596,7 @@ describe('devServerRunner — the reload budget stops the session rather than ha
       expect(exitCodes[0]).not.toBe(0)
 
       // Nothing green was claimed over a reload that never happened: the abort precedes `bump()`.
-      expect(logs.filter(isRestartLine)).toHaveLength(1)
+      expect(logs.filter(matchesRestartLine)).toHaveLength(1)
       expect(
         logs.filter((line) => {
           return /Restarted/.test(line)
@@ -3816,7 +3816,7 @@ describe('devServerRunner — watch engine and watcher wiring', () => {
     const { runner, messages, distDir } = await bootOmega({ options: { watch: true } })
 
     const restartLines = (): string[] => {
-      return messages().filter(isRestartLine)
+      return messages().filter(matchesRestartLine)
     }
 
     try {
@@ -4004,7 +4004,7 @@ describe('devServerRunner — a shared-package edit without a usable closure map
       })
 
       expect(bothRestarted, 'the fail-safe skipped an app — a missing map must never drop a restart').toBe(true)
-      expect(messages().filter(isRestartLine)[0]).toBe('🔄 Restarting 2 apps...')
+      expect(messages().filter(matchesRestartLine)[0]).toBe('🔄 Restarting 2 apps...')
     } finally {
       await runner.shutdown()
     }
@@ -4048,7 +4048,7 @@ describe('devServerRunner — a shared-package edit without a usable closure map
       // Past a second debounce window: a stray per-app timer would have fired by now.
       await sleep(1000)
 
-      expect(messages().filter(isRestartLine)).toEqual(['🔄 Restarting 2 apps...'])
+      expect(messages().filter(matchesRestartLine)).toEqual(['🔄 Restarting 2 apps...'])
     } finally {
       await runner.shutdown()
     }
@@ -4261,7 +4261,7 @@ describe('devServerRunner — the restart chain', () => {
 
       expect(warn?.level).toBe('warn')
       expect(warn?.message).toMatch(/Reload memory \d+ MB after \d+ reload\(s\)/)
-      expect(messages().filter(isRestartLine)).toEqual(['🔄 Restarting omega...'])
+      expect(messages().filter(matchesRestartLine)).toEqual(['🔄 Restarting omega...'])
       expect(
         messages().some((l) => {
           return l.includes('Restarted omega')
@@ -4791,7 +4791,7 @@ describe('devServerRunner — Web Function backends', () => {
     grandchild: number
   }
 
-  const isAlive = (pid: number): boolean => {
+  const hasLiveProcess = (pid: number): boolean => {
     try {
       process.kill(pid, 0)
 
@@ -4933,13 +4933,13 @@ describe('devServerRunner — Web Function backends', () => {
       expect(
         await waitFor(() => {
           return pids.every((pid) => {
-            return !isAlive(pid)
+            return !hasLiveProcess(pid)
           })
         }, 3000),
       ).toBe(true)
     } finally {
       for (const pid of pids) {
-        if (isAlive(pid)) process.kill(pid, 'SIGKILL')
+        if (hasLiveProcess(pid)) process.kill(pid, 'SIGKILL')
       }
     }
   }, 30000)
@@ -5010,8 +5010,8 @@ describe('devServerRunner — Web Function backends', () => {
         }),
       ).toEqual([])
       // The old process tree is gone the moment the new one serves.
-      expect(isAlive(first.pid)).toBe(false)
-      expect(isAlive(first.grandchild)).toBe(false)
+      expect(hasLiveProcess(first.pid)).toBe(false)
+      expect(hasLiveProcess(first.grandchild)).toBe(false)
     } finally {
       await runner.shutdown()
     }
@@ -5019,7 +5019,7 @@ describe('devServerRunner — Web Function backends', () => {
     expect(
       await waitFor(() => {
         return pids.every((pid) => {
-          return !isAlive(pid)
+          return !hasLiveProcess(pid)
         })
       }, 3000),
     ).toBe(true)
@@ -5154,12 +5154,12 @@ describe('devServerRunner — Web Function backends', () => {
 
       expect(
         await waitFor(() => {
-          return !isAlive(pid!)
+          return !hasLiveProcess(pid!)
         }, 2000),
       ).toBe(true)
     } finally {
       await runner.shutdown()
-      if (pid !== undefined && isAlive(pid)) process.kill(pid, 'SIGKILL')
+      if (pid !== undefined && hasLiveProcess(pid)) process.kill(pid, 'SIGKILL')
     }
   }, 30000)
 
@@ -5256,7 +5256,7 @@ describe('devServerRunner — Web Function backends', () => {
     expect(
       await waitFor(() => {
         return pids.every((pid) => {
-          return !isAlive(pid)
+          return !hasLiveProcess(pid)
         })
       }, 3000),
     ).toBe(true)

@@ -84,7 +84,7 @@ const get = (host: string, port: number): Promise<string> => {
   })
 }
 
-const isListening = (host: string, port: number): Promise<boolean> => {
+const hasListener = (host: string, port: number): Promise<boolean> => {
   return new Promise((resolve) => {
     const socket = net.connect({ host, port })
 
@@ -116,7 +116,7 @@ describe('mirrorOnIpv6Loopback', () => {
     server.close()
 
     expect(mirror?.listening).toBe(false)
-    expect(await isListening('::1', port)).toBe(false)
+    expect(await hasListener('::1', port)).toBe(false)
   })
 
   it('leaves a non-loopback bind alone', async () => {
@@ -124,7 +124,7 @@ describe('mirrorOnIpv6Loopback', () => {
 
     expect(mirror).toBeUndefined()
     // `0.0.0.0` is IPv4-only, so anything answering on ::1 here would be the mirror.
-    expect(await isListening('::1', port)).toBe(false)
+    expect(await hasListener('::1', port)).toBe(false)
   })
 
   it.skipIf(!hasIpv6)('reports a taken [::1] port as a bind error, and keeps serving IPv4', async () => {

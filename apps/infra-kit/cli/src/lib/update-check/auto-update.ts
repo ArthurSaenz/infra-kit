@@ -23,8 +23,8 @@ import { logger } from 'src/lib/logger'
 import { tildify } from 'src/lib/path-display'
 
 import { autoUpdateSkipReason } from './guards'
-import { isNewerVersion } from './semver'
-import { isStale, readUpdateCache } from './update-cache'
+import { hasNewerVersion } from './semver'
+import { hasStaleLock, readUpdateCache } from './update-cache'
 import type { UpdateCache } from './update-cache'
 
 export interface AutoUpdateDeps {
@@ -91,7 +91,7 @@ const defaultSelfRealPath = (): string => {
  */
 const SAFE_COMMAND_TOKEN = /^[\w@./+ -]+$/
 
-const isSafeCommandToken = (token: string): boolean => {
+const matchesSafeCommandToken = (token: string): boolean => {
   return SAFE_COMMAND_TOKEN.test(token)
 }
 
@@ -112,8 +112,8 @@ const notifyIfUninstallable = (
   notify: (line: string) => void,
 ): void => {
   if (!cache?.latestVersion || !cache.updateCommand) return
-  if (!isNewerVersion(cache.latestVersion, currentVersion)) return
-  if (!cache.updateCommand.every(isSafeCommandToken)) return
+  if (!hasNewerVersion(cache.latestVersion, currentVersion)) return
+  if (!cache.updateCommand.every(matchesSafeCommandToken)) return
 
   notify(
     `infra-kit ${cache.latestVersion} is available (you have ${currentVersion}). Run: ${formatUpdateCommand(cache.updateCommand)}`,
@@ -208,7 +208,7 @@ export const maybeAutoUpdate = (currentVersion: string, deps: AutoUpdateDeps = {
       // Printed at most once more, next command.
     }
 
-    if (!isStale(cache, nowMs)) return
+    if (!hasStaleLock(cache, nowMs)) return
 
     const childPath = deps.childPath ?? defaultChildPath()
 

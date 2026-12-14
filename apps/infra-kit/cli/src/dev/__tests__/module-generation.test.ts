@@ -9,10 +9,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_STOP_BYTES,
   installModuleGeneration,
-  isModuleGenerationSupported,
   resetModuleGenerationForTests,
   resolveStopBudget,
   selfDistDir,
+  supportsModuleGeneration,
 } from 'src/dev/module-generation'
 import type { InstallOptions, ModuleGenerationHandle } from 'src/dev/module-generation'
 
@@ -210,7 +210,7 @@ console.log(JSON.stringify({
 describe('module generation hook — bookkeeping', () => {
   it('is available on this runtime', () => {
     // If this ever fails the approach is unavailable and the runner must say so, not degrade silently.
-    expect(isModuleGenerationSupported()).toBe(true)
+    expect(supportsModuleGeneration()).toBe(true)
   })
 
   it('keeps counting generations without the count ever gating anything', () => {

@@ -1,4 +1,4 @@
-import { decidePrune, isDevSessionRunning } from 'src/commands/doctor/prune-routes'
+import { decidePrune, hasRunningDevSession } from 'src/commands/doctor/prune-routes'
 import {
   caFingerprintMatches,
   createPortlessDriver,
@@ -45,11 +45,11 @@ const PROBE_BUG_CODE = 'ERR_TLS_CERT_ALTNAME_INVALID'
 /** Every process/fs seam the portless checks touch, injected so tests never reach the real daemon. */
 export interface PortlessCheckDeps extends ServiceTargetDeps {
   resolveBin?: () => string | null
-  isProxyServing?: (port: number, tls: boolean) => Promise<boolean>
+  hasServingProxy?: (port: number, tls: boolean) => Promise<boolean>
   handshake?: (port: number, servername: string) => Promise<HandshakeResult>
   caTrusted?: () => boolean
   routes?: () => PortlessRoute[]
-  isListening?: (port: number) => Promise<boolean>
+  hasListener?: (port: number) => Promise<boolean>
   caPath?: () => string
 }
 
@@ -61,7 +61,7 @@ const portlessServingName = (): string => {
 
 /** Is the daemon serving portless-over-TLS on the dev proxy port? Proven on the wire; reads no state file. */
 const checkPortlessServing = async (
-  isProxyServing: NonNullable<PortlessCheckDeps['isProxyServing']>,
+  isProxyServing: NonNullable<PortlessCheckDeps['hasServingProxy']>,
   bin: string,
   seams: ServiceInstallSeams,
 ): Promise<CheckResult> => {
@@ -182,7 +182,7 @@ const checkPortlessCaTrusted = (trusted: boolean, caPath: string, bin: string): 
  */
 const checkPortlessStaleRoutes = async (
   routes: PortlessRoute[],
-  isListening: NonNullable<PortlessCheckDeps['isListening']>,
+  isListening: NonNullable<PortlessCheckDeps['hasListener']>,
   bin: string,
 ): Promise<CheckResult> => {
   const name = 'portless routes'
@@ -249,11 +249,11 @@ const portlessDependentNames = (): string[] => {
  */
 export const checkPortless = async (deps: PortlessCheckDeps = {}): Promise<CheckResult[]> => {
   const resolveBin = deps.resolveBin ?? resolvePortlessBin
-  const isProxyServing = deps.isProxyServing ?? defaultIsProxyServing
+  const isProxyServing = deps.hasServingProxy ?? defaultIsProxyServing
   const handshake = deps.handshake ?? handshakeChainsToCa
   const caTrusted = deps.caTrusted ?? caFingerprintMatches
   const readRoutes = deps.routes ?? listRoutes
-  const isListening = deps.isListening ?? defaultIsListening
+  const isListening = deps.hasListener ?? defaultIsListening
   const caPath = (deps.caPath ?? readCaPath)()
   // Resolved ONCE, then threaded into every remediation below: each one is rendered as `<node> <bin> …`, so a
   // check that could not name the binary could not print a runnable fix either.
@@ -305,8 +305,8 @@ export const checkPortless = async (deps: PortlessCheckDeps = {}): Promise<Check
 /** Seams for {@link pruneStalePortlessRoutes}: the daemon, the wire and the process table, all injectable. */
 export interface PruneRoutesDeps {
   routes?: () => PortlessRoute[]
-  isListening?: (port: number) => Promise<boolean>
-  /** Is a dev session alive? Defaults to a `ps` scan — see {@link isDevSessionRunning}. */
+  hasListener?: (port: number) => Promise<boolean>
+  /** Is a dev session alive? Defaults to a `ps` scan — see {@link hasRunningDevSession}. */
   devSessionRunning?: () => boolean
   removeAlias?: (name: string) => Promise<void>
 }
@@ -324,8 +324,8 @@ export interface PruneRoutesDeps {
 export const pruneStalePortlessRoutes = async (deps: PruneRoutesDeps = {}): Promise<CheckResult> => {
   const name = 'portless routes'
   const readRoutes = deps.routes ?? listRoutes
-  const isListening = deps.isListening ?? defaultIsListening
-  const devRunning = deps.devSessionRunning ?? isDevSessionRunning
+  const isListening = deps.hasListener ?? defaultIsListening
+  const devRunning = deps.devSessionRunning ?? hasRunningDevSession
   const routes = readRoutes()
 
   if (routes.length === 0) return { name, status: 'pass', message: 'No portless routes registered' }

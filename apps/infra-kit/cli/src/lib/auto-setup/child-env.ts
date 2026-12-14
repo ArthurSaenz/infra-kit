@@ -22,7 +22,7 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
 
 const ALLOWED_PREFIXES = ['LC_', 'XDG_', 'HOMEBREW_'] as const
 
-const isAllowed = (key: string): boolean => {
+const hasAllowedKey = (key: string): boolean => {
   return (
     ALLOWED_KEYS.has(key) ||
     ALLOWED_PREFIXES.some((prefix) => {
@@ -38,7 +38,7 @@ const isAllowed = (key: string): boolean => {
 export const unattendedChildEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
   return Object.fromEntries(
     Object.entries(env).filter(([key]) => {
-      return isAllowed(key)
+      return hasAllowedKey(key)
     }),
   )
 }

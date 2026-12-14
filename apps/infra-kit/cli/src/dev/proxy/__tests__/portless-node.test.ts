@@ -59,7 +59,7 @@ const readSidecar = (nodeFs: FakeNodeFs): PortlessNodeSidecar => {
 
 const deps = (nodeFs: FakeNodeFs, overrides: Partial<EnsurePortlessNodeDeps> = {}): EnsurePortlessNodeDeps => {
   return {
-    isGlobal: () => {
+    hasGlobalBinary: () => {
       return true
     },
     home: HOME,
@@ -561,13 +561,13 @@ describe('ensurePortlessNode — refusals and gates', () => {
     expect(mutatingCalls(nodeFs.calls)).toEqual([])
   })
 
-  it('isGlobal() false → skipped-local, no fs call at all', () => {
+  it('hasGlobalBinary() false → skipped-local, no fs call at all', () => {
     const nodeFs = fakeNodeFs({ [EXEC]: exec() })
 
     expect(
       ensurePortlessNode(
         deps(nodeFs, {
-          isGlobal: () => {
+          hasGlobalBinary: () => {
             return false
           },
         }),
@@ -580,12 +580,14 @@ describe('ensurePortlessNode — refusals and gates', () => {
   it('platform win32 → skipped-platform, before the global gate is even consulted', () => {
     const nodeFs = fakeNodeFs({ [EXEC]: exec() })
 
-    const isGlobal = vi.fn(() => {
+    const hasGlobalBinary = vi.fn(() => {
       return true
     })
 
-    expect(ensurePortlessNode(deps(nodeFs, { platform: 'win32', isGlobal }))).toEqual(result('skipped-platform', null))
-    expect(isGlobal).not.toHaveBeenCalled()
+    expect(ensurePortlessNode(deps(nodeFs, { platform: 'win32', hasGlobalBinary }))).toEqual(
+      result('skipped-platform', null),
+    )
+    expect(hasGlobalBinary).not.toHaveBeenCalled()
     expect(nodeFs.calls).toEqual([])
   })
 

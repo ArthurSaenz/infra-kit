@@ -1,7 +1,7 @@
 import process from 'node:process'
 
-import { isCommandDeclined } from 'src/lib/errors/command-declined-error'
-import { isPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { emit } from 'src/lib/json-output'
 import { logger } from 'src/lib/logger'
@@ -29,7 +29,7 @@ const DEFAULT_DEPS: ExitForErrorDeps = { exit: process.exit, emit, logger }
  * process seams injectable. `deps` exist for the test; production callers pass nothing.
  */
 export const exitForError = (error: unknown, deps: ExitForErrorDeps = DEFAULT_DEPS): never => {
-  if (isPromptCancellation(error) || isCommandDeclined(error)) {
+  if (matchesPromptCancellation(error) || matchesCommandDeclined(error)) {
     deps.logger.info('Operation cancelled.')
 
     return deps.exit(0)

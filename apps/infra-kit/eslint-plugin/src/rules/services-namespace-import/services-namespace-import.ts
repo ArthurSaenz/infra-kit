@@ -1,7 +1,7 @@
 import type { Rule, Scope, SourceCode } from 'eslint'
 import type { Node as EsNode, ImportDeclaration, ImportNamespaceSpecifier, Program } from 'estree'
 
-import { isInScope, isUiPackageFile } from '../../utils/component-file-scope'
+import { liesInScope, matchesUiPackageFile } from '../../utils/component-file-scope'
 
 interface Options {
   /** The namespace binding every services import must use. */
@@ -35,12 +35,12 @@ interface GroupContext {
   canFix: boolean
 }
 
-const isTypeOnly = (node: ImportDeclaration | Specifier): boolean => {
+const importsTypeOnly = (node: ImportDeclaration | Specifier): boolean => {
   return (node as { importKind?: string }).importKind === 'type'
 }
 
-const isValueBinding = (specifier: Specifier): boolean => {
-  return specifier.type !== 'ImportNamespaceSpecifier' && !isTypeOnly(specifier)
+const matchesValueBinding = (specifier: Specifier): boolean => {
+  return specifier.type !== 'ImportNamespaceSpecifier' && !importsTypeOnly(specifier)
 }
 
 const importedName = (specifier: Specifier): string => {
@@ -56,7 +56,7 @@ const importedName = (specifier: Specifier): string => {
 }
 
 /** Whether a scope between `reference` and the module scope declares its own `name`. */
-const isShadowedAt = (reference: Scope.Reference, name: string): boolean => {
+const hasShadowAt = (reference: Scope.Reference, name: string): boolean => {
   let scope: Scope.Scope | null = reference.from
 
   while (scope !== null && scope.type !== 'module' && scope.type !== 'global') {
@@ -71,13 +71,13 @@ const isShadowedAt = (reference: Scope.Reference, name: string): boolean => {
 }
 
 /** JSX tag names and local re-exports cannot take a `namespace.member` form, so they block the fix. */
-const isRewritable = (reference: Scope.Reference, name: string): boolean => {
+const canRewrite = (reference: Scope.Reference, name: string): boolean => {
   const identifier = reference.identifier as EsNode & { parent?: EsNode }
 
   return (
     (identifier.type as string) !== 'JSXIdentifier' &&
     identifier.parent?.type !== 'ExportSpecifier' &&
-    !isShadowedAt(reference, name)
+    !hasShadowAt(reference, name)
   )
 }
 
@@ -105,7 +105,7 @@ const rewriteBindings = (
   })
 
   const allRewritable = references.every(({ reference }) => {
-    return isRewritable(reference, name)
+    return canRewrite(reference, name)
   })
 
   if (!allRewritable) {
@@ -118,7 +118,7 @@ const rewriteBindings = (
 }
 
 const typeImportLine = (declaration: ImportDeclaration, sourceCode: SourceCode): string | null => {
-  const names = declaration.specifiers.filter(isTypeOnly).map((specifier) => {
+  const names = declaration.specifiers.filter(importsTypeOnly).map((specifier) => {
     return sourceCode.getText(specifier).replace(/^type\s+/, '')
   })
 
@@ -135,7 +135,7 @@ const lineRange = (declaration: ImportDeclaration, sourceCode: SourceCode): [num
 }
 
 /** Whether `name` is bound at module level by anything other than `except`. */
-const isNameTaken = (sourceCode: SourceCode, program: Program, name: string, except?: EsNode): boolean => {
+const hasTakenName = (sourceCode: SourceCode, program: Program, name: string, except?: EsNode): boolean => {
   const moduleScope = sourceCode.getScope(program).childScopes.find((scope) => {
     return scope.type === 'module'
   })
@@ -195,7 +195,7 @@ const reportNamedImports = (
   const { context, sourceCode, source, name } = ctx
 
   const bindings = offending.flatMap((declaration) => {
-    return declaration.specifiers.filter(isValueBinding).map((specifier) => {
+    return declaration.specifiers.filter(matchesValueBinding).map((specifier) => {
       return { variable: sourceCode.getDeclaredVariables(specifier)[0]!, member: importedName(specifier) }
     })
   })
@@ -252,12 +252,12 @@ const checkGroup = (ctx: GroupContext, program: Program): void => {
     return specifier !== correct
   })
 
-  const nameTaken = isNameTaken(ctx.sourceCode, program, ctx.name, correct)
+  const nameTaken = hasTakenName(ctx.sourceCode, program, ctx.name, correct)
 
   reportWrongNamespaces({ ...ctx, canFix: ctx.canFix && correct === undefined && !nameTaken }, wrong)
 
   const offending = ctx.group.filter((declaration) => {
-    return declaration.specifiers.some(isValueBinding)
+    return declaration.specifiers.some(matchesValueBinding)
   })
 
   if (offending.length > 0) {
@@ -314,8 +314,8 @@ export const servicesNamespaceImport: Rule.RuleModule = {
 
     if (
       BARREL_FILE.test(filename) ||
-      !isInScope(filename, options.paths ?? [], options.ignore ?? []) ||
-      !isUiPackageFile(filename)
+      !liesInScope(filename, options.paths ?? [], options.ignore ?? []) ||
+      !matchesUiPackageFile(filename)
     ) {
       return {}
     }
@@ -324,7 +324,11 @@ export const servicesNamespaceImport: Rule.RuleModule = {
 
     return {
       ImportDeclaration(node) {
-        if (!isTypeOnly(node) && typeof node.source.value === 'string' && SERVICES_SPECIFIER.test(node.source.value)) {
+        if (
+          !importsTypeOnly(node) &&
+          typeof node.source.value === 'string' &&
+          SERVICES_SPECIFIER.test(node.source.value)
+        ) {
           declarations.push(node)
         }
       },

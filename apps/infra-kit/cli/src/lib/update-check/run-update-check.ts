@@ -18,7 +18,7 @@ import { PACKAGE_NAME, defaultLazyNpmRoot, detectInstallManager, safeRealpath } 
 import { installChildEnv } from './install-env'
 import { acquireUpdateLock } from './lock'
 import { fetchLatestVersion } from './registry'
-import { isNewerVersion } from './semver'
+import { hasNewerVersion } from './semver'
 import { startAutoSetup } from './start-auto-setup'
 import type { StartAutoSetupDeps } from './start-auto-setup'
 import { writeUpdateCache } from './update-cache'
@@ -45,7 +45,7 @@ export interface RunUpdateCheckDeps extends UpdatePluginDeps {
   nowMs?: number
   fetchLatest?: (env: NodeJS.ProcessEnv) => Promise<string | null>
   writeCache?: typeof writeUpdateCache
-  isProcessAlive?: (pid: number) => boolean
+  hasRunningProcess?: (pid: number) => boolean
   sleep?: (ms: number) => Promise<void>
   /** Monotonic-ish source for the parent-wait deadline. Injected so the timeout is testable without real time. */
   clock?: () => number
@@ -132,17 +132,17 @@ const defaultSleep = (ms: number): Promise<void> => {
  */
 const waitForParentExit = async (
   parentPid: number,
-  deps: Required<Pick<RunUpdateCheckDeps, 'isProcessAlive' | 'sleep' | 'clock'>>,
+  deps: Required<Pick<RunUpdateCheckDeps, 'hasRunningProcess' | 'sleep' | 'clock'>>,
 ): Promise<boolean> => {
   const deadline = deps.clock() + PARENT_WAIT_TIMEOUT_MS
 
   while (deps.clock() < deadline) {
-    if (!deps.isProcessAlive(parentPid)) return true
+    if (!deps.hasRunningProcess(parentPid)) return true
 
     await deps.sleep(PARENT_POLL_INTERVAL_MS)
   }
 
-  return !deps.isProcessAlive(parentPid)
+  return !deps.hasRunningProcess(parentPid)
 }
 
 export type UpdateCheckOutcome =
@@ -241,7 +241,7 @@ export const runUpdateCheck = async (currentVersion: string, deps: RunUpdateChec
 // CLI N — skills citing tool names that server does not serve, a `doctor` that fails on a key that is
 // meant to be absent, and a `setup` that re-adds it to a tracked `.mcp.json`.
 export const pluginStepWithheld = (latestVersion: string | null, currentVersion: string): boolean => {
-  return latestVersion !== null && isNewerVersion(latestVersion, currentVersion)
+  return latestVersion !== null && hasNewerVersion(latestVersion, currentVersion)
 }
 
 /**
@@ -277,7 +277,7 @@ const runUpdateCheckLocked = async (currentVersion: string, deps: RunUpdateCheck
   const nowMs = deps.nowMs ?? Date.now()
   const fetchLatest = deps.fetchLatest ?? fetchLatestVersion
   const writeCache = deps.writeCache ?? writeUpdateCache
-  const isProcessAlive = deps.isProcessAlive ?? defaultIsProcessAlive
+  const hasRunningProcess = deps.hasRunningProcess ?? defaultIsProcessAlive
   const sleep = deps.sleep ?? defaultSleep
   const clock = deps.clock ?? Date.now
   const lazyNpmRoot = deps.lazyNpmRoot ?? defaultLazyNpmRoot
@@ -293,7 +293,7 @@ const runUpdateCheckLocked = async (currentVersion: string, deps: RunUpdateCheck
     outcome: UpdateCheckOutcome,
     cache: Omit<UpdateCache, 'lastCheckMs' | 'outcome'>,
   ): UpdateCheckOutcome => {
-    // `outcome` is recorded on EVERY write: it is what lets a reader (human or `isStale`) tell a settled
+    // `outcome` is recorded on EVERY write: it is what lets a reader (human or `hasStaleLock`) tell a settled
     // `installed`/`up-to-date` from a transient `fetch-failed`, all of which otherwise write an identical
     // `{latestVersion:null}`. See `UpdateCache.outcome`.
     writeCache({ lastCheckMs: nowMs, ...cache, outcome })
@@ -302,7 +302,7 @@ const runUpdateCheckLocked = async (currentVersion: string, deps: RunUpdateCheck
   }
 
   if (latestVersion === null) return finish('fetch-failed', { latestVersion: null, updateCommand: null })
-  if (!isNewerVersion(latestVersion, currentVersion))
+  if (!hasNewerVersion(latestVersion, currentVersion))
     return finish('up-to-date', { latestVersion, updateCommand: null })
 
   // `lazyNpmRoot` is what makes the COMMON case work: a plain `npm i -g infra-kit` leaves no
@@ -344,7 +344,7 @@ const runUpdateCheckLocked = async (currentVersion: string, deps: RunUpdateCheck
   // rather than looking like a settled result. It does not shorten the next window — see CHECK_INTERVAL_MS.
   writeCache({ lastCheckMs: nowMs, latestVersion, updateCommand: null, outcome: 'installing' })
 
-  const parentGone = await waitForParentExit(deps.parentPid, { isProcessAlive, sleep, clock })
+  const parentGone = await waitForParentExit(deps.parentPid, { hasRunningProcess, sleep, clock })
 
   // A long-lived parent (`infra-kit dev`) outlasted the wait. Stay silent and retry next window.
   if (!parentGone) return finish('parent-still-running', { latestVersion, updateCommand: null })

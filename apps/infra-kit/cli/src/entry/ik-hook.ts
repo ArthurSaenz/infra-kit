@@ -8,7 +8,7 @@ import { readSync } from 'node:fs'
 import process from 'node:process'
 
 import { parseEvent } from 'src/lib/claude-hooks/event'
-import { LANE_NAMES, isLaneName, laneSpec } from 'src/lib/claude-hooks/lane-table'
+import { LANE_NAMES, laneSpec, matchesLaneName } from 'src/lib/claude-hooks/lane-table'
 import type { LaneName } from 'src/lib/claude-hooks/lane-table'
 import { renderClosed, renderOpen } from 'src/lib/claude-hooks/verdict'
 import type { HookOutput, LaneModule } from 'src/lib/claude-hooks/verdict'
@@ -88,7 +88,7 @@ const main = async (argv: readonly string[]): Promise<number> => {
 
   const lane = argv[0]
 
-  if (argv.length !== 1 || lane === undefined || !isLaneName(lane)) {
+  if (argv.length !== 1 || lane === undefined || !matchesLaneName(lane)) {
     process.stderr.write(lane === undefined || argv.length !== 1 ? USAGE : `ik-hook: unknown lane "${lane}"\n${USAGE}`)
 
     return EXIT_USAGE

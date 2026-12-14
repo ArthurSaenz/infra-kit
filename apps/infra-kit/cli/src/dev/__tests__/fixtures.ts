@@ -425,7 +425,7 @@ export const FAKE_PORTLESS_BIN = '/Users/dev/My Projects/repo/node_modules/portl
  */
 export interface FakeProxyOptions {
   /**
-   * What {@link PortlessDriver.isServiceInstalled} reports when `daemonOk` says the daemon is down. Defaults
+   * What {@link PortlessDriver.hasInstalledService} reports when `daemonOk` says the daemon is down. Defaults
    * to `'no'` — the historical fake behaved as "never installed", and ensureProxy's tests that pre-date the
    * W5 classification assert exactly that message shape.
    */
@@ -456,10 +456,10 @@ export const makeFakeProxy = (
     binPath: () => {
       return available ? FAKE_PORTLESS_BIN : null
     },
-    isAvailable: () => {
+    hasAvailability: () => {
       return Promise.resolve(available)
     },
-    isProxyServing: (port) => {
+    hasServingProxy: (port) => {
       ensuredPorts.push(port)
 
       return Promise.resolve(available && daemonOk(port))
@@ -477,7 +477,7 @@ export const makeFakeProxy = (
 
       return Promise.resolve(outcome)
     },
-    isServiceInstalled: () => {
+    hasInstalledService: () => {
       return serviceInstalled
     },
     registerAlias: (name, port) => {

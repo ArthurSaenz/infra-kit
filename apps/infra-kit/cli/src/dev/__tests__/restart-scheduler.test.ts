@@ -16,7 +16,7 @@ const harness = (): {
 
   const scheduler = new RestartScheduler({
     debounceMs: DEBOUNCE_MS,
-    isStopped: () => {
+    hasStopped: () => {
       return stopped
     },
     onError: (key, error) => {
@@ -66,12 +66,12 @@ describe('restartScheduler', () => {
     scheduler.schedule('shop', 'shop.js', record(runs, 'shop'))
     scheduler.scheduleAll(['shop', 'blog'], 'lib.js', record(runs, 'all'))
 
-    expect(scheduler.isAllPending()).toBe(true)
+    expect(scheduler.hasAllPending()).toBe(true)
 
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     expect(runs).toEqual([['all', ['lib.js', 'shop.js']]])
-    expect(scheduler.isAllPending()).toBe(false)
+    expect(scheduler.hasAllPending()).toBe(false)
   })
 
   it('runs nothing after clear, and nothing once stopped', async () => {

@@ -5,7 +5,7 @@ import {
   collectOwnReturnArguments,
   getComponentFunction,
   getComponentName,
-  isComponent,
+  matchesComponent,
   unwrapExport,
 } from '../../utils/component'
 import type { ComponentFunction } from '../../utils/component'
@@ -27,7 +27,7 @@ const ANONYMOUS_NAME = 'component'
 
 type VisitorKeys = SourceCode.VisitorKeys
 
-const isNode = (value: unknown): value is ESTree.Node => {
+const hasNodeShape = (value: unknown): value is ESTree.Node => {
   return typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string'
 }
 
@@ -46,8 +46,8 @@ const childNodes = (node: ESTree.Node, visitorKeys: VisitorKeys): ESTree.Node[] 
     const value = (node as unknown as Record<string, unknown>)[key]
 
     if (Array.isArray(value)) {
-      children.push(...value.filter(isNode))
-    } else if (isNode(value)) {
+      children.push(...value.filter(hasNodeShape))
+    } else if (hasNodeShape(value)) {
       children.push(value)
     }
   }
@@ -156,7 +156,7 @@ const largestBlock = (root: ESTree.Node, visitorKeys: VisitorKeys): LargestBlock
 /** The component function(s) declared by a single top-level declaration. */
 const componentFunctionsIn = (declaration: ESTree.Node): ComponentFunction[] => {
   if (declaration.type === 'FunctionDeclaration') {
-    return isComponent(declaration) ? [declaration] : []
+    return matchesComponent(declaration) ? [declaration] : []
   }
 
   if (declaration.type === 'VariableDeclaration') {
@@ -165,14 +165,14 @@ const componentFunctionsIn = (declaration: ESTree.Node): ComponentFunction[] => 
         return getComponentFunction(declarator.init)
       })
       .filter((fn): fn is ComponentFunction => {
-        return fn !== null && isComponent(fn)
+        return fn !== null && matchesComponent(fn)
       })
   }
 
   // e.g. `export default memo(() => …)`.
   const fn = getComponentFunction(declaration)
 
-  return fn && isComponent(fn) ? [fn] : []
+  return fn && matchesComponent(fn) ? [fn] : []
 }
 
 /**

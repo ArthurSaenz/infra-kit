@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   detectInstallManager,
   formatUpdateCommand,
-  isGlobalInstall,
-  isLocalNodeModulesInstall,
+  hasGlobalInstall,
+  hasLocalNodeModulesInstall,
   shouldWarnLocalInstall,
 } from 'src/lib/install-manager'
 import type { DetectInstallManagerInput, InstallManagerInfo, RealpathFn } from 'src/lib/install-manager'
@@ -454,23 +454,23 @@ describe('formatUpdateCommand', () => {
   })
 })
 
-describe('isLocalNodeModulesInstall', () => {
+describe('hasLocalNodeModulesInstall', () => {
   it('is true for a project-local install under the cwd', () => {
-    expect(isLocalNodeModulesInstall('/repo/node_modules/infra-kit/dist/cli.js', '/repo', identity)).toBe(true)
+    expect(hasLocalNodeModulesInstall('/repo/node_modules/infra-kit/dist/cli.js', '/repo', identity)).toBe(true)
   })
 
   it('is false for a global pnpm root — it also contains a node_modules segment, only the cwd separates them', () => {
     const globalRoot = '/Users/x/Library/pnpm/global/5/node_modules/infra-kit/dist/cli.js'
 
-    expect(isLocalNodeModulesInstall(globalRoot, '/repo', identity)).toBe(false)
+    expect(hasLocalNodeModulesInstall(globalRoot, '/repo', identity)).toBe(false)
   })
 
   it('is false for a workspace symlink whose realpath escapes node_modules entirely', () => {
-    expect(isLocalNodeModulesInstall('/repo/apps/infra-kit/cli/dist/cli.js', '/repo', identity)).toBe(false)
+    expect(hasLocalNodeModulesInstall('/repo/apps/infra-kit/cli/dist/cli.js', '/repo', identity)).toBe(false)
   })
 
   it('is false for a `node_modules_backup` segment — substring matching would wrongly fire here', () => {
-    expect(isLocalNodeModulesInstall('/repo/node_modules_backup/infra-kit/dist/cli.js', '/repo', identity)).toBe(false)
+    expect(hasLocalNodeModulesInstall('/repo/node_modules_backup/infra-kit/dist/cli.js', '/repo', identity)).toBe(false)
   })
 
   it('fires for a symlinked cwd — the advisory must not go silent just because cwd is unresolved', () => {
@@ -478,13 +478,13 @@ describe('isLocalNodeModulesInstall', () => {
       return dir.startsWith('/link/') ? dir.replace('/link/', '/real/') : dir
     }
 
-    expect(isLocalNodeModulesInstall('/real/repo/node_modules/infra-kit/dist/cli.js', '/link/repo', resolveLink)).toBe(
+    expect(hasLocalNodeModulesInstall('/real/repo/node_modules/infra-kit/dist/cli.js', '/link/repo', resolveLink)).toBe(
       true,
     )
   })
 })
 
-describe('isGlobalInstall', () => {
+describe('hasGlobalInstall', () => {
   const HOME = '/Users/x'
   const PNPM_HOME = `${HOME}/Library/pnpm`
   const PNPM_GLOBAL_DIR = `${PNPM_HOME}/global/v11/8a83-1`
@@ -590,7 +590,7 @@ describe('isGlobalInstall', () => {
   ]
 
   it.each(globalCases)('$name', ({ selfRealPath, env = {}, home = HOME, present = [], expected }) => {
-    expect(isGlobalInstall({ selfRealPath, env, realpath: identity, home, exists: diskWith(...present) })).toBe(
+    expect(hasGlobalInstall({ selfRealPath, env, realpath: identity, home, exists: diskWith(...present) })).toBe(
       expected,
     )
   })
@@ -598,7 +598,7 @@ describe('isGlobalInstall', () => {
   it('walks from the OUTERMOST node_modules, not the innermost — pnpm nests two', () => {
     const exists = vi.fn(diskWith())
 
-    isGlobalInstall({ selfRealPath: PNPM_GLOBAL_SELF, env: { PNPM_HOME }, realpath: identity, home: HOME, exists })
+    hasGlobalInstall({ selfRealPath: PNPM_GLOBAL_SELF, env: { PNPM_HOME }, realpath: identity, home: HOME, exists })
 
     const inspected = exists.mock.calls.map(([p]) => {
       return p
@@ -621,7 +621,7 @@ describe('isGlobalInstall', () => {
     const self = '/real/home/Library/pnpm/global/v11/8a83-1/node_modules/infra-kit/dist/cli.js'
 
     expect(
-      isGlobalInstall({
+      hasGlobalInstall({
         selfRealPath: self,
         env: { PNPM_HOME: '/real/home/Library/pnpm' },
         realpath: resolveLink,
@@ -648,10 +648,10 @@ describe('isGlobalInstall', () => {
       // PNPM_HOME = tmp makes the manager verdict pass, so only the walk decides.
       const input = { selfRealPath: self, env: { PNPM_HOME: tmp }, realpath: identity, home: tmp, exists: existsSync }
 
-      expect(isGlobalInstall(input)).toBe(false)
+      expect(hasGlobalInstall(input)).toBe(false)
 
       rmSync(path.join(repo, '.git'))
-      expect(isGlobalInstall(input)).toBe(true)
+      expect(hasGlobalInstall(input)).toBe(true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }
@@ -663,7 +663,7 @@ describe('isGlobalInstall', () => {
     }
 
     expect(
-      isGlobalInstall({ selfRealPath: PNPM_GLOBAL_SELF, env: { PNPM_HOME }, realpath: identity, home: HOME, exists }),
+      hasGlobalInstall({ selfRealPath: PNPM_GLOBAL_SELF, env: { PNPM_HOME }, realpath: identity, home: HOME, exists }),
     ).toBe(false)
   })
 })

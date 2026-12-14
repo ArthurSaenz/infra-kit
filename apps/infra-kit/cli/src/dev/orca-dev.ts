@@ -10,7 +10,7 @@
 import * as path from 'node:path'
 import process from 'node:process'
 
-import { findOrcaRepo, isOrcaWorktreeListed, probeOrca, runOrca } from 'src/integrations/orca'
+import { findOrcaRepo, hasOrcaWorktreeListing, probeOrca, runOrca } from 'src/integrations/orca'
 import type { OrcaTerminalCreateResult, OrcaTerminalSplitResult } from 'src/integrations/orca'
 import { getMainRepoRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
@@ -96,7 +96,7 @@ const findOrcaFallback = async (mainRepoRoot: string, root: string): Promise<str
     return `${repo} is not registered in Orca — run \`infra-kit worktrees add\` once, it offers to register it`
   }
 
-  if (!(await isOrcaWorktreeListed(mainRepoRoot, root))) {
+  if (!(await hasOrcaWorktreeListing(mainRepoRoot, root))) {
     return `this worktree is hidden in Orca's sidebar — open Orca → ${repo} → "hidden worktrees" → Show`
   }
 

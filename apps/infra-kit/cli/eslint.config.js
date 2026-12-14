@@ -212,6 +212,18 @@ const noStoriesInAtlasPage = {
  * Byte copies of every shipped hooks launcher. Their sha256 is pinned (`released-revisions.ts`), and
  * repos run exactly these bytes, so a lint fix would turn the copy into a launcher nobody runs.
  */
+/**
+ * Node owns these names: `fs.Stats#isFile`, `fs.Stats#isSymbolicLink` and `ReadStream#isPaused`. The
+ * injected fs and stdin seams declare them so a real Node object satisfies the seam. The option object
+ * replaces the base config's, so it repeats the base's `isRecording`.
+ */
+const nodeOwnedIsNames = {
+  files: ['**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'],
+  rules: {
+    '@wl/no-is-function-prefix': ['error', { allow: ['isRecording', 'isFile', 'isSymbolicLink', 'isPaused'] }],
+  },
+}
+
 const releasedLaunchersAreFrozen = {
   ignores: ['src/lib/claude-hooks/__tests__/__fixtures__/launchers/*.mjs'],
 }
@@ -226,6 +238,7 @@ export default config().then((base) => {
     layerBoundary,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
+    nodeOwnedIsNames,
     releasedLaunchersAreFrozen,
   ]
 })

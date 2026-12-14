@@ -8,7 +8,7 @@ import {
   ENV_LOAD_ROOT_FILE,
   INFRA_KIT_SESSION_VAR,
   getSessionCacheDir,
-  isInEnvLoadScope,
+  liesInEnvLoadScope,
   parseUnsetNamesFromEnvFile,
   parseVarsFromEnvFile,
 } from 'src/lib/constants'
@@ -112,7 +112,8 @@ const chooseSourcedFile = (dir: string): SourcedFile => {
   // zshenv: `! clear -nt load` — a tie goes to the load file.
   if (load && !(clear && clear.mtimeMs > load.mtimeMs)) {
     // Out of scope applies nothing, the clear file included: this session's env is another repo's.
-    if (!isInEnvLoadScope(path.join(dir, ENV_LOAD_ROOT_FILE), process.cwd())) return { kind: 'none', signature: 'none' }
+    if (!liesInEnvLoadScope(path.join(dir, ENV_LOAD_ROOT_FILE), process.cwd()))
+      return { kind: 'none', signature: 'none' }
 
     return { kind: 'load', file: loadPath, signature: `load:${load.ino}:${load.mtimeMs}:${load.size}` }
   }

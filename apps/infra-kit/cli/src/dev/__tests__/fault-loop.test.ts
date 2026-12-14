@@ -165,8 +165,8 @@ const makeHarness = (options: { withLiveness: boolean }): Harness => {
       state.faults += 1
       runner.reportFault(formatFault(event, error))
     },
-    isTerminalDead:
-      liveness?.isDead ??
+    hasDeadTerminal:
+      liveness?.hasDied ??
       ((): boolean => {
         return false
       }),
@@ -260,7 +260,7 @@ describe('the fault loop (the 455 GB incident)', () => {
     // the loop is gone. Not "fewer faults" — no second fault at all.
     expect(h.faults).toBe(1)
     expect(h.budgetBlown()).toBe(false)
-    expect(h.liveness?.isDead()).toBe(true)
+    expect(h.liveness?.hasDied()).toBe(true)
     expect(h.fatals).toEqual(['stdio unwritable: stdout EIO'])
     expect(h.logBytes()).toBeLessThan(100_000)
   })

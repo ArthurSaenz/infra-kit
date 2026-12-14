@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isNewerVersion, parseSemver } from '../semver'
+import { hasNewerVersion, parseSemver } from '../semver'
 
 describe('parseSemver', () => {
   it('parses a bare release', () => {
@@ -33,7 +33,7 @@ describe('parseSemver', () => {
     '9.9.9+a+b',
   ])('returns null for a suffix outside the semver charset: %o', (input) => {
     expect(parseSemver(input)).toBeNull()
-    expect(isNewerVersion(input, '0.1.0')).toBe(false)
+    expect(hasNewerVersion(input, '0.1.0')).toBe(false)
   })
 
   it('never produces NaN, the failure mode of version-utils.parseVersion on bare versions', () => {
@@ -42,11 +42,11 @@ describe('parseSemver', () => {
   })
 })
 
-describe('isNewerVersion', () => {
+describe('hasNewerVersion', () => {
   it('compares patch numerically, not lexically', () => {
     // The load-bearing case: string compare puts '0.1.9' after '0.1.130' and pins users forever.
-    expect(isNewerVersion('0.1.130', '0.1.9')).toBe(true)
-    expect(isNewerVersion('0.1.9', '0.1.130')).toBe(false)
+    expect(hasNewerVersion('0.1.130', '0.1.9')).toBe(true)
+    expect(hasNewerVersion('0.1.9', '0.1.130')).toBe(false)
   })
 
   it.each([
@@ -54,24 +54,24 @@ describe('isNewerVersion', () => {
     ['0.2.0', '0.1.999', true],
     ['1.0.0', '1.0.0', false],
     ['0.9.9', '1.0.0', false],
-  ] as const)('isNewerVersion(%s, %s) === %s', (latest, current, expected) => {
-    expect(isNewerVersion(latest, current)).toBe(expected)
+  ] as const)('hasNewerVersion(%s, %s) === %s', (latest, current, expected) => {
+    expect(hasNewerVersion(latest, current)).toBe(expected)
   })
 
   it('ranks a final release above its own prereleases', () => {
-    expect(isNewerVersion('1.0.0', '1.0.0-rc.1')).toBe(true)
-    expect(isNewerVersion('1.0.0-rc.1', '1.0.0')).toBe(false)
+    expect(hasNewerVersion('1.0.0', '1.0.0-rc.1')).toBe(true)
+    expect(hasNewerVersion('1.0.0-rc.1', '1.0.0')).toBe(false)
   })
 
   it('orders prerelease identifiers per semver precedence', () => {
-    expect(isNewerVersion('1.0.0-rc.2', '1.0.0-rc.1')).toBe(true)
-    expect(isNewerVersion('1.0.0-rc.10', '1.0.0-rc.9')).toBe(true)
-    expect(isNewerVersion('1.0.0-rc.1', '1.0.0-rc')).toBe(true)
-    expect(isNewerVersion('1.0.0-beta', '1.0.0-alpha')).toBe(true)
+    expect(hasNewerVersion('1.0.0-rc.2', '1.0.0-rc.1')).toBe(true)
+    expect(hasNewerVersion('1.0.0-rc.10', '1.0.0-rc.9')).toBe(true)
+    expect(hasNewerVersion('1.0.0-rc.1', '1.0.0-rc')).toBe(true)
+    expect(hasNewerVersion('1.0.0-beta', '1.0.0-alpha')).toBe(true)
   })
 
   it('ignores build metadata', () => {
-    expect(isNewerVersion('1.0.0+b', '1.0.0+a')).toBe(false)
+    expect(hasNewerVersion('1.0.0+b', '1.0.0+a')).toBe(false)
   })
 
   it.each([
@@ -80,6 +80,6 @@ describe('isNewerVersion', () => {
     ['', ''],
   ])('never reports an update when input is unparsable (%o, %o)', (latest, current) => {
     // A garbled registry body must read as "no update", never as "install NaN".
-    expect(isNewerVersion(latest, current)).toBe(false)
+    expect(hasNewerVersion(latest, current)).toBe(false)
   })
 })

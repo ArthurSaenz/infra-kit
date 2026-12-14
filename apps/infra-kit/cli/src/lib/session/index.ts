@@ -9,9 +9,9 @@ export type { PauseContext, PauseKey, PauseStdin, PostRunPauseDeps } from './pos
 export {
   addSessionSummary,
   captureSessionReportPath,
-  isSessionChild,
   newReportPath,
   readAndUnlinkReport,
+  runsAsSessionChild,
   SESSION_REPORT_ENV,
   writeSessionReport,
 } from './report'

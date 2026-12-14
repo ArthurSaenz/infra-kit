@@ -6,8 +6,8 @@ import {
   ATLAS_PLUGIN_FLOOR,
   HELPER_PACKAGES,
   assertHelperVersionFloor,
-  isBelowVersion,
-  isSourceCheckout,
+  hasSourceCheckout,
+  hasVersionBelow,
   resolveAtlasPluginGate,
   resolveVitePluginVersion,
 } from 'src/dev/helper-version-floor'
@@ -112,14 +112,14 @@ const makeRepo = (spec: HelperSpec): string => {
   return root
 }
 
-describe('isBelowVersion', () => {
+describe('hasVersionBelow', () => {
   it('orders numerically, not lexically (0.1.9 < 0.1.132 — a string compare gets this backwards)', () => {
-    expect(isBelowVersion('0.1.9', '0.1.132')).toBe(true)
-    expect(isBelowVersion('0.1.131', '0.1.132')).toBe(true)
-    expect(isBelowVersion('0.1.132', '0.1.132')).toBe(false)
-    expect(isBelowVersion('0.1.133', '0.1.132')).toBe(false)
-    expect(isBelowVersion('0.2.0', '0.1.132')).toBe(false)
-    expect(isBelowVersion('1.0.0', '0.1.132')).toBe(false)
+    expect(hasVersionBelow('0.1.9', '0.1.132')).toBe(true)
+    expect(hasVersionBelow('0.1.131', '0.1.132')).toBe(true)
+    expect(hasVersionBelow('0.1.132', '0.1.132')).toBe(false)
+    expect(hasVersionBelow('0.1.133', '0.1.132')).toBe(false)
+    expect(hasVersionBelow('0.2.0', '0.1.132')).toBe(false)
+    expect(hasVersionBelow('1.0.0', '0.1.132')).toBe(false)
   })
 })
 
@@ -273,7 +273,7 @@ describe('atlas plugin gate', () => {
     const root = makeRepo({ nested: { declares: [PLUGIN] } })
     const external = linkFromOutsideRepo(root, '0.46.0')
 
-    expect(isSourceCheckout(path.join(uiOf(root), 'node_modules', '@slip-stream-kit', 'vite'))).toBe(true)
+    expect(hasSourceCheckout(path.join(uiOf(root), 'node_modules', '@slip-stream-kit', 'vite'))).toBe(true)
     expect(resolveVitePluginVersion(root, uiOf(root))?.version).toBe('0.46.0')
     expect(resolveAtlasPluginGate(root, uiOf(root))).toEqual({ current: true })
     // The floor guard keeps its old reading of the same tree: not in this repo, so it is checked and refused.
@@ -286,7 +286,7 @@ describe('atlas plugin gate', () => {
   it('is not a source checkout when installed under node_modules', () => {
     const root = makeRepo({ installed: { [PLUGIN]: '0.46.0' } })
 
-    expect(isSourceCheckout(path.join(root, 'node_modules', '@slip-stream-kit', 'vite'))).toBe(false)
+    expect(hasSourceCheckout(path.join(root, 'node_modules', '@slip-stream-kit', 'vite'))).toBe(false)
   })
 
   it('answers with the update line for an installed 0.46.0, with -w when the root declares it', () => {

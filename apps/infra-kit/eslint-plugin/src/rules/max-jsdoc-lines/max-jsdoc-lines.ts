@@ -27,7 +27,7 @@ const DEFAULT_MAX_EXAMPLE_LINES = 10
 const DEFAULT_EXEMPT_TAGS = ['fileoverview', 'module', 'packageDocumentation']
 
 /** A JSDoc block: the house idiom, shared verbatim with `require-jsdoc-example`. */
-const isJsdocBlock = (comment: ESTree.Comment): boolean => {
+const matchesJsdocBlock = (comment: ESTree.Comment): boolean => {
   return comment.type === 'Block' && comment.value.startsWith('*')
 }
 
@@ -175,7 +175,7 @@ export const maxJsdocLines: Rule.RuleModule = {
         // exactly how `jsdoc/match-description` ends up not covering `type`/`interface`. It also
         // avoids `SourceCode#getJSDocComment`, which ESLint 10 removed outright.
         for (const comment of sourceCode.getAllComments()) {
-          if (!isJsdocBlock(comment) || !comment.loc || !comment.range) {
+          if (!matchesJsdocBlock(comment) || !comment.loc || !comment.range) {
             continue
           }
 

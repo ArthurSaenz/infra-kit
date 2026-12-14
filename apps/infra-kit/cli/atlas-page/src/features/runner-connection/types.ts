@@ -21,7 +21,7 @@ export type PollFetch = (
 ) => Promise<PollResponse>
 
 export interface VisibilitySource {
-  isHidden: () => boolean
+  hasHiddenDocument: () => boolean
   /** Returns the unsubscribe. */
   subscribe: (onChange: () => void) => () => void
 }

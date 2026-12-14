@@ -37,7 +37,7 @@ const probe = (target: ProbeTarget): Promise<ProbeOutcome> => {
 }
 
 /** The header vite's HMR client sends. A server that answers it with 204 IS a vite dev server. */
-const isVitePing = (req: http.IncomingMessage): boolean => {
+const matchesVitePing = (req: http.IncomingMessage): boolean => {
   return req.headers.accept === 'text/x-vite-ping'
 }
 
@@ -91,7 +91,7 @@ const startServer = async (handler: http.RequestListener): Promise<TestServer> =
 
 /** A vite stand-in: 204 on the ping header, `200 text/html` on anything else (vite's `htmlFallback`). */
 const viteLike: http.RequestListener = (req, res) => {
-  if (isVitePing(req)) {
+  if (matchesVitePing(req)) {
     res.writeHead(204).end()
 
     return
@@ -169,7 +169,7 @@ describe('defaultHealthProbe — a frontend (vite’s HMR ping)', () => {
 
         return
       }
-      if (req.url === '/app/' && isVitePing(req)) {
+      if (req.url === '/app/' && matchesVitePing(req)) {
         res.writeHead(204).end()
 
         return

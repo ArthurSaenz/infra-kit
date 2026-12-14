@@ -14,7 +14,7 @@ import process from 'node:process'
 import { z } from 'zod'
 
 import { resolveGitRoot } from 'src/lib/init/agent-files'
-import { isWithin, safeRealpath } from 'src/lib/install-manager'
+import { liesWithin, safeRealpath } from 'src/lib/install-manager'
 import { tildify } from 'src/lib/path-display'
 
 import {
@@ -74,7 +74,7 @@ export interface ServiceTargetDeps {
    */
   nodeVersionOf?: (node: string) => NodeVersionProbe
   /** The boot hook's global-install gate: `false` turns the node row into a skip, never into a verdict. */
-  isGlobal?: () => boolean
+  hasGlobalBinary?: () => boolean
   /** The reads behind `~/.infra-kit/node` and its sidecar — an object seam, since `vi.spyOn` cannot intercept named fs imports. */
   nodeFs?: PortlessNodeFs
 }
@@ -189,7 +189,7 @@ export interface ServiceTargetSeams extends Required<ServiceInstallSeams> {
   version: string
   arch: string
   nodeVersionOf: NonNullable<ServiceTargetDeps['nodeVersionOf']>
-  isGlobal: NonNullable<ServiceTargetDeps['isGlobal']>
+  isGlobal: NonNullable<ServiceTargetDeps['hasGlobalBinary']>
   nodeFs: PortlessNodeFs
   stableNodeSidecar: PortlessNodeSidecar | null
   bin: string
@@ -213,7 +213,7 @@ const resolveServiceTargetSeams = (deps: ServiceTargetDeps, bin: string): Servic
     arch: deps.arch ?? process.arch,
     nodeVersionOf: deps.nodeVersionOf ?? defaultNodeVersionOf,
     // The boot hook's own gate, so doctor and the writer can never disagree about what "global" means.
-    isGlobal: deps.isGlobal ?? realPortlessStableDeps().node.isGlobal,
+    isGlobal: deps.hasGlobalBinary ?? realPortlessStableDeps().node.hasGlobalBinary,
     nodeFs: deps.nodeFs ?? fs,
     stableNode: null,
     stableNodeSidecar: null,
@@ -434,7 +434,7 @@ const predatedTargets = (target: string, version: string, seams: ServiceTargetSe
  * Is the link's target inside the repo the user is standing in? A daemon aimed there dangles the moment
  * the worktree is removed. Containment is tested against the git toplevel, not the cwd: from
  * `<repo>/apps/x` a link into `<repo>/node_modules/portless` is just as doomed. Outside a repo the cwd
- * is the root, and `cwd = $HOME` is excluded for the same reason `isGlobalInstall` excludes it: every
+ * is the root, and `cwd = $HOME` is excluded for the same reason `hasGlobalInstall` excludes it: every
  * global layout is below `$HOME`, so from there the test would flag the correct target.
  */
 const targetInsideRepo = async (target: string, seams: ServiceTargetSeams): Promise<boolean> => {
@@ -442,7 +442,7 @@ const targetInsideRepo = async (target: string, seams: ServiceTargetSeams): Prom
 
   if (cwd === seams.realpath(seams.home)) return false
 
-  return isWithin((await seams.repoRoot()) ?? cwd, target, seams.realpath)
+  return liesWithin((await seams.repoRoot()) ?? cwd, target, seams.realpath)
 }
 
 /**

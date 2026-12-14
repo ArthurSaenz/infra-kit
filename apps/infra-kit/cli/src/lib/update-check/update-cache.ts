@@ -70,7 +70,7 @@ export interface UpdateCache {
    * The last check's terminal outcome (`installed`, `fetch-failed`, `up-to-date`, …), or absent on a
    * cache written before this field existed.
    *
-   * Diagnostic ONLY — nothing branches on it, {@link isStale} included. It earns its keep by being the
+   * Diagnostic ONLY — nothing branches on it, {@link hasStaleLock} included. It earns its keep by being the
    * one thing that makes this file legible: a successful `installed` and a failed `fetch-failed` both
    * write a byte-identical `{latestVersion:null, updateCommand:null}`, so without this the cache cannot
    * say which happened, and a silent auto-update leaves no other trace of what it did.
@@ -88,7 +88,7 @@ export const cacheFilePath = (): string => {
   return path.join(getCacheRoot(), CACHE_FILE_NAME)
 }
 
-const isStringArray = (value: unknown): value is string[] => {
+const hasStringArrayShape = (value: unknown): value is string[] => {
   return (
     Array.isArray(value) &&
     value.every((entry) => {
@@ -97,7 +97,7 @@ const isStringArray = (value: unknown): value is string[] => {
   )
 }
 
-const isPluginUpdateRecord = (value: unknown): value is PluginUpdateRecord => {
+const hasPluginUpdateRecordShape = (value: unknown): value is PluginUpdateRecord => {
   if (typeof value !== 'object' || value === null) return false
 
   const { outcome, checkedMs } = value as Partial<PluginUpdateRecord>
@@ -105,7 +105,7 @@ const isPluginUpdateRecord = (value: unknown): value is PluginUpdateRecord => {
   return typeof outcome === 'string' && typeof checkedMs === 'number' && Number.isFinite(checkedMs)
 }
 
-const isUpdateCache = (value: unknown): value is UpdateCache => {
+const hasUpdateCacheShape = (value: unknown): value is UpdateCache => {
   if (typeof value !== 'object' || value === null) return false
 
   const { lastCheckMs, latestVersion, updateCommand, outcome, plugin } = value as Partial<UpdateCache>
@@ -114,9 +114,9 @@ const isUpdateCache = (value: unknown): value is UpdateCache => {
     typeof lastCheckMs === 'number' &&
     Number.isFinite(lastCheckMs) &&
     (latestVersion === null || typeof latestVersion === 'string') &&
-    (updateCommand === null || isStringArray(updateCommand)) &&
+    (updateCommand === null || hasStringArrayShape(updateCommand)) &&
     (outcome === undefined || outcome === null || typeof outcome === 'string') &&
-    (plugin === undefined || isPluginUpdateRecord(plugin))
+    (plugin === undefined || hasPluginUpdateRecordShape(plugin))
   )
 }
 
@@ -135,7 +135,7 @@ export const readUpdateCache = (
   try {
     const parsed: unknown = JSON.parse(readFile(cacheFilePath()))
 
-    return isUpdateCache(parsed) ? parsed : null
+    return hasUpdateCacheShape(parsed) ? parsed : null
   } catch {
     return null
   }
@@ -171,7 +171,7 @@ export const writeUpdateCache = (cache: UpdateCache): void => {
  * isStale(null, 1_000) // => true
  * isStale({ lastCheckMs: 0, latestVersion: null, updateCommand: null }, CHECK_INTERVAL_MS + 1) // => true
  */
-export const isStale = (cache: UpdateCache | null, nowMs: number): boolean => {
+export const hasStaleLock = (cache: UpdateCache | null, nowMs: number): boolean => {
   if (!cache) return true
 
   const elapsed = nowMs - cache.lastCheckMs

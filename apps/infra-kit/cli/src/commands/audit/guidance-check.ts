@@ -15,7 +15,7 @@ import {
 import { buildManagedBlock, extractVersion, hasManagedBlock } from 'src/lib/managed-block'
 import type { PackageCheck } from 'src/lib/package-validator'
 import { readDeclaredPackageType } from 'src/lib/package-validator/loader'
-import { isNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/update-check/semver'
 
 import packageJson from '../../../package.json' with { type: 'json' }
 
@@ -90,7 +90,7 @@ export const compareGuidance = ({
   const blockVersion = extractVersion(actual, versionPrefix)
   const fixCommand = FIX_COMMANDS[scope]
 
-  if (blockVersion !== null && isNewerVersion(blockVersion, current)) {
+  if (blockVersion !== null && hasNewerVersion(blockVersion, current)) {
     return {
       name: GUIDANCE_DRIFT_CHECK,
       status: 'warn',
@@ -98,7 +98,7 @@ export const compareGuidance = ({
     }
   }
 
-  if (blockVersion !== null && isNewerVersion(current, blockVersion)) {
+  if (blockVersion !== null && hasNewerVersion(current, blockVersion)) {
     return {
       name: GUIDANCE_DRIFT_CHECK,
       status: 'warn',

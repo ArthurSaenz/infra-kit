@@ -1,7 +1,7 @@
 import type { Rule } from 'eslint'
 import type { Expression, Node, ObjectExpression, SpreadElement } from 'estree'
 
-import { detailsArgument, isInE2ePackage, playwrightCallKind } from '../../utils/playwright-call'
+import { detailsArgument, liesInE2ePackage, playwrightCallKind } from '../../utils/playwright-call'
 
 export interface Options {
   /** The only tags a test or describe may carry. */
@@ -64,7 +64,7 @@ export const e2eTestTags: Rule.RuleModule = {
   },
 
   create(context) {
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

@@ -45,7 +45,7 @@ export const FETCH_BUDGET_MS = 2_500
 
 const TOOL_NAME = 'release-remove'
 
-const isRecord = (value: unknown): value is Record<string, unknown> => {
+const hasRecordShape = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -149,8 +149,8 @@ export const createReleaseRemoveFormProvider = (options: { fetchBudgetMs?: numbe
     message:
       'Choose the release to remove. Nothing runs yet: the confirm gate follows, and the agent will show you the resolved arguments to approve.',
 
-    isFormable: (params: unknown): boolean => {
-      return isRecord(params) && versionAbsent(params)
+    canRenderForm: (params: unknown): boolean => {
+      return hasRecordShape(params) && versionAbsent(params)
     },
 
     // No provider-level try/catch: `refuseMissingArguments` already wraps this call, and a second
@@ -194,7 +194,7 @@ export const createReleaseRemoveFormProvider = (options: { fetchBudgetMs?: numbe
     toArgs: (content: Record<string, unknown>, params: unknown): Record<string, unknown> | null => {
       if (typeof content.version !== 'string') return null
 
-      return { ...(isRecord(params) ? params : {}), version: content.version }
+      return { ...(hasRecordShape(params) ? params : {}), version: content.version }
     },
   }
 }

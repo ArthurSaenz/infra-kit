@@ -2,7 +2,7 @@ import type { Rule } from 'eslint'
 import type * as ESTree from 'estree'
 
 import { matchesAnyGlob } from '../../utils/path-match'
-import { isInE2ePackage, playwrightCallKind, staticTitle, testStatementNames } from '../../utils/playwright-call'
+import { liesInE2ePackage, playwrightCallKind, staticTitle, testStatementNames } from '../../utils/playwright-call'
 
 export interface Options {
   /** Globs; the rule is skipped for matching files. */
@@ -25,7 +25,7 @@ interface Ranked {
   label: string
 }
 
-const isFunction = (node: ESTree.Node | undefined): boolean => {
+const matchesFunction = (node: ESTree.Node | undefined): boolean => {
   return node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression'
 }
 
@@ -34,7 +34,7 @@ const rankFor = (method: string, call: ESTree.CallExpression): number => {
     return HOOK_RANK[method]!
   }
 
-  const declaresTest = call.arguments.slice(1).some(isFunction)
+  const declaresTest = call.arguments.slice(1).some(matchesFunction)
 
   return SETUP_CALLS.has(method) || (ANNOTATION_CALLS.has(method) && !declaresTest) ? SETUP_RANK : BODY_RANK
 }
@@ -101,7 +101,7 @@ export const e2eDescribeOrder: Rule.RuleModule = {
       return {}
     }
 
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

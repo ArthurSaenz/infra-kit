@@ -91,7 +91,7 @@ export class JiraApiError extends Error {
 }
 
 /** Type guard — classification travels with the error, so callers never grep a message. */
-export const isJiraApiError = (error: unknown): error is JiraApiError => {
+export const matchesJiraApiError = (error: unknown): error is JiraApiError => {
   return error instanceof JiraApiError
 }
 

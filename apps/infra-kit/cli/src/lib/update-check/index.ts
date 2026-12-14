@@ -6,12 +6,12 @@ export { acquireUpdateLock, LOCK_FILE_NAME, LOCK_STALE_MS, lockFilePath } from '
 export { DEFAULT_REGISTRY, FETCH_TIMEOUT_MS, fetchLatestVersion, registryUrl } from './registry'
 export { PARENT_POLL_INTERVAL_MS, PARENT_WAIT_TIMEOUT_MS, pluginStepWithheld, runUpdateCheck } from './run-update-check'
 export type { RunUpdateCheckDeps, UpdateCheckOutcome } from './run-update-check'
-export { isNewerVersion, parseSemver } from './semver'
+export { hasNewerVersion, parseSemver } from './semver'
 export {
   CACHE_FILE_NAME,
   cacheFilePath,
   CHECK_INTERVAL_MS,
-  isStale,
+  hasStaleLock,
   readUpdateCache,
   writeUpdateCache,
 } from './update-cache'

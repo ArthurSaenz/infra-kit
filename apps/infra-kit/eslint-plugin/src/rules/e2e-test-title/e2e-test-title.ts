@@ -1,6 +1,6 @@
 import type { Rule } from 'eslint'
 
-import { isInE2ePackage, playwrightCallKind, staticTitle } from '../../utils/playwright-call'
+import { liesInE2ePackage, playwrightCallKind, staticTitle } from '../../utils/playwright-call'
 
 const SHOULD_PREFIX = /^should\s+/i
 
@@ -20,7 +20,7 @@ export const e2eTestTitle: Rule.RuleModule = {
   },
 
   create(context) {
-    if (!isInE2ePackage(context)) {
+    if (!liesInE2ePackage(context)) {
       return {}
     }
 

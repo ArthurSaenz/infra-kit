@@ -12,7 +12,7 @@ import {
   SERVERS_KEY,
   describeError,
   detectIndent,
-  isPlainObject,
+  hasPlainObjectShape,
   parseJson,
   readMcpFile,
 } from './mcp-registration'
@@ -74,8 +74,8 @@ const sameArgs = (a: unknown, b: string[]): boolean => {
   )
 }
 
-const isOwned = (entry: unknown): entry is JsonObject => {
-  return isPlainObject(entry) && entry.command === IK_MCP_COMMAND
+const hasOwnedShape = (entry: unknown): entry is JsonObject => {
+  return hasPlainObjectShape(entry) && entry.command === IK_MCP_COMMAND
 }
 
 /** Rewrite only the three derived fields, keeping anything else Claude Code accepts (`env`, …). */
@@ -99,7 +99,7 @@ const reconcileServers = (servers: JsonObject, proxies: McpProxies, write: boole
     const derived = deriveMcpEntry(name, spec)
     const existing = servers[name]
 
-    if (existing !== undefined && !isOwned(existing)) {
+    if (existing !== undefined && !hasOwnedShape(existing)) {
       entries.push({
         name,
         status: 'conflict',
@@ -108,7 +108,7 @@ const reconcileServers = (servers: JsonObject, proxies: McpProxies, write: boole
       continue
     }
 
-    if (isOwned(existing) && existing.type === derived.type && sameArgs(existing.args, derived.args)) {
+    if (hasOwnedShape(existing) && existing.type === derived.type && sameArgs(existing.args, derived.args)) {
       entries.push({ name, status: 'unchanged', message: '' })
       continue
     }
@@ -132,7 +132,7 @@ const reconcileServers = (servers: JsonObject, proxies: McpProxies, write: boole
 
   for (const [name, entry] of Object.entries(servers)) {
     // `hasOwn`, not `in`: a hand-written entry named `constructor` must not vanish into the prototype.
-    if (Object.hasOwn(proxies, name) || !isOwned(entry)) continue
+    if (Object.hasOwn(proxies, name) || !hasOwnedShape(entry)) continue
 
     // Reported, never removed: see the fileoverview.
     entries.push({
@@ -181,7 +181,7 @@ export const reconcileMcpProxies = ({ projectRoot, proxies, write }: ReconcileIn
   const raw = read.kind === 'raw' ? read.raw : null
   const document: unknown = raw === null ? {} : parseJson(raw)
 
-  if (!isPlainObject(document)) {
+  if (!hasPlainObjectShape(document)) {
     logger.warn(`Could not parse ${mcpPath} — left it untouched. Fix the JSON, then ${SETUP_HINT}.`)
 
     return { status: 'unparseable', path: mcpPath, entries: [], wrote: false }
@@ -189,7 +189,7 @@ export const reconcileMcpProxies = ({ projectRoot, proxies, write }: ReconcileIn
 
   const servers = document[SERVERS_KEY]
 
-  if (servers !== undefined && !isPlainObject(servers)) {
+  if (servers !== undefined && !hasPlainObjectShape(servers)) {
     logger.warn(`${mcpPath} has a "${SERVERS_KEY}" that is not an object — left it untouched.`)
 
     return { status: 'unparseable', path: mcpPath, entries: [], wrote: false }

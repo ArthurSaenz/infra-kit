@@ -107,7 +107,7 @@ export const readHandlerEntries = (appPath: string): Set<string> => {
  * isHotReloadableChange('/repo/apps/omega/api/dist/handler.js', '/repo/apps/omega/api')  // => true
  * isHotReloadableChange('/repo/apps/omega/api/dist/services/x.js', '/repo/apps/omega/api') // => false
  */
-export const isHotReloadableChange = (changedPath: string, appPath: string): boolean => {
+export const canHotReload = (changedPath: string, appPath: string): boolean => {
   return readHandlerEntries(appPath).has(path.normalize(changedPath))
 }
 

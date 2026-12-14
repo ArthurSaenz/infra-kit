@@ -283,7 +283,7 @@ export const WORKTREES_DIR_SUFFIX = '-worktrees'
  * `~/.zshenv` check in `init.ts`, symlinks resolved on both sides. No sidecar is in scope everywhere:
  * that is an `env-load.sh` written before the sidecar existed, and it stays usable until the next load.
  */
-export const isInEnvLoadScope = (rootFile: string, cwd: string): boolean => {
+export const liesInEnvLoadScope = (rootFile: string, cwd: string): boolean => {
   let content: string
 
   try {
