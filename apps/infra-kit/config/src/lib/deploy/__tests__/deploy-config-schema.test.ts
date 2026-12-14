@@ -41,6 +41,22 @@ describe('deployConfigSchema', () => {
     expect(deployConfigSchema.safeParse({ ...minimal, services }).success).toBe(false)
   })
 
+  it('takes idToken only beside workflow', () => {
+    const withWorkflow = { grafana: { workflow: '_deploy-grafana-jobs.yml', idToken: true } }
+
+    expect(deployConfigSchema.safeParse({ ...minimal, services: withWorkflow }).success).toBe(true)
+
+    const result = deployConfigSchema.safeParse({ ...minimal, services: { 'client-be': { idToken: true } } })
+
+    expect(result.success).toBe(false)
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ['services', 'client-be', 'idToken'],
+        message: 'idToken needs workflow: the shared job already gets id-token when doppler signs in with OIDC',
+      }),
+    ])
+  })
+
   it('accepts replaceV1 and a deploy timeout within the GitHub job cap', () => {
     expect(deployConfigSchema.safeParse({ ...minimal, replaceV1: true, deployTimeoutMinutes: 60 }).success).toBe(true)
     expect(deployConfigSchema.safeParse({ ...minimal, deployTimeoutMinutes: 0 }).success).toBe(false)

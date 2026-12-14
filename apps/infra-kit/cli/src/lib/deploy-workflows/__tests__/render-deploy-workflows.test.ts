@@ -187,6 +187,20 @@ describe('renderDeployWorkflows', () => {
     })
   })
 
+  it('grants a workflow service id-token: write only under idToken', () => {
+    const config: DeployConfig = {
+      ...MANIFEST,
+      services: { ...MANIFEST.services, grafana: { workflow: '_deploy-grafana-jobs.yml', idToken: true } },
+    }
+
+    for (const workflow of Object.values(render(config))) {
+      expect(workflow.parsed.jobs['deploy-grafana']!.permissions).toEqual({ contents: 'read', 'id-token': 'write' })
+      expect(workflow.parsed.permissions).toEqual({ contents: 'read' })
+    }
+
+    expect(render(config).selected.parsed.jobs['deploy-media']!.permissions).toBeUndefined()
+  })
+
   it('notifies success only after a deploy succeeded and none failed', () => {
     const { all } = render()
     const notify = all.parsed.jobs['notify-success']!

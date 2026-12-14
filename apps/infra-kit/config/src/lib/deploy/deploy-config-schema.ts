@@ -47,6 +47,11 @@ export const deployServiceSchema = z.strictObject({
    */
   workflow: localWorkflowFile.optional(),
   /**
+   * Grants the `workflow` job `id-token: write`, so that workflow can sign in with GitHub OIDC (Doppler,
+   * AWS): a called workflow gets no more permissions than its caller grants. Omitted = `false`.
+   */
+  idToken: z.boolean().optional(),
+  /**
    * The service's TypeScript deploy, run by `infra-kit deploy-run`, as a repo-relative path; put it in
    * the app it deploys (`apps/client/api/deploy.ts`) and it defaults to that app. Omitted =
    * `devops/scripts/deploy-<service>.sh`.
@@ -87,6 +92,30 @@ export const serviceDependencies = (services: ServiceMap): Map<string, string[]>
   }
 
   return dependencies
+}
+
+const checkServices = (services: ServiceMap, ctx: z.RefinementCtx): void => {
+  for (const [name, service] of Object.entries(services)) {
+    if (RESERVED_SERVICE_NAMES.has(name)) {
+      ctx.addIssue({ code: 'custom', path: ['services', name], message: 'is a dispatch input of its own' })
+    }
+
+    if (service.workflow !== undefined && service.deploy !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['services', name], message: 'set workflow or deploy, not both' })
+    }
+
+    if (service.idToken !== undefined && service.workflow === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['services', name, 'idToken'],
+        message: 'idToken needs workflow: the shared job already gets id-token when doppler signs in with OIDC',
+      })
+    }
+
+    if (service.envs !== undefined && service.skipEnvs !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['services', name], message: 'set envs or skipEnvs, not both' })
+    }
+  }
 }
 
 const checkServiceOrder = (services: ServiceMap, ctx: z.RefinementCtx): void => {
@@ -245,20 +274,7 @@ export const deployConfigSchema = z
       ctx.addIssue({ code: 'custom', path: ['services'], message: 'declare at least one service' })
     }
 
-    for (const [name, service] of Object.entries(config.services)) {
-      if (RESERVED_SERVICE_NAMES.has(name)) {
-        ctx.addIssue({ code: 'custom', path: ['services', name], message: 'is a dispatch input of its own' })
-      }
-
-      if (service.workflow !== undefined && service.deploy !== undefined) {
-        ctx.addIssue({ code: 'custom', path: ['services', name], message: 'set workflow or deploy, not both' })
-      }
-
-      if (service.envs !== undefined && service.skipEnvs !== undefined) {
-        ctx.addIssue({ code: 'custom', path: ['services', name], message: 'set envs or skipEnvs, not both' })
-      }
-    }
-
+    checkServices(config.services, ctx)
     checkServiceOrder(config.services, ctx)
 
     for (const [index, file] of (config.preDeploy ?? []).entries()) {
