@@ -333,9 +333,12 @@ const serviceJob = (
 
   const call = workflow === undefined ? sharedJobCall(planned, config) : localWorkflowCall(workflow)
 
+  const ownWorkflowSignsIn = workflow !== undefined && planned.service.idToken === true
+
   // A job-level block replaces the workflow-level one, so `contents: read` is repeated. Only the jobs
   // that sign in with OIDC get the grant.
-  const permissions = signsInWithOidc ? ['    permissions:', '      contents: read', '      id-token: write'] : []
+  const permissions =
+    signsInWithOidc || ownWorkflowSignsIn ? ['    permissions:', '      contents: read', '      id-token: write'] : []
 
   return [
     '',
