@@ -12,11 +12,11 @@ catalogMode: manual
 
 catalog:
   '@aws-lambda-powertools/logger': ^2.35.0
-  '@inquirer/checkbox': ^5.2.5
-  '@inquirer/confirm': ^6.3.2
-  '@inquirer/input': ^5.1.6
-  '@inquirer/password': ^5.2.2
-  '@inquirer/select': ^5.2.5
+  '@inquirer/checkbox': ^6.0.0
+  '@inquirer/confirm': ^7.0.0
+  '@inquirer/input': ^6.0.0
+  '@inquirer/password': ^6.0.0
+  '@inquirer/select': ^6.0.0
   '@modelcontextprotocol/client': ^2.0.0
   '@modelcontextprotocol/sdk': ^1.30.0
   '@modelcontextprotocol/server': ^2.0.0
@@ -81,10 +81,10 @@ catalog:
   zod: ^4.3.6
   zx: ^8.8.5
 
-enableGlobalVirtualStore: true
+virtualStoreType: global
 
 # Storybook 10 dynamically `import()`s the framework + addons by name from its own dist code.
-# Under enableGlobalVirtualStore, storybook's realpath sits outside the project tree, so the
+# Under `virtualStoreType: global`, storybook's realpath sits outside the project tree, so the
 # walk-up never reaches the project root and these can't be resolved. Listing them as optional
 # peers makes pnpm symlink them as siblings of storybook in its virtual-store node_modules.
 packageExtensions:

@@ -143,7 +143,7 @@ export const checkZshenvInitialized = (): CheckResult => {
 }
 
 const checkPnpmWorkspaceVirtualStore = async (): Promise<CheckResult> => {
-  const name = 'pnpm enableGlobalVirtualStore'
+  const name = 'pnpm virtualStoreType'
 
   try {
     const root = await getProjectRoot()
@@ -155,17 +155,21 @@ const checkPnpmWorkspaceVirtualStore = async (): Promise<CheckResult> => {
 
     const content = fs.readFileSync(yamlPath, 'utf-8')
     // eslint-disable-next-line sonarjs/super-linear-regex -- the input is a local file the user owns, not untrusted text
-    const enabled = /^\s*enableGlobalVirtualStore\s*:\s*true\s*$/m.test(content)
+    const current = /^\s*virtualStoreType\s*:\s*['"]?global['"]?\s*$/m
+    // The pre-pnpm-13 spelling; pnpm 12 still reads it.
+    // eslint-disable-next-line sonarjs/super-linear-regex -- same local file
+    const legacy = /^\s*enableGlobalVirtualStore\s*:\s*true\s*$/m
+    const enabled = current.test(content) || legacy.test(content)
 
     if (!enabled) {
       return {
         name,
         status: 'fail',
-        message: 'enableGlobalVirtualStore: true is missing in pnpm-workspace.yaml',
+        message: 'virtualStoreType: global is missing in pnpm-workspace.yaml',
       }
     }
 
-    return { name, status: 'pass', message: 'enableGlobalVirtualStore: true is set' }
+    return { name, status: 'pass', message: 'virtualStoreType: global is set' }
   } catch (err) {
     return {
       name,

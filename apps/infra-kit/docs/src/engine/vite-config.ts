@@ -50,7 +50,7 @@ export const createDocsViteConfig = async (): Promise<UserConfig> => {
   const engineRequire = createRequire(import.meta.url)
   const tslibEs6 = engineRequire.resolve('tslib/tslib.es6.js')
 
-  // With pnpm `enableGlobalVirtualStore`, deps resolve to the global store OUTSIDE the repo.
+  // With pnpm `virtualStoreType: global`, deps resolve to the global store OUTSIDE the repo.
   // TanStack Start's SSR dev runner serves nitro/react-start entries via /@fs/, which Vite
   // blocks unless the store root is on server.fs.allow. Derive it from a real dep's path.
   const nitroReal = realpathSync(path.dirname(engineRequire.resolve('nitro/package.json')))

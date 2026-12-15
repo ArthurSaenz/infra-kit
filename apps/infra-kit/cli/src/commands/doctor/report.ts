@@ -84,7 +84,7 @@ const SECTION_MEMBERS: ReadonlyArray<readonly [string, readonly string[]]> = [
     [
       'zshrc init block',
       'zshenv session block',
-      'pnpm enableGlobalVirtualStore',
+      'pnpm virtualStoreType',
       'CLAUDE.md block',
       'Guidance version',
     ],
