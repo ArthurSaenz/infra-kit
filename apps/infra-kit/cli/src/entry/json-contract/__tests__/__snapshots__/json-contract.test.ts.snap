@@ -985,7 +985,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
       ],
       "type": "object",
     },
-    "deploy-sync": {
+    "deploy-workflows-generate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
       "properties": {

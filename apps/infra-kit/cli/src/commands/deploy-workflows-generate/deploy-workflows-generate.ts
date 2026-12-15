@@ -5,9 +5,9 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import {
-  GENERATED_MARKER,
   PILOT_WORKFLOW_PATHS,
   V1_WORKFLOW_PATHS,
+  hasGeneratedMarker,
   loadDeployConfig,
   renderDeployWorkflows,
 } from 'src/lib/deploy-workflows'
@@ -17,7 +17,7 @@ import { textContent } from 'src/types'
 
 type FileStatus = 'created' | 'updated' | 'unchanged' | 'removed'
 
-interface DeploySyncOptions {
+interface DeployWorkflowsGenerateOptions {
   /** Compare only; never write. A difference makes the result not ok. */
   check?: boolean
   /** Repo root. Defaults to the git toplevel. */
@@ -32,14 +32,14 @@ const readIfExists = async (filePath: string): Promise<string | undefined> => {
   }
 }
 
-/** `deploy-sync --json`. */
-export const deploySyncOutputSchema = {
+/** `deploy-workflows-generate --json`. */
+export const deployWorkflowsGenerateOutputSchema = {
   status: z.enum(['written', 'unchanged', 'drift', 'missing-config']),
   ok: z.boolean(),
   files: z.array(z.object({ path: z.string(), status: z.enum(['created', 'updated', 'unchanged', 'removed']) })),
 }
 
-const result = (structuredContent: z.infer<z.ZodObject<typeof deploySyncOutputSchema>>) => {
+const result = (structuredContent: z.infer<z.ZodObject<typeof deployWorkflowsGenerateOutputSchema>>) => {
   return { content: textContent(JSON.stringify(structuredContent, null, 2)), structuredContent }
 }
 
@@ -56,7 +56,7 @@ const generatedAmong = async (root: string, paths: string[]): Promise<{ path: st
       const absolute = path.join(root, filePath)
       const content = await readIfExists(absolute)
 
-      return content?.startsWith(GENERATED_MARKER) ? [{ path: filePath, absolute }] : []
+      return content !== undefined && hasGeneratedMarker(content) ? [{ path: filePath, absolute }] : []
     }),
   )
 
@@ -113,7 +113,7 @@ const assertNoGeneratedV1Files = async (root: string, config: DeployConfig): Pro
     .join(', ')
 
   throw new Error(
-    `${paths} ${generated.length === 1 ? 'was' : 'were'} generated under replaceV1, which ${DEPLOY_CONFIG_FILE} no longer sets. Restore the hand-written v1 workflows from git history (or set replaceV1 again) before syncing.`,
+    `${paths} ${generated.length === 1 ? 'was' : 'were'} generated under replaceV1, which ${DEPLOY_CONFIG_FILE} no longer sets. Restore the hand-written v1 workflows from git history (or set replaceV1 again) before generating.`,
   )
 }
 
@@ -124,10 +124,10 @@ const assertNoGeneratedV1Files = async (root: string, config: DeployConfig): Pro
  * Never calls `process.exit`: the CLI action maps `structuredContent.ok` to the exit code.
  *
  * @example
- * await deploySync()                 // writes .github/workflows/deploy-{all,selected}-v2.yml
- * await deploySync({ check: true })  // ok=false when either file differs from the manifest
+ * await deployWorkflowsGenerate()                 // writes .github/workflows/deploy-{all,selected}-v2.yml
+ * await deployWorkflowsGenerate({ check: true })  // ok=false when either file differs from the manifest
  */
-export const deploySync = async (options: DeploySyncOptions = {}) => {
+export const deployWorkflowsGenerate = async (options: DeployWorkflowsGenerateOptions = {}) => {
   const root = options.cwd ?? (await getProjectRoot())
   const config = await loadDeployConfig(root)
 
@@ -177,7 +177,9 @@ export const deploySync = async (options: DeploySyncOptions = {}) => {
   }
 
   if (options.check) {
-    logger.error(`❌ Deploy workflows differ from ${DEPLOY_CONFIG_FILE}; run \`infra-kit deploy-sync\` and commit:`)
+    logger.error(
+      `❌ Deploy workflows differ from ${DEPLOY_CONFIG_FILE}; run \`infra-kit deploy-workflows-generate\` and commit:`,
+    )
 
     for (const file of changed) logger.error(`  ${file.path} (${CHECK_LABEL[file.status]})`)
 

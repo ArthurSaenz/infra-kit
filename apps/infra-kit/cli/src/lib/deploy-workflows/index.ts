@@ -2,6 +2,7 @@ export { loadDeployConfig } from './load-deploy-config'
 export { manifestGates } from './manifest-gates'
 export {
   GENERATED_MARKER,
+  hasGeneratedMarker,
   PILOT_WORKFLOW_PATHS,
   renderDeployWorkflows,
   SHARED_DEPLOY_JOB,

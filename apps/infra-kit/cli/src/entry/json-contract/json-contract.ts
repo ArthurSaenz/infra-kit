@@ -13,7 +13,7 @@ import { configSetOutputSchema } from 'src/commands/config-set'
 import { configUnsetOutputSchema } from 'src/commands/config-unset'
 import { deployRunOutputSchema } from 'src/commands/deploy-run'
 import { deployShadowReportOutputSchema } from 'src/commands/deploy-shadow-report'
-import { deploySyncOutputSchema } from 'src/commands/deploy-sync'
+import { deployWorkflowsGenerateOutputSchema } from 'src/commands/deploy-workflows-generate'
 import { envTokenRemoveOutputSchema } from 'src/commands/env-token-remove'
 import { envTokenSetFromFileOutputSchema, envTokenSetOutputSchema } from 'src/commands/env-token-set'
 import { heavyStatusOutputSchema } from 'src/commands/heavy-status'
@@ -54,7 +54,7 @@ const EXPLICIT: Record<string, z.ZodType> = {
   'config-unset': enveloped(configUnsetOutputSchema),
   'heavy-status': enveloped(heavyStatusOutputSchema),
   'deploy-run': enveloped(deployRunOutputSchema),
-  'deploy-sync': enveloped(deploySyncOutputSchema),
+  'deploy-workflows-generate': enveloped(deployWorkflowsGenerateOutputSchema),
   'deploy-shadow-report': enveloped(deployShadowReportOutputSchema),
   'vendor sync': enveloped(vendorSyncOutputSchema),
   'env-token-remove': enveloped(envTokenRemoveOutputSchema),

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { GENERATED_MARKER, loadDeployConfig, manifestGates } from 'src/lib/deploy-workflows'
+import { hasGeneratedMarker, loadDeployConfig, manifestGates } from 'src/lib/deploy-workflows'
 import { logger } from 'src/lib/logger'
 
 const WORKFLOWS_DIR = '.github/workflows'
@@ -78,7 +78,7 @@ export const readGatesFromWorkflow = async (
 /**
  * Union the gates of the given workflow files. An unreadable file contributes nothing.
  *
- * A file `infra-kit deploy-sync` generated is not scanned: its gates are read from the manifest it was
+ * A file `infra-kit deploy-workflows-generate` generated is not scanned: its gates are read from the manifest it was
  * generated from, and only once the manifest `replaceV1` — before that the files are the `-v2` pilot,
  * which nothing the CLI runs dispatches. An unreadable manifest restricts nothing, as an unparseable
  * gate does, but says so: CI still applies the gates it no longer reports.
@@ -97,7 +97,7 @@ const collectFrom = async (projectRoot: string, files: string[]): Promise<Map<st
       continue
     }
 
-    if (source.startsWith(GENERATED_MARKER)) readsManifest = true
+    if (hasGeneratedMarker(source)) readsManifest = true
     else collectGates(source, gates)
   }
 

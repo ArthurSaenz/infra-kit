@@ -3,7 +3,7 @@ import process from 'node:process'
 
 import { deployRun } from 'src/commands/deploy-run'
 import { deployShadowReport } from 'src/commands/deploy-shadow-report'
-import { deploySync } from 'src/commands/deploy-sync'
+import { deployWorkflowsGenerate } from 'src/commands/deploy-workflows-generate'
 import {
   localDeployAll,
   localDeployAllMcpTool,
@@ -69,7 +69,7 @@ export const registerDeprecatedLocalCommands = (program: Command): void => {
     })
 }
 
-/** `deploy-run`, `deploy-sync` and `deploy-shadow-report`. */
+/** `deploy-run`, `deploy-workflows-generate` and `deploy-shadow-report`. */
 export const registerDeployCommands = (program: Command): void => {
   program
     .command('deploy-run')
@@ -82,11 +82,13 @@ export const registerDeployCommands = (program: Command): void => {
     })
 
   program
-    .command('deploy-sync')
+    .command('deploy-workflows-generate')
+    // The name through 0.68; consumer scripts and the published update-toolchain skill still type it.
+    .alias('deploy-sync')
     .description('Generate the deploy-all / deploy-selected workflows from infra-kit.deploy.ts')
     .option('--check', 'Compare only; exit 1 when the committed workflows differ from the manifest')
     .action(async (options) => {
-      const result = await deploySync({ check: options.check })
+      const result = await deployWorkflowsGenerate({ check: options.check })
 
       emit(result)
 
@@ -154,12 +156,12 @@ export const deployCatalog: CommandCatalogEntry[] = [
     groupPath: ['deploy-run'],
   },
   {
-    cliName: 'deploy-sync',
+    cliName: 'deploy-workflows-generate',
     menuGroup: null,
     mcpTool: null,
     mcpExposed: false,
     mutating: true,
-    groupPath: ['deploy-sync'],
+    groupPath: ['deploy-workflows-generate'],
   },
   // Reads one Doppler config and the job's own secrets from its environment and prints key names with a
   // status. No palette row: it means nothing outside a workflow that passes those values in.

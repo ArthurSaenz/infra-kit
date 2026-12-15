@@ -323,7 +323,7 @@ describe('renderDeployWorkflows', () => {
   // The CLI unions env gates across EVERY workflow in the repo; the pilot files must add none, or
   // `release deploy-*` would start refusing what v1 still deploys.
   it('adds nothing to what the workflow-gates reader sees', async () => {
-    const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'deploy-sync-gates-'))
+    const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'deploy-workflows-generate-gates-'))
     const dir = path.join(repo, '.github/workflows')
 
     await fs.mkdir(dir, { recursive: true })
@@ -352,7 +352,7 @@ describe('renderDeployWorkflows', () => {
 
   // Once the generated files ARE what `release deploy-*` dispatches, their gates are the manifest's.
   it('feeds the manifest gates to the workflow-gates reader under replaceV1', async () => {
-    const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'deploy-sync-gates-v1-'))
+    const repo = await fs.mkdtemp(path.join(os.tmpdir(), 'deploy-workflows-generate-gates-v1-'))
     const config: DeployConfig = { ...MANIFEST, environments: [...MANIFEST.environments, 'prod'], replaceV1: true }
 
     await fs.mkdir(path.join(repo, '.github/workflows'), { recursive: true })

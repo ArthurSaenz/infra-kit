@@ -1,12 +1,12 @@
 import { z } from 'zod'
 
 /**
- * Pure (node-free) schema for a consumer repo's deploy manifest. `infra-kit deploy-sync` reads it and
+ * Pure (node-free) schema for a consumer repo's deploy manifest. `infra-kit deploy-workflows-generate` reads it and
  * generates the repo's deploy workflows from it, so CI runs plain YAML and never needs the CLI.
  *
  * A separate file rather than a `deploy` key in `infra-kit.json` / `infra-kit.config.ts`: both of those
  * are strict schemas parsed by every installed CLI and by the vite plugin, so a new key would break
- * every teammate and CI build still on an older release. Nothing but `deploy-sync` reads this file.
+ * every teammate and CI build still on an older release. Nothing but `deploy-workflows-generate` reads this file.
  */
 export const DEPLOY_CONFIG_FILE = 'infra-kit.deploy.ts'
 

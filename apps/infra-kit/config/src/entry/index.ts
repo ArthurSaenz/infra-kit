@@ -8,7 +8,7 @@
 //
 // Keep this entry minimal, and use relative imports so the emitted .d.ts stays portable.
 
-// Deploy manifest authoring (`infra-kit.deploy.ts`, read by `infra-kit deploy-sync`).
+// Deploy manifest authoring (`infra-kit.deploy.ts`, read by `infra-kit deploy-workflows-generate`).
 export { defineDeployConfig } from '../lib/deploy/deploy-config-schema'
 export type { DeployConfig, DeployService } from '../lib/deploy/deploy-config-schema'
 // Deploy script authoring (`devops/scripts/deploy-<service>.ts`, run by `infra-kit deploy-run`).

@@ -71,7 +71,7 @@ export const LOW_RISK_MUTATING_ALLOWLIST: readonly string[] = [
   'vendor-sync',
   // Rewrites only the two generated workflow files in the working tree; never commits or pushes, so
   // git undoes it, and `--check` is the read-only form.
-  'deploy-sync',
+  'deploy-workflows-generate',
   // Writes dev-context fragments and portless routes under ~/.infra-kit and runs local servers in the
   // foreground until Ctrl-C; no remote/git effect.
   'dev',
