@@ -603,8 +603,8 @@ importers:
         specifier: ^0.2.5
         version: 0.2.5(@typescript-eslint/parser@8.74.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
       '@slip-stream-kit/eslint-plugin':
-        specifier: ^0.67.0
-        version: 0.67.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
+        specifier: ^0.68.0
+        version: 0.68.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -643,19 +643,19 @@ importers:
     devDependencies:
       '@trivago/prettier-plugin-sort-imports':
         specifier: ^7.0.0
-        version: 7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
+        version: 7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
       prettier:
-        specifier: ^3.10.2
-        version: 3.10.2
+        specifier: ^3.10.3
+        version: 3.10.3
       prettier-plugin-astro:
         specifier: ^1.1.2
-        version: 1.1.2(prettier@3.10.2)
+        version: 1.1.2(prettier@3.10.3)
       prettier-plugin-svelte:
         specifier: ^4.2.0
-        version: 4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
+        version: 4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
       prettier-plugin-tailwindcss:
         specifier: ^0.8.1
-        version: 0.8.1(@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)
+        version: 0.8.1(@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier-plugin-astro@1.1.2(prettier@3.10.3))(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)
 
   vendor/configs/storybook-config:
     devDependencies:
@@ -676,7 +676,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       storybook:
         specifier: ^11.0.5
-        version: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       vite:
         specifier: 'catalog:'
         version: 8.3.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1)
@@ -2862,8 +2862,8 @@ packages:
     resolution: {integrity: sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ==}
     engines: {node: '>=18'}
 
-  '@slip-stream-kit/eslint-plugin@0.67.0':
-    resolution: {integrity: sha512-3mq/IY2lEN5ovuBmss7J3DsRFb10J6CBEcrslxFJ5IM6P5sRIe+uM/82lDHiX2eGAUHQL8mCUDNQU/kAOF/rhA==}
+  '@slip-stream-kit/eslint-plugin@0.68.0':
+    resolution: {integrity: sha512-lJLj8ctSFA+LgK3UaE5uyLyJbzEAVXk9zA49WPDhWHIf2ogDzX0duyFdc/2/w7VD46d2Lf6UdgAlkZuQnjpr2Q==}
     engines: {node: '>=24.x'}
     peerDependencies:
       eslint: '>=9'
@@ -6193,8 +6193,8 @@ packages:
       prettier-plugin-svelte:
         optional: true
 
-  prettier@3.10.2:
-    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -9153,7 +9153,7 @@ snapshots:
 
   '@sindresorhus/merge-streams@4.0.0': {}
 
-  '@slip-stream-kit/eslint-plugin@0.67.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))':
+  '@slip-stream-kit/eslint-plugin@0.68.0(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))':
     dependencies:
       eslint: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
 
@@ -9167,21 +9167,21 @@ snapshots:
       '@storybook/icons': 2.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       unplugin: 2.3.11
     optionalDependencies:
       '@types/react': 19.3.3
 
   '@storybook/addon-links@11.0.5(@types/react@19.3.3)(react@19.3.1)(storybook@11.0.5)':
     dependencies:
-      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       react: 19.3.1
 
   '@storybook/builder-vite@11.0.5(storybook@11.0.5)(vite@8.3.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1))':
     dependencies:
-      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       vite: 8.3.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1)
 
   '@storybook/global@5.0.0': {}
@@ -9197,7 +9197,7 @@ snapshots:
       '@storybook/react': 11.0.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.5)(typescript@6.0.3)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript: 6.0.3
       vite: 8.3.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1)
     transitivePeerDependencies:
@@ -9208,7 +9208,7 @@ snapshots:
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      storybook: 11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript: 6.0.3
     optionalDependencies:
       '@types/react': 19.3.3
@@ -9468,7 +9468,7 @@ snapshots:
       '@tanstack/virtual-file-routes': 1.162.0
       jiti: 2.7.0
       magic-string: 0.30.21
-      prettier: 3.10.2
+      prettier: 3.10.3
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
@@ -9582,7 +9582,7 @@ snapshots:
 
   '@tanstack/virtual-file-routes@1.162.0': {}
 
-  '@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))':
+  '@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       '@babel/generator': 7.29.8
       '@babel/parser': 7.29.8
@@ -9590,10 +9590,10 @@ snapshots:
       javascript-natural-sort: 0.7.1
       minimatch: 11.0.10
       parse-imports-exports: 0.2.4
-      prettier: 3.10.2
+      prettier: 3.10.3
     optionalDependencies:
       '@vue/compiler-sfc': 3.5.32
-      prettier-plugin-svelte: 4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
+      prettier-plugin-svelte: 4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
       svelte: 5.55.2(@typescript-eslint/types@8.74.0)
 
   '@turbo/darwin-64@2.11.13':
@@ -12899,27 +12899,27 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-astro@1.1.2(prettier@3.10.2):
+  prettier-plugin-astro@1.1.2(prettier@3.10.3):
     dependencies:
       '@astrojs/compiler-rs': 0.5.2
       '@prettier/parse-srcset': 3.1.0
-      prettier: 3.10.2
+      prettier: 3.10.3
       sass-formatter: 0.8.0
 
-  prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)):
+  prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)):
     dependencies:
-      prettier: 3.10.2
+      prettier: 3.10.3
       svelte: 5.55.2(@typescript-eslint/types@8.74.0)
 
-  prettier-plugin-tailwindcss@0.8.1(@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier-plugin-astro@1.1.2(prettier@3.10.2))(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2):
+  prettier-plugin-tailwindcss@0.8.1(@trivago/prettier-plugin-sort-imports@7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier-plugin-astro@1.1.2(prettier@3.10.3))(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3):
     dependencies:
-      prettier: 3.10.2
+      prettier: 3.10.3
     optionalDependencies:
-      '@trivago/prettier-plugin-sort-imports': 7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
-      prettier-plugin-astro: 1.1.2(prettier@3.10.2)
-      prettier-plugin-svelte: 4.2.0(prettier@3.10.2)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
+      '@trivago/prettier-plugin-sort-imports': 7.0.0(@vue/compiler-sfc@3.5.32)(prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0)))(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
+      prettier-plugin-astro: 1.1.2(prettier@3.10.3)
+      prettier-plugin-svelte: 4.2.0(prettier@3.10.3)(svelte@5.55.2(@typescript-eslint/types@8.74.0))
 
-  prettier@3.10.2: {}
+  prettier@3.10.3: {}
 
   pretty-ms@9.3.1:
     dependencies:
@@ -13327,7 +13327,7 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  storybook@11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  storybook@11.0.5(@storybook/addon-docs@11.0.5)(@storybook/addon-links@11.0.5)(@storybook/react-vite@11.0.5)(@types/react@19.3.3)(prettier@3.10.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@storybook/global': 5.0.0
       '@storybook/icons': 2.0.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -13339,7 +13339,7 @@ snapshots:
       '@storybook/addon-links': 11.0.5(@types/react@19.3.3)(react@19.3.1)(storybook@11.0.5)
       '@storybook/react-vite': 11.0.5(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(storybook@11.0.5)(typescript@6.0.3)(vite@8.3.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(less@4.6.4)(sass@1.99.0)(stylus@0.62.0(supports-color@7.2.0))(yaml@2.9.1))
       '@types/react': 19.3.3
-      prettier: 3.10.2
+      prettier: 3.10.3
     transitivePeerDependencies:
       - react
       - react-dom
