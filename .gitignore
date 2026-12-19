@@ -27,7 +27,6 @@ vite.config.ts.timestamp-*.mjs
 
 # Terraform
 /devops/terraform/**/.terraform/
-/devops/terraform/route53/.terraform.lock.hcl
 /devops/terraform/infrastructure/lambda_src/*.zip
 /devops/terraform/infrastructure/lambda_src/lambda_alarm_logs
 !/devops/terraform/infrastructure/lambda_src/lambda_alarm_logs/lambda_alarm_logs.py
@@ -63,6 +62,7 @@ coverage
 *.lcov
 .nyc_output
 **/.vitest/
+**/.vitest-attachments/
 # Stryker: sandbox copy, incremental state + HTML report, debug log.
 .stryker-tmp
 .stryker

@@ -71,6 +71,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "client-ui#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/devops/terraform/infrastructure/lambda_src/lambda_edge_*.js"]
+    },
     "test-report": {
       "dependsOn": ["^build"]
     },

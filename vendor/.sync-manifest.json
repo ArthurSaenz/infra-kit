@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "source": "starter-workspace",
-  "commit": "4062c1da9c84564cc0d3c2736ca12ceb0eade041",
-  "syncedAt": "2026-12-13T22:14:52.913Z",
+  "commit": "06d7f9a354bb4aa6ee8bdcbbd64ac7ab36339704",
+  "syncedAt": "2026-12-19T20:27:27.779Z",
   "fileCount": 71,
   "files": {
     "README.md": "0bed88c32d333f3f57105c60aaf0540b562652ef10ee2f31cc3192b3d9d6592e",
@@ -30,7 +30,7 @@
     "configs/eslint-config/__tests__/root-alias-resolver.test.ts": "c0b5049c490b58f126458f64e6e717337dd0216ac0a11312ca8d1aba65471c30",
     "configs/eslint-config/__tests__/shadcn.test.ts": "ee4c14685bfba3075a30630872011b758f2297f6847338ebce1c72fe8f0a7fb8",
     "configs/eslint-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
-    "configs/eslint-config/package.json": "ebce83abf3d9deca7af9b829121d6e15e36f2f98fc8d2e6b71c645d97418778b",
+    "configs/eslint-config/package.json": "577efafab8bff787a44ab9e2df41a9b11f6382b43ddcdd6aec6be61b9b60fec1",
     "configs/eslint-config/resolvers/root-alias.cjs": "e601535de0dc573edf6f87772a8f9ac03ef46118dec6710c12ac170bcabeb300",
     "configs/eslint-config/src/configs/architecture.ts": "2cc1e64c8743b125bef87be03ce937342b28a482d8619c2af30433f8bb0e9f62",
     "configs/eslint-config/src/configs/base.ts": "4470be51ddc700a3fb53976438112eb0d418677fadbce5c33b39aa60cedfc4ad",
@@ -55,7 +55,7 @@
     "configs/eslint-config/vitest.config.ts": "582912216cd81576755d856f68fd279fb1eeb2ddf43e21577c39fa61bb1f7d9a",
     "configs/prettier-config/index.mjs": "f2415da70235d56e0bd59ce974e21afb73cace7eef167e099ccf2daf3a4010a7",
     "configs/prettier-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
-    "configs/prettier-config/package.json": "e8052d95fdbaeae40869cee21511bd0680cc8b4d27bf1849ca38a793cbaa8dd9",
+    "configs/prettier-config/package.json": "e0491d6dc7adb4f42d0e3976dfc81e374886f2b9ec2f99dc6cb3f598bf9e454a",
     "configs/storybook-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
     "configs/storybook-config/package.json": "11d20efd435b0752efc364077df82d7b5e87ae614cf8f05ace4e4d8a05446bdb",
     "configs/ts-config/bin/tsgo.mjs": "fb5b0c8f16f7580cab0141fa588acb0f897053c26747c2616b4eab79fef93da8",

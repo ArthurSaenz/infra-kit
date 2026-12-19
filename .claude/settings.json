@@ -77,5 +77,8 @@
         "repo": "ArthurSaenz/infra-kit"
       }
     }
+  },
+  "env": {
+    "OMC_GIT_GUARDRAILS": "0"
   }
 }
