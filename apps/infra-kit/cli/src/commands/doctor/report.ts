@@ -81,13 +81,7 @@ const SECTION_MEMBERS: ReadonlyArray<readonly [string, readonly string[]]> = [
   ],
   [
     SECTION_SHELL,
-    [
-      'zshrc init block',
-      'zshenv session block',
-      'pnpm virtualStoreType',
-      'CLAUDE.md block',
-      'Guidance version',
-    ],
+    ['zshrc init block', 'zshenv session block', 'pnpm virtualStoreType', 'CLAUDE.md block', 'Guidance version'],
   ],
   [
     SECTION_CONFIG,
