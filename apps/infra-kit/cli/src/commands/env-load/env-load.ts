@@ -6,7 +6,12 @@ import process from 'node:process'
 import { z } from 'zod'
 
 import { createEnvLoadFormProvider } from 'src/commands/env-load/env-load-form'
-import { INFRA_KIT_ENV_TOKEN_VAR, downloadDopplerSecrets, getDopplerProject } from 'src/integrations/doppler'
+import {
+  INFRA_KIT_ENV_TOKEN_VAR,
+  downloadDopplerSecrets,
+  getDopplerProject,
+  readPayloadValue,
+} from 'src/integrations/doppler'
 import { agentMode, hasAgentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import {
@@ -35,7 +40,7 @@ interface EnvLoadArgs {
 }
 
 interface WriteEnvLoadFileArgs {
-  /** Resolved Doppler config / environment name (no interactive picker here). */
+  /** Resolved environment name (no interactive picker here). */
   config: string
 }
 
@@ -44,6 +49,8 @@ export interface EnvLoadFileResult {
   variableCount: number
   project: string
   config: string
+  /** The Doppler config the variables came from; `null` when the payload does not say. */
+  dopplerConfig: string | null
 }
 
 interface EnvLoadFileLinesArgs {
@@ -199,6 +206,7 @@ export const writeEnvLoadFile = async ({ config }: WriteEnvLoadFileArgs): Promis
     variableCount: pairs.length,
     project,
     config,
+    dopplerConfig: readPayloadValue(pairs, 'DOPPLER_CONFIG') ?? null,
   }
 }
 
@@ -299,6 +307,10 @@ const loadSelectedConfig = async (selectedConfig: string, configSource: ConfigSo
 
   const result = await writeEnvLoadFile({ config: selectedConfig })
 
+  if (result.dopplerConfig !== null && result.dopplerConfig !== result.config) {
+    logger.info(`${result.config} → Doppler config "${result.dopplerConfig}"`)
+  }
+
   // The path the zsh wrapper captures is printed by the CLI action in `entry/program`, not here: the
   // handler's stdout stays empty so a `--json` caller gets exactly one document; `emitSourcePath` in
   // `entry/program` owns the path line and its ordering. Logs go to stderr for the same reason.
@@ -309,6 +321,7 @@ const loadSelectedConfig = async (selectedConfig: string, configSource: ConfigSo
     variableCount: result.variableCount,
     project: result.project,
     config: result.config,
+    dopplerConfig: result.dopplerConfig,
     configSource,
     // The terminal session the file was written FOR. A Bash-driven agent inherits the session id but
     // never sees the shell that sources the file; naming it here is how it can tell which terminal
@@ -332,13 +345,13 @@ export const shellSingleQuote = (value: string): string => {
 export const envLoadMcpTool = defineMcpTool({
   name: 'env-load',
   description:
-    'Download the env vars for a Doppler config and write them to a temporary shell script. Does NOT mutate the calling process — returns the path to a script that must be sourced ("source <filePath>") for the vars to take effect. The infra-kit shell wrapper auto-sources; direct MCP callers must handle sourcing themselves or surface filePath to the user. This server picks the file up on its next tool call, so a tool that needs the variables can be called right after. Omit "config" and this server offers the human a form listing every environment env-list knows, token-less ones marked; a client that cannot render one gets a refusal naming the missing field — call env-list and ask the human, never guess. When the project config sets "defaultEnv", omitting "config" headless loads that environment instead of refusing, and "configSource" reports "default".',
+    'Download the env vars of an environment from Doppler and write them to a temporary shell script. Does NOT mutate the calling process — returns the path to a script that must be sourced ("source <filePath>") for the vars to take effect. The infra-kit shell wrapper auto-sources; direct MCP callers must handle sourcing themselves or surface filePath to the user. This server picks the file up on its next tool call, so a tool that needs the variables can be called right after. Omit "config" and this server offers the human a form listing every environment env-list knows, token-less ones marked; a client that cannot render one gets a refusal naming the missing field — call env-list and ask the human, never guess. When the project config sets "defaultEnv", omitting "config" headless loads that environment instead of refusing, and "configSource" reports "default".',
   inputSchema: {
     config: z
       .string()
       .optional()
       .describe(
-        'Doppler config / environment name to load (e.g. "dev", "arthur"). Omit it to load the configured "defaultEnv", or, with none set, to have the human choose from a form.',
+        'Environment name to load (e.g. "dev", "arthur") — never the name of the Doppler config its token opens. Omit it to load the configured "defaultEnv", or, with none set, to have the human choose from a form.',
       ),
   },
   formProvider: envLoadForm,
@@ -346,7 +359,11 @@ export const envLoadMcpTool = defineMcpTool({
     filePath: z.string().describe('Path to the file that must be sourced to apply variables'),
     variableCount: z.number().describe('Number of variables loaded'),
     project: z.string().describe('Doppler project name'),
-    config: z.string().describe('Doppler config name'),
+    config: z.string().describe('Environment name'),
+    dopplerConfig: z
+      .string()
+      .nullable()
+      .describe('Doppler config the variables came from — "dev" may be read from "dev_local"; null when unknown'),
     configSource: z
       .enum(['argument', 'default', 'picker'])
       .describe('How the config was chosen: passed as "config", the configured "defaultEnv", or the terminal picker'),

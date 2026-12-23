@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { $ } from 'zx'
 
-import { resolveDopplerConfig } from 'src/lib/doppler-token-config'
+import { matchesEnvConfig, resolveDopplerConfig } from 'src/lib/doppler-token-config'
 import { extractStderr } from 'src/lib/errors/operation-error'
 
 import {
@@ -11,11 +11,12 @@ import {
   classifyDopplerAuthFailure,
   classifyDopplerFailure,
 } from './doppler-errors'
-import { getDopplerProject } from './doppler-project'
+import { getDopplerProject, getIndependentConfigs } from './doppler-project'
 import { resolveEnvToken } from './token-resolver'
 
-/** The payload key that carries the token's scope — the one {@link assertTokenScope} compares. */
+/** The payload's own account of where it came from — what {@link assertTokenScope} reads. */
 const DOPPLER_CONFIG_KEY = 'DOPPLER_CONFIG'
+const DOPPLER_ENVIRONMENT_KEY = 'DOPPLER_ENVIRONMENT'
 
 /**
  * Cap the Doppler stdout we're willing to accept. A well-formed env bundle is
@@ -65,16 +66,17 @@ export const buildDopplerChildEnv = (token: string, baseEnv: NodeJS.ProcessEnv =
 }
 
 /**
- * One Doppler config's secrets, downloaded with the token stored for it — `env-load`'s own fetch, for a
+ * One environment's secrets, downloaded with the token stored for it — `env-load`'s own fetch, for a
  * caller that needs a few values of an env without loading the whole env into a shell.
  */
-export const downloadEnvSecrets = async (config: string): Promise<Map<string, string>> => {
-  return new Map(await downloadDopplerSecrets(await getDopplerProject(), config))
+export const downloadEnvSecrets = async (env: string): Promise<Map<string, string>> => {
+  return new Map(await downloadDopplerSecrets(await getDopplerProject(), env))
 }
 
 export const downloadDopplerSecrets = async (project: string, env: string): Promise<Array<[string, string]>> => {
   const { token } = await resolveEnvToken(env)
   const config = resolveDopplerConfig(env, token)
+  const independentConfigs = await getIndependentConfigs(env)
 
   const childEnv = buildDopplerChildEnv(token)
 
@@ -98,7 +100,7 @@ export const downloadDopplerSecrets = async (project: string, env: string): Prom
 
     const pairs = parseDopplerSecretsJson(result.stdout)
 
-    assertTokenScope(pairs, config)
+    assertTokenScope(pairs, { env, config, independentConfigs })
 
     return pairs
   } finally {
@@ -106,37 +108,52 @@ export const downloadDopplerSecrets = async (project: string, env: string): Prom
   }
 }
 
+/** One value of a downloaded payload, or `undefined` when Doppler did not send the key. */
+export const readPayloadValue = (pairs: Array<[string, string]>, name: string): string | undefined => {
+  return pairs.find(([key]) => {
+    return key === name
+  })?.[1]
+}
+
+export interface TokenScope {
+  /** The environment the token is stored under. */
+  env: string
+  /** The config that was requested — the one the token names. */
+  config: string
+  independentConfigs: readonly string[]
+}
+
 /**
- * Defense in depth against a MIS-SCOPED token: the payload always carries `DOPPLER_CONFIG` as an
- * ordinary secret, and it echoes the `--config` we asked for (SPIKE-0 Q2 — it is the CONFIG, not
- * `DOPPLER_ENVIRONMENT`, which can differ: config `dev_personal` lives in environment `dev`).
+ * Refuse a payload that does not belong to `env`. This is THE guard against another environment's token:
+ * the download asks for whatever config the token opens, so Doppler has nothing to refuse.
  *
- * ABSENT ⇒ PROCEED, deliberately. The Doppler CLI already refuses a real mismatch on the wire
- * (SPIKE-0 Q1: exit 1, "does not have access to requested config"), so it — not this — is the
- * load-bearing guard. An absent `DOPPLER_CONFIG` therefore means Doppler changed what it injects,
- * and failing closed here would blank every developer's shell at once.
+ * Without `DOPPLER_CONFIG` in the payload the requested config stands in for it — Doppler answered for that
+ * one. A token that names no config was requested as `env` itself, so it still loads: failing closed there
+ * would blank every developer's shell at once the day Doppler changes what it injects.
  *
  * @example
- * assertTokenScope([['DOPPLER_CONFIG', 'dev']], 'dev')   // ok
- * assertTokenScope([['FOO', 'bar']], 'dev')              // ok (absent ⇒ proceed)
- * assertTokenScope([['DOPPLER_CONFIG', 'prod']], 'dev')  // throws: token is scoped to "prod"
+ * const scope = { env: 'dev', config: 'dev_local', independentConfigs: [] }
+ * assertTokenScope([['DOPPLER_CONFIG', 'dev_local'], ['DOPPLER_ENVIRONMENT', 'dev']], scope) // ok: a branch of dev
+ * assertTokenScope([['DOPPLER_CONFIG', 'prod'], ['DOPPLER_ENVIRONMENT', 'prod']], scope)     // throws
  */
-export const assertTokenScope = (pairs: Array<[string, string]>, config: string): void => {
-  const actual = pairs.find(([key]) => {
-    return key === DOPPLER_CONFIG_KEY
-  })?.[1]
+export const assertTokenScope = (
+  pairs: Array<[string, string]>,
+  { env, config: requested, independentConfigs }: TokenScope,
+): void => {
+  const config = readPayloadValue(pairs, DOPPLER_CONFIG_KEY) ?? requested
+  const dopplerEnvironment = readPayloadValue(pairs, DOPPLER_ENVIRONMENT_KEY)
 
-  if (actual === undefined || actual === config) return
+  if (matchesEnvConfig({ env, config, dopplerEnvironment, independentConfigs })) return
 
   // A DopplerAuthError, not a plain Error: this IS an auth failure, and callers classify by TYPE
-  // (`matchesEnvAuthFailure`), so a plain Error would read as transient. The message stays richer than the
-  // generic one: we know the token's real config.
+  // (`matchesEnvAuthFailure`), so a plain Error would read as transient.
   throw new DopplerAuthError(
-    config,
+    env,
     null,
-    `Doppler returned secrets for config "${actual}" but "${config}" was requested — the service token for ` +
-      `env "${config}" is scoped to the wrong config. Refusing to load another environment's secrets.\n` +
-      `Fix: run \`infra-kit env-token-set ${config}\` with a token scoped to "${config}".`,
+    `The service token for env "${env}" opens Doppler config "${config}", which is neither "${env}" nor a branch of it. ` +
+      `Refusing to use another environment's secrets.\n` +
+      `Fix: run \`infra-kit env-token-set ${env}\` with a token for "${env}". If "${env}" is meant to read "${config}", ` +
+      `list it in infra-kit.json: envManagement.config.independentConfigs.${env}.`,
   )
 }
 

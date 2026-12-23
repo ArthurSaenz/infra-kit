@@ -4,16 +4,16 @@ import path from 'node:path'
 import { $ } from 'zx'
 
 import { atomicWriteFileSync } from 'src/lib/constants'
-import { PROD_ENV, PROD_OBSERVABILITY_CONFIG, foldRetiredProdName } from 'src/lib/doppler-token-config'
+import { PROD_ENV, RETIRED_PROD_NAME, foldRetiredProdName } from 'src/lib/doppler-token-config'
 
 /**
  * Only the `env-load` command names an ENVIRONMENT. A bare `prod_observability` in the same file can
  * mean the Doppler config, which keeps its name — so nothing but this phrase is ever rewritten.
  */
-const RETIRED_COMMAND = new RegExp(`(env-load\\s+(?:-c|--config)[ =])${PROD_OBSERVABILITY_CONFIG}\\b`, 'g')
+const RETIRED_COMMAND = new RegExp(`(env-load\\s+(?:-c|--config)[ =])${RETIRED_PROD_NAME}\\b`, 'g')
 
 /** The same phrase for `git grep -E`, which has no `\s`. */
-const RETIRED_COMMAND_GREP = `env-load +(-c|--config)[ =]${PROD_OBSERVABILITY_CONFIG}`
+const RETIRED_COMMAND_GREP = `env-load +(-c|--config)[ =]${RETIRED_PROD_NAME}`
 
 const matchesTokenMap = (value: unknown): value is Record<string, string> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,7 +33,7 @@ const renameInStore = (storePath: string): boolean => {
 
   const envs: unknown = (parsed as Record<string, unknown>).envs
 
-  if (!matchesTokenMap(envs) || !(PROD_OBSERVABILITY_CONFIG in envs)) return false
+  if (!matchesTokenMap(envs) || !(RETIRED_PROD_NAME in envs)) return false
 
   atomicWriteFileSync(storePath, `${JSON.stringify({ ...parsed, envs: foldRetiredProdName(envs) }, null, 2)}\n`, 0o600)
 

@@ -1688,7 +1688,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
             "additionalProperties": false,
             "properties": {
               "config": {
-                "description": "Doppler config the token opens — "prod" may read "prod_observability"; null when unknown",
+                "description": "Doppler config the token opens — "dev" may hold a token for "dev_local"; null when unknown",
                 "type": [
                   "string",
                   "null",
@@ -1741,7 +1741,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           "type": "string",
         },
         "config": {
-          "description": "Doppler config name",
+          "description": "Environment name",
           "type": "string",
         },
         "configSource": {
@@ -1752,6 +1752,13 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
             "picker",
           ],
           "type": "string",
+        },
+        "dopplerConfig": {
+          "description": "Doppler config the variables came from — "dev" may be read from "dev_local"; null when unknown",
+          "type": [
+            "string",
+            "null",
+          ],
         },
         "filePath": {
           "description": "Path to the file that must be sourced to apply variables",
@@ -1784,6 +1791,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
         "variableCount",
         "project",
         "config",
+        "dopplerConfig",
         "configSource",
         "sessionId",
       ],
@@ -1809,7 +1817,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           ],
         },
         "sessionDopplerConfig": {
-          "description": "Doppler config the loaded variables came from — "prod" may read "prod_observability"",
+          "description": "Doppler config the loaded variables came from — "dev" may be read from "dev_local"",
           "type": [
             "string",
             "null",
@@ -1873,7 +1881,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
             "additionalProperties": false,
             "properties": {
               "config": {
-                "description": "Doppler config the token opens — "prod" may read "prod_observability"; null when it names none",
+                "description": "Doppler config the token opens — "dev" may hold a token for "dev_local"; null when it names none",
                 "type": [
                   "string",
                   "null",

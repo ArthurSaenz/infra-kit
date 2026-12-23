@@ -27,6 +27,9 @@ const dopplerEnvManagementSchema = z.object({
   provider: z.literal('doppler'),
   config: z.object({
     name: z.string().min(1),
+    // Environment → configs of OTHER Doppler environments its token may open. A branch config of the
+    // environment itself needs no entry.
+    independentConfigs: z.record(z.string().min(1), z.array(z.string().min(1))).optional(),
   }),
 })
 

@@ -51,40 +51,42 @@ describe('assertDopplerOutputSize', () => {
 })
 
 describe('assertTokenScope', () => {
-  it('accepts a payload whose DOPPLER_CONFIG matches the requested config', () => {
-    expect(() => {
-      return assertTokenScope(
-        [
-          ['DOPPLER_CONFIG', 'dev'],
-          ['API_URL', 'x'],
-        ],
-        'dev',
-      )
-    }).not.toThrow()
+  const payload = (config: string, environment: string): Array<[string, string]> => {
+    return [
+      ['DOPPLER_CONFIG', config],
+      ['DOPPLER_ENVIRONMENT', environment],
+      ['API_URL', 'x'],
+    ]
+  }
+
+  const check = (pairs: Array<[string, string]>, env: string, config: string, independentConfigs: string[] = []) => {
+    return () => {
+      return assertTokenScope(pairs, { env, config, independentConfigs })
+    }
+  }
+
+  it('accepts the environment itself, a branch of it, and a listed independent config', () => {
+    expect(check(payload('dev', 'dev'), 'dev', 'dev')).not.toThrow()
+    expect(check(payload('dev_local', 'dev'), 'dev', 'dev_local')).not.toThrow()
+
+    expect(
+      check(payload('observability-prod', 'observability-prod'), 'prod', 'observability-prod', ['observability-prod']),
+    ).not.toThrow()
   })
 
-  it('throws on a mis-scoped token, naming BOTH configs', () => {
-    expect(() => {
-      return assertTokenScope([['DOPPLER_CONFIG', 'prod']], 'dev')
-    }).toThrow(/"prod".*"dev"|"dev".*"prod"/su)
+  it('refuses another environment, naming BOTH and the key that would allow it', () => {
+    expect(check(payload('prod', 'prod'), 'dev', 'prod')).toThrow(/env "dev" opens Doppler config "prod"/)
+    expect(check(payload('prod', 'prod'), 'dev', 'prod')).toThrow(/independentConfigs\.dev/)
+    expect(check(payload('prod_ro', 'prod'), 'dev', 'prod_ro')).toThrow(/Refusing/)
   })
 
-  it('proceeds when DOPPLER_CONFIG is ABSENT — the CLI already refused a real mismatch', () => {
-    expect(() => {
-      return assertTokenScope([['API_URL', 'x']], 'dev')
-    }).not.toThrow()
+  it('believes the payload over the token text', () => {
+    expect(check(payload('prod', 'prod'), 'dev', 'dev')).toThrow(/opens Doppler config "prod"/)
   })
 
-  it('compares DOPPLER_CONFIG, never DOPPLER_ENVIRONMENT (config dev_personal lives in env dev)', () => {
-    expect(() => {
-      return assertTokenScope(
-        [
-          ['DOPPLER_CONFIG', 'dev_personal'],
-          ['DOPPLER_ENVIRONMENT', 'dev'],
-        ],
-        'dev_personal',
-      )
-    }).not.toThrow()
+  it('without scope keys: loads what was requested as the environment itself, refuses any other config', () => {
+    expect(check([['API_URL', 'x']], 'dev', 'dev')).not.toThrow()
+    expect(check([['API_URL', 'x']], 'dev', 'prod')).toThrow(/Refusing/)
   })
 })
 

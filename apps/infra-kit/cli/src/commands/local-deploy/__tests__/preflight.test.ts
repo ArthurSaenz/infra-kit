@@ -129,9 +129,9 @@ describe('runPreflight', () => {
         ...baseArgs,
         env: 'prod',
         protectedEnvAccess: { allowed: true, reason: 'allowed' },
-        loadedConfig: 'prod_observability',
+        loadedConfig: 'observability-prod',
       }),
-    ).rejects.toThrow(/read-only "prod_observability"/)
+    ).rejects.toThrow(/"observability-prod" Doppler config loaded/)
   })
 
   it('refuses a protected env under --agent when the project allows it CLI-only', async () => {

@@ -25,6 +25,20 @@
                 "name": {
                   "type": "string",
                   "minLength": 1
+                },
+                "independentConfigs": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
                 }
               },
               "required": ["name"]

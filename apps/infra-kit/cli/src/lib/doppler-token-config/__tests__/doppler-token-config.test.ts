@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { assertCurrentEnvName, foldRetiredProdName, readTokenConfig, resolveDopplerConfig } from '../index'
+import {
+  assertCurrentEnvName,
+  foldRetiredProdName,
+  matchesEnvConfig,
+  readTokenConfig,
+  resolveDopplerConfig,
+} from '../index'
 
 describe('readTokenConfig', () => {
   it('reads the config a service token names', () => {
-    expect(readTokenConfig('dp.st.prod_observability.SECRET')).toBe('prod_observability')
-    expect(readTokenConfig('dp.st.dev.SECRET')).toBe('dev')
+    expect(readTokenConfig('dp.st.observability-prod.SECRET')).toBe('observability-prod')
+    expect(readTokenConfig('dp.st.dev_local.SECRET')).toBe('dev_local')
   })
 
   it.each([['dp.st.SECRET'], ['dp.pt.dev.SECRET'], ['SECRET'], [''], ['dp.st.dev.SECRET.extra']])(
@@ -18,13 +24,26 @@ describe('readTokenConfig', () => {
 
 describe('resolveDopplerConfig', () => {
   it.each([
-    ['prod', 'dp.st.prod_observability.x', 'prod_observability'],
-    ['prod', 'dp.st.prod.x', 'prod'],
-    ['prod', 'dp.st.dev.x', 'prod'],
+    ['dev', 'dp.st.dev.x', 'dev'],
+    ['dev', 'dp.st.dev_local.x', 'dev_local'],
+    ['prod', 'dp.st.observability-prod.x', 'observability-prod'],
     ['prod', 'dp.st.x', 'prod'],
-    ['dev', 'dp.st.prod_observability.x', 'dev'],
   ])('%s with %s asks for %s', (env, token, expected) => {
     expect(resolveDopplerConfig(env, token)).toBe(expected)
+  })
+})
+
+describe('matchesEnvConfig', () => {
+  it.each([
+    ['its own config', 'dev', 'dev', undefined, [], true],
+    ['a branch of it', 'dev', 'dev_local', 'dev', [], true],
+    ['a listed independent config', 'prod', 'observability-prod', 'observability-prod', ['observability-prod'], true],
+    ['an unlisted independent config', 'prod', 'observability-prod', 'observability-prod', [], false],
+    ['another environment', 'dev', 'prod', 'prod', [], false],
+    ['a branch of another environment', 'dev', 'prod_ro', 'prod', [], false],
+    ['a look-alike name Doppler does not confirm', 'dev', 'dev_local', undefined, [], false],
+  ])('%s', (_, env, config, dopplerEnvironment, independentConfigs, expected) => {
+    expect(matchesEnvConfig({ env, config, dopplerEnvironment, independentConfigs })).toBe(expected)
   })
 })
 

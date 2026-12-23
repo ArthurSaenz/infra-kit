@@ -28,10 +28,11 @@ was `cd`'d elsewhere, `cd` back first (the CLI also accepts `-C <dir>`).
 
 ## 1. What a session is
 
-A named context. It resolves to exactly one activation — the Doppler environment — and the name
-**is** the Doppler config name. The one exception is `prod`: its stored token decides whether the full
-`prod` config or the read-only `prod_observability` one is read. The name is always `prod` — never pass
-`prod_observability`, the CLI refuses it. `sessionDopplerConfig` in `env-status` says which one loaded.
+A named context. It resolves to exactly one activation — the Doppler environment. The name is always the
+environment's (`dev`, `prod`); the token the human stored for it decides which Doppler config is read: the
+environment's own, a branch of it (`dev_local`), or an independent one the project lists in `infra-kit.json`
+(`prod` → `observability-prod`). Never pass a config name in place of the environment.
+`sessionDopplerConfig` in `env-status` says which one loaded.
 
 The contract a second provider would implement, and the recipe for adding one, live in
 `docs/session-context-orchestrator.md`. They are written for whoever adds that provider, not for you.

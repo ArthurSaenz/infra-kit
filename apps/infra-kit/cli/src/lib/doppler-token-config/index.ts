@@ -1,8 +1,10 @@
 export {
   assertCurrentEnvName,
   foldRetiredProdName,
+  matchesEnvConfig,
   PROD_ENV,
-  PROD_OBSERVABILITY_CONFIG,
   readTokenConfig,
   resolveDopplerConfig,
+  RETIRED_PROD_NAME,
 } from './doppler-token-config'
+export type { EnvConfigMatch } from './doppler-token-config'

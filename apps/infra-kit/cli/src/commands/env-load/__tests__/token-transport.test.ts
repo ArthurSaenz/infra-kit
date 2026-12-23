@@ -81,7 +81,7 @@ const payload = (config: string): string => {
   return JSON.stringify({
     API_URL: 'https://api.example.com',
     DOPPLER_CONFIG: config,
-    DOPPLER_ENVIRONMENT: 'dev',
+    DOPPLER_ENVIRONMENT: config,
     DOPPLER_PROJECT: 'my-project',
     DOPPLER_TOKEN: TOKEN,
     INFRA_KIT_ENV_TOKEN: TOKEN,
@@ -140,18 +140,34 @@ describe('downloadDopplerSecrets — the token travels by env, never by argv', (
     expect(childEnv).not.toHaveProperty('DOPPLER_CONFIG')
   })
 
-  it('loads prod from the read-only config when that is what the token opens, and names the env prod', async () => {
-    process.env[INFRA_KIT_ENV_TOKEN_VAR] = 'dp.st.prod_observability.x'
-    download.stdout = payload('prod_observability')
+  it('loads prod from a listed independent config, and names the env prod', async () => {
+    vi.mocked(getInfraKitConfig).mockResolvedValue({
+      envManagement: {
+        provider: 'doppler',
+        config: { name: 'my-project', independentConfigs: { prod: ['observability-prod'] } },
+      },
+    } as never)
+
+    process.env[INFRA_KIT_ENV_TOKEN_VAR] = 'dp.st.observability-prod.x'
+    download.stdout = payload('observability-prod')
 
     const result = await writeEnvLoadFile({ config: 'prod' })
 
-    expect(shellCalls[0]!.args).toEqual(['my-project', 'prod_observability'])
+    expect(shellCalls[0]!.args).toEqual(['my-project', 'observability-prod'])
 
     const contents = fs.readFileSync(result.filePath, 'utf-8')
 
     expect(contents).toContain("INFRA_KIT_ENV='prod'")
-    expect(contents).toContain("DOPPLER_CONFIG='prod_observability'")
+    expect(contents).toContain("DOPPLER_CONFIG='observability-prod'")
+    expect(result.dopplerConfig).toBe('observability-prod')
+  })
+
+  it("refuses another environment's token and writes nothing", async () => {
+    process.env[INFRA_KIT_ENV_TOKEN_VAR] = 'dp.st.prod.x'
+    download.stdout = payload('prod')
+
+    await expect(writeEnvLoadFile({ config: 'dev' })).rejects.toThrow(/env "dev" opens Doppler config "prod"/)
+    expect(fs.existsSync(path.join(cacheRoot, 'infra-kit', 'sess-token', 'env-load.sh'))).toBe(false)
   })
 
   it('refuses the retired prod_observability name without calling Doppler', async () => {
@@ -187,7 +203,7 @@ describe('downloadDopplerSecrets — the token travels by env, never by argv', (
   it('throws when the payload is scoped to another config (defense in depth)', async () => {
     download.stdout = payload('prod')
 
-    await expect(writeEnvLoadFile({ config: 'dev' })).rejects.toThrow(/"prod"/u)
+    await expect(writeEnvLoadFile({ config: 'dev' })).rejects.toThrow(/opens Doppler config/)
   })
 })
 

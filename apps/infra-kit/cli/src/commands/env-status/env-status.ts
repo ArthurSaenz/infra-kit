@@ -33,7 +33,7 @@ export const envStatus = async () => {
   let sessionTotalCount = 0
 
   const sessionConfig = process.env[INFRA_KIT_ENV_CONFIG_VAR] ?? null
-  // The payload's own scope, not our name for it: `prod` may have been read from `prod_observability`.
+  // The payload's own scope, not our name for it: `dev` may have been read from `dev_local`.
   const sessionDopplerConfig = sessionConfig ? (process.env.DOPPLER_CONFIG ?? null) : null
   const sessionProject = process.env[INFRA_KIT_ENV_PROJECT_VAR] ?? null
   const sessionLoadedAt = process.env[INFRA_KIT_ENV_LOADED_AT_VAR] ?? null
@@ -96,7 +96,7 @@ export const envStatusMcpTool = defineMcpTool({
     sessionDopplerConfig: z
       .string()
       .nullable()
-      .describe('Doppler config the loaded variables came from — "prod" may read "prod_observability"'),
+      .describe('Doppler config the loaded variables came from — "dev" may be read from "dev_local"'),
     sessionProject: z.string().nullable().describe('Doppler project name of the loaded session'),
     sessionLoadedAt: z.string().nullable().describe('ISO 8601 timestamp of when the env was loaded'),
   },

@@ -1,6 +1,6 @@
 import { $ } from 'zx'
 
-import { PROD_ENV, PROD_OBSERVABILITY_CONFIG } from 'src/lib/doppler-token-config'
+import { PROD_ENV } from 'src/lib/doppler-token-config'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { assertDeployable } from 'src/lib/workflow-envs'
 import type { ProtectedEnvAccess } from 'src/lib/workflow-envs'
@@ -117,16 +117,16 @@ export const assertNoCiDeployInFlight = (env: string, runningEnvs: string[]): vo
 }
 
 /**
- * Refuse a production deploy from a shell that holds the read-only production config: the deploy
+ * Refuse a production deploy from a shell that holds any config but the full production one: the deploy
  * inherits the shell, so it would build and ship with those values.
  */
 export const assertDeployCredentials = (env: string, loadedConfig: string | undefined): void => {
-  if (env !== PROD_ENV || loadedConfig !== PROD_OBSERVABILITY_CONFIG) return
+  if (env !== PROD_ENV || loadedConfig === undefined || loadedConfig === PROD_ENV) return
 
   throw new OperationError(undefined, {
     operation: `deploy to "${env}"`,
     remediation: `store a token for the full "${PROD_ENV}" Doppler config and reload the env, or run \`infra-kit env-clear\` first`,
-    stderrExcerpt: `this shell has the read-only "${PROD_OBSERVABILITY_CONFIG}" Doppler config loaded`,
+    stderrExcerpt: `this shell has the "${loadedConfig}" Doppler config loaded`,
   })
 }
 

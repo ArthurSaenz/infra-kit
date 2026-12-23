@@ -137,6 +137,7 @@ beforeEach(() => {
   // does not reset itself between tests, and every leak assertion below is a "was never called with"
   // assertion. Without this, one test's calls are another test's evidence.
   vi.clearAllMocks()
+  vi.mocked(listProjectEnvs).mockResolvedValue([])
 
   shellCalls.length = 0
   download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'dev', DOPPLER_PROJECT: 'example-project', API_KEY: 'x' })
@@ -178,11 +179,7 @@ afterEach(() => {
 })
 
 describe('env-token-set — it validates BEFORE it writes', () => {
-  /**
-   * The likeliest real mistake in production: a human pastes their personal `arthur` token into
-   * `env-token-set dev`. Doppler itself refuses the cross-config download (SPIKE-0 Q1), and that
-   * refusal must end the command — with nothing on disk.
-   */
+  // A token that names no config is still requested as the environment itself, so Doppler can refuse it.
   it('refuses a mis-scoped token — Doppler rejects the download — and writes nothing', async () => {
     download.error = dopplerFailure("This token does not have access to requested config 'dev'")
 
@@ -199,11 +196,10 @@ describe('env-token-set — it validates BEFORE it writes', () => {
     expect(fs.existsSync(storePath)).toBe(false)
   })
 
-  // Defense in depth: the payload disagrees with the request even though the CLI let it through.
   it('refuses when the payload’s DOPPLER_CONFIG names a different config', async () => {
     download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'prod', API_KEY: 'x' })
 
-    await expect(envTokenSet({ env: 'dev' })).rejects.toThrow(/scoped to the wrong config/)
+    await expect(envTokenSet({ env: 'dev' })).rejects.toThrow(/opens Doppler config "prod"/)
 
     expect(fs.existsSync(storePath)).toBe(false)
   })
@@ -233,17 +229,13 @@ describe('env-token-set — it validates BEFORE it writes', () => {
   it('--force does NOT override a real mismatch', async () => {
     download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'prod' })
 
-    await expect(envTokenSet({ env: 'dev', force: true })).rejects.toThrow(/scoped to the wrong config/)
+    await expect(envTokenSet({ env: 'dev', force: true })).rejects.toThrow(/opens Doppler config "prod"/)
 
     expect(fs.existsSync(storePath)).toBe(false)
   })
 
-  /**
-   * There is no declared-list veto any more (the removed `environments` array was one, and it went
-   * stale). Doppler is the sole authority, consulted by the probe below — a real token for an
-   * undeclared env must still work.
-   */
-  it('does NOT refuse an env absent from any declared list — Doppler is the sole authority', async () => {
+  it('accepts any name in a repo whose workflows declare no environment — Doppler decides', async () => {
+    vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'dev', source: 'token-only' }])
     download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'staging', API_KEY: 'x' })
 
     const result = await envTokenSet({ env: 'staging' })
@@ -253,37 +245,64 @@ describe('env-token-set — it validates BEFORE it writes', () => {
   })
 })
 
-describe('env-token-set prod — the token picks the Doppler config', () => {
-  const OBSERVABILITY_TOKEN = 'dp.st.prod_observability.SET_CANARY_0123456789abcdef'
+describe('env-token-set — which configs an environment may hold', () => {
+  const setFrom = async (env: string, config: string, environment: string) => {
+    vi.stubEnv('MY_TOKEN', `dp.st.${config}.SET_CANARY_0123456789abcdef`)
+    download.stdout = JSON.stringify({ DOPPLER_CONFIG: config, DOPPLER_ENVIRONMENT: environment, API_KEY: 'x' })
 
-  it('stores a prod_observability token under prod, probing the config the token opens', async () => {
-    vi.stubEnv('MY_TOKEN', OBSERVABILITY_TOKEN)
-    download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'prod_observability', API_KEY: 'x' })
+    return envTokenSet({ env, fromEnv: 'MY_TOKEN' })
+  }
 
-    const result = await envTokenSet({ env: 'prod', fromEnv: 'MY_TOKEN' })
+  it('stores a branch token under its environment, probing the config the token opens', async () => {
+    const result = await setFrom('dev', 'dev_local', 'dev')
 
-    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'prod_observability'])
-    expect(readStore().envs).toEqual({ prod: OBSERVABILITY_TOKEN })
-    expect(result.structuredContent.config).toBe('prod_observability')
-    expect(everythingLogged()).toContain('Doppler config: prod_observability')
-    expect(everythingLogged()).not.toContain(OBSERVABILITY_TOKEN)
+    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'dev_local'])
+    expect(readStore().envs).toEqual({ dev: 'dp.st.dev_local.SET_CANARY_0123456789abcdef' })
+    expect(result.structuredContent.config).toBe('dev_local')
+    expect(everythingLogged()).toContain('Doppler config: dev_local')
+    expect(everythingLogged()).not.toContain('SET_CANARY_0123456789')
   })
 
-  it('still asks Doppler for prod when the token names any other config', async () => {
-    vi.stubEnv('MY_TOKEN', TOKEN)
+  it('stores an independent config only where infra-kit.json lists it', async () => {
+    await expect(setFrom('prod', 'observability-prod', 'observability-prod')).rejects.toThrow(
+      /independentConfigs\.prod/,
+    )
 
-    download.error = Object.assign(new Error('exit code: 1'), {
-      stderr: 'Doppler Error: This token does not have access to requested config',
-    })
+    expect(fs.existsSync(storePath)).toBe(false)
 
-    await expect(envTokenSet({ env: 'prod', fromEnv: 'MY_TOKEN' })).rejects.toThrow(/Nothing was written/)
+    fs.writeFileSync(
+      path.join(repo, 'infra-kit.json'),
+      JSON.stringify({
+        envManagement: {
+          provider: 'doppler',
+          config: { name: 'example-project', independentConfigs: { prod: ['observability-prod'] } },
+        },
+      }),
+    )
 
-    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'prod'])
+    resetInfraKitConfigCache()
+
+    await setFrom('prod', 'observability-prod', 'observability-prod')
+
+    expect(Object.keys(readStore().envs)).toEqual(['prod'])
+  })
+
+  it("refuses another environment's token, --force included", async () => {
+    await expect(setFrom('dev', 'prod', 'prod')).rejects.toThrow(/env "dev" opens Doppler config "prod"/)
+    await expect(envTokenSet({ env: 'dev', fromEnv: 'MY_TOKEN', force: true })).rejects.toThrow(/Refusing/)
     expect(fs.existsSync(storePath)).toBe(false)
   })
 
-  it('refuses the retired name before asking for a token', async () => {
-    await expect(envTokenSet({ env: 'prod_observability' })).rejects.toThrow(/use "prod"/)
+  it.each([
+    ['observability-prod', /not an environment of this project — it has: dev, prod/],
+    ['prod_observability', /use "prod"/],
+  ])('refuses the name %s before asking for a token', async (env, message) => {
+    vi.mocked(listProjectEnvs).mockResolvedValue([
+      { env: 'dev', source: 'gh-workflow' },
+      { env: 'prod', source: 'gh-workflow' },
+    ])
+
+    await expect(envTokenSet({ env })).rejects.toThrow(message)
 
     expect(vi.mocked(password)).not.toHaveBeenCalled()
     expect(shellCalls).toHaveLength(0)
@@ -442,7 +461,7 @@ describe('env-token-set — no <env> given', () => {
     expect(vi.mocked(select)).not.toHaveBeenCalled()
   })
 
-  it('offers the known envs, marked set / not set, plus a new-env row', async () => {
+  it('offers the declared envs only, marked set / not set', async () => {
     writeStore({ dev: TOKEN })
 
     vi.mocked(listProjectEnvs).mockResolvedValue([
@@ -461,11 +480,11 @@ describe('env-token-set — no <env> given', () => {
       choices.map((choice) => {
         return choice.name
       }),
-    ).toEqual(['dev    set — replace', 'stage  not set', '+ new env…'])
+    ).toEqual(['dev    set — replace', 'stage  not set'])
   })
 
-  it('takes a typed name for a new env and lets Doppler decide it is real', async () => {
-    vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'dev', source: 'gh-workflow' }])
+  it('with no declared envs, takes a typed name and lets Doppler decide it is real', async () => {
+    vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'dev', source: 'token-only' }])
 
     vi.mocked(select).mockImplementation(async (config) => {
       return (config as unknown as { choices: Array<{ value: string }> }).choices.at(-1)!.value
@@ -478,7 +497,6 @@ describe('env-token-set — no <env> given', () => {
 
     expect(result.structuredContent.env).toBe('staging')
     expect(readStore().envs.staging).toBe(TOKEN)
-    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'staging'])
   })
 })
 

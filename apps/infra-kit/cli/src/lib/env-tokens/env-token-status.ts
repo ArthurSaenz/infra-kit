@@ -7,7 +7,7 @@ export interface EnvTokenStatus {
   /** `gh-workflow` — declared in a workflow's dispatch options. `token-only` — we hold a token, no workflow names it. */
   source: ProjectEnvSource
   hasToken: boolean
-  /** The Doppler config the token opens (`prod` may read `prod_observability`); `null` when unknown or no token. */
+  /** The Doppler config the token opens (`dev` may hold a token for `dev_local`); `null` when unknown or no token. */
   config: string | null
 }
 

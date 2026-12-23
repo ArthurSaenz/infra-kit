@@ -27,6 +27,20 @@ export const getDopplerProject = async (): Promise<string> => {
 }
 
 /**
+ * The configs of other Doppler environments this project lets `env` hold a token for.
+ *
+ * @example
+ * // infra-kit.json: { "envManagement": { …, "config": { "name": "p", "independentConfigs": { "prod": ["observability-prod"] } } } }
+ * await getIndependentConfigs('prod') // => ['observability-prod']
+ * await getIndependentConfigs('dev')  // => []
+ */
+export const getIndependentConfigs = async (env: string): Promise<string[]> => {
+  const { envManagement } = await getInfraKitConfig()
+
+  return envManagement.config.independentConfigs?.[env] ?? []
+}
+
+/**
  * What a service token turned out to be, once Doppler was asked.
  *
  * `'unreachable'` is the load-bearing one and it means "COULDN'T TELL", never "bad": network,

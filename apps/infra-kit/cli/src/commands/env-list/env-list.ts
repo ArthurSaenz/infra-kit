@@ -148,7 +148,7 @@ export const envListMcpTool = defineMcpTool({
           config: z
             .string()
             .nullable()
-            .describe('Doppler config the token opens — "prod" may read "prod_observability"; null when unknown'),
+            .describe('Doppler config the token opens — "dev" may hold a token for "dev_local"; null when unknown'),
         }),
       )
       .describe('Per-environment token presence — never the token value'),

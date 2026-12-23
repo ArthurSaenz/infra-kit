@@ -177,12 +177,21 @@ describe('env-load output schema — sessionId', () => {
       'variableCount',
       'project',
       'config',
+      'dopplerConfig',
       'configSource',
       'sessionId',
     ])
 
     const schema = z.object(envLoadMcpTool.outputSchema)
-    const base = { filePath: '/f', variableCount: 1, project: 'p', config: 'dev', configSource: 'argument' }
+
+    const base = {
+      filePath: '/f',
+      variableCount: 1,
+      project: 'p',
+      config: 'dev',
+      dopplerConfig: 'dev_local',
+      configSource: 'argument',
+    }
 
     expect(schema.safeParse({ ...base, sessionId: 'abcd1234' }).success).toBe(true)
     expect(schema.safeParse({ ...base, sessionId: null }).success).toBe(true)

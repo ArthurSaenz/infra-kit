@@ -13,6 +13,7 @@ import {
   classifyDopplerAuthFailure,
   classifyDopplerFailure,
   getDopplerProject,
+  getIndependentConfigs,
   parseDopplerSecretsJson,
 } from 'src/integrations/doppler'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
@@ -30,7 +31,7 @@ import { redactToken } from 'src/lib/redact'
 import { textContent } from 'src/types'
 
 export interface EnvTokenSetArgs {
-  /** Environment = Doppler config the token must be scoped to. Omitted → picker (TTY) or `argument_required`. */
+  /** Environment the token is for: its own config, a branch of it, or one the project lists for it. Omitted → picker (TTY) or `argument_required`. */
   env?: string
   /**
    * Read the token from stdin instead of prompting. Implied whenever stdin is not a TTY
@@ -132,9 +133,8 @@ const PROBE_TIMEOUT_MS = 30_000
  * Exercise the candidate token against the real config, exactly as `env-load` will: same
  * `secrets download`, same child env (token by ENV, never argv — {@link buildDopplerChildEnv}).
  *
- * This is the check that catches the likeliest real-world mistake, a human pasting the `arthur` token
- * into `env-token-set dev`: Doppler itself refuses a cross-config download (SPIKE-0 Q1, exit 1
- * "does not have access to requested config"), so a mis-scoped token can never be written.
+ * It asks for the config the token itself names, so it proves the token is alive. The likeliest real-world
+ * mistake — the `arthur` token pasted into `env-token-set dev` — is {@link assertTokenScope}'s to catch.
  */
 const probeToken = async (token: string, project: string, env: string): Promise<Array<[string, string]>> => {
   const prevQuiet = $.quiet
@@ -205,17 +205,41 @@ const buildUnverifiableScopeMessage = (env: string): string => {
 }
 
 /**
+ * Refuse a name that is not one of the project's environments. The list is the one GitHub enforces on
+ * dispatch, never a local copy of it; a repo whose workflows declare none accepts any name.
+ */
+const assertKnownEnv = async (env: string): Promise<void> => {
+  assertCurrentEnvName(env)
+
+  const declared = (await listProjectEnvs()).flatMap((entry) => {
+    return entry.source === 'gh-workflow' ? [entry.env] : []
+  })
+
+  if (declared.length === 0 || declared.includes(env)) return
+
+  throw new Error(
+    [
+      `"${env}" is not an environment of this project — it has: ${declared.join(', ')}.`,
+      `If "${env}" is a Doppler config, store its token under the environment it serves: \`infra-kit env-token-set <env>\`.`,
+      'Nothing was written.',
+    ].join('\n'),
+  )
+}
+
+/**
  * Prove a candidate token against Doppler and return whether its scope was VERIFIED (vs accepted
  * under `--force`). Throws on every refusal, so a caller that reaches its write has a usable token.
  */
 const verifyToken = async (token: string, project: string, env: string, force?: boolean): Promise<boolean> => {
-  assertCurrentEnvName(env)
+  await assertKnownEnv(env)
 
   const pairs = await probeToken(token, project, env)
 
-  // Doppler already refused a cross-config download above; this catches the payload disagreeing with
-  // the request anyway (defense in depth — reused verbatim from the env-load path).
-  assertTokenScope(pairs, resolveDopplerConfig(env, token))
+  assertTokenScope(pairs, {
+    env,
+    config: resolveDopplerConfig(env, token),
+    independentConfigs: await getIndependentConfigs(env),
+  })
 
   const scopeVerified = pairs.some(([key]) => {
     return key === DOPPLER_CONFIG_KEY
@@ -235,7 +259,7 @@ const NEW_ENV_CHOICE = '\0new-env'
 /**
  * Ask which environment the token is for: every env the project knows (workflow-declared first, then
  * token-only), each marked with whether a token is already stored, plus a free-text "new env" row.
- * A new name needs no registration anywhere — the probe against Doppler is what decides it is real.
+ * That row is offered only where no workflow declares the environments: {@link assertKnownEnv} would refuse it.
  */
 const pickTokenEnv = async (): Promise<string> => {
   // A piped stdin carries the TOKEN, so it cannot also answer a picker.
@@ -248,6 +272,10 @@ const pickTokenEnv = async (): Promise<string> => {
   }
 
   const [envs, store] = await Promise.all([listProjectEnvs(), readTokenStore()])
+
+  const declaresEnvs = envs.some(({ source }) => {
+    return source === 'gh-workflow'
+  })
 
   const width = Math.max(
     0,
@@ -267,7 +295,7 @@ const pickTokenEnv = async (): Promise<string> => {
             ...envs.map(({ env }) => {
               return { name: `${env.padEnd(width)}  ${store?.envs[env] ? 'set — replace' : 'not set'}`, value: env }
             }),
-            { name: '+ new env…', value: NEW_ENV_CHOICE },
+            ...(declaresEnvs ? [] : [{ name: '+ new env…', value: NEW_ENV_CHOICE }]),
           ],
         },
         context,
@@ -325,27 +353,23 @@ const describeWrite = (env: string, status: TokenWriteStatus, token: string, pre
 }
 
 /**
- * Store a Doppler service token for one environment, AFTER proving against Doppler that it is scoped
- * to that environment's config. The write is the last thing that happens; every refusal above leaves
+ * Store a Doppler service token for one environment, AFTER proving against Doppler that the environment
+ * may hold it. The write is the last thing that happens; every refusal above leaves
  * `tokens.json` untouched.
  *
  * No confirm step under --agent (LOW_RISK_MUTATING_ALLOWLIST): the guard is the host's permission
- * prompt on the argv plus the two scope checks below — Doppler refusing the download for a mis-scoped
- * token, and the payload having to name this config. `--force` skips neither: it only accepts an
+ * prompt on the argv plus the scope check — the payload has to come from a config this environment may
+ * hold. `--force` does not skip it: it only accepts an
  * UNVERIFIABLE scope, never a wrong one. A human who typed the token at the prompt is asked before an
  * existing one is replaced; a piped or env-var token replaces silently, as `gh secret set` does.
  */
 export const envTokenSet = async ({ env: givenEnv, stdin, fromEnv, force }: EnvTokenSetArgs) => {
-  // No declared-list check. Doppler is the authority on whether `env` is a real config, and it is
-  // consulted by `verifyToken`: `probeToken` downloads with this token and `assertTokenScope` refuses a
-  // payload belonging to any other config. A typo cannot survive that. A declared list, meanwhile, could
-  // only ever be a stale local copy.
   const project = await getDopplerProject()
 
   const env = givenEnv ?? (await pickTokenEnv())
 
   // Before the token is asked for: nobody should paste a credential into a name that will be refused.
-  assertCurrentEnvName(env)
+  await assertKnownEnv(env)
 
   const { token, source } = await readCandidateToken({ stdin, fromEnv })
 

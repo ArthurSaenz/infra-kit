@@ -108,18 +108,18 @@ afterEach(() => {
 
 describe('env-token-list — redacted output only', () => {
   it('shows which Doppler config each token opens, and probes that one', async () => {
-    await setToken('prod', 'dp.st.prod_observability.CANARY_00002222')
+    await setToken('prod', 'dp.st.prod_ro.CANARY_00002222')
 
     const result = await envTokenList({ check: true })
 
-    expect(result.structuredContent.tokens[1]).toMatchObject({ env: 'prod', config: 'prod_observability' })
-    expect(printed()).toMatch(/prod\s+store\s+\*{4}2222\s+yes\s+prod_observability/)
+    expect(result.structuredContent.tokens[1]).toMatchObject({ env: 'prod', config: 'prod_ro' })
+    expect(printed()).toMatch(/prod\s+store\s+\*{4}2222\s+yes\s+prod_ro/)
 
     expect(
       shellCalls.map((call) => {
         return call.args.at(-1)
       }),
-    ).toContain('prod_observability')
+    ).toContain('prod_ro')
   })
 
   it('prints one row per declared env, with the token redacted to its last 4 chars', async () => {
@@ -168,6 +168,16 @@ describe('env-token-list — redacted output only', () => {
 })
 
 describe('env-token-list --check — valid / revoked / mis-scoped, told apart', () => {
+  it("reports another environment's token as mis-scoped without asking Doppler, which would accept it", async () => {
+    vi.mocked(listProjectEnvNames).mockResolvedValue(['dev'])
+    await setToken('dev', 'dp.st.prod.CANARY_00003333')
+
+    const result = await envTokenList({ check: true })
+
+    expect(result.structuredContent.tokens[0]).toMatchObject({ env: 'dev', config: 'prod', status: 'mis-scoped' })
+    expect(shellCalls).toHaveLength(0)
+  })
+
   it('reports each outcome distinctly, and never probes an env with no token', async () => {
     probes.dev = { stdout: 'dev\n' }
     probes.prod = { error: dopplerFailure('Doppler Error: Invalid Auth token') }

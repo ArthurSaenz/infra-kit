@@ -5,10 +5,11 @@ import {
   INFRA_KIT_ENV_TOKEN_VAR,
   buildDopplerChildEnv,
   getDopplerProject,
+  getIndependentConfigs,
   probeEnvToken,
 } from 'src/integrations/doppler'
 import type { EnvTokenProbeOutcome } from 'src/integrations/doppler'
-import { readTokenConfig, resolveDopplerConfig } from 'src/lib/doppler-token-config'
+import { matchesEnvConfig, readTokenConfig, resolveDopplerConfig } from 'src/lib/doppler-token-config'
 import { readTokenStore } from 'src/lib/env-tokens'
 import { logger } from 'src/lib/logger'
 import { listProjectEnvNames } from 'src/lib/project-envs'
@@ -29,7 +30,7 @@ interface EnvTokenRow {
   /** Redacted — at most the last 4 chars. The raw token NEVER leaves this module. */
   redactedToken: string
   present: boolean
-  /** The Doppler config the token names (`prod` may read `prod_observability`); `null` when it names none. */
+  /** The Doppler config the token names (`dev` may hold a token for `dev_local`); `null` when it names none. */
   config: string | null
   /** Only with `--check`. `unreachable` means COULDN'T TELL, never "bad". */
   status?: EnvTokenProbeOutcome
@@ -112,6 +113,16 @@ export const formatEnvTokenTable = (rows: EnvTokenRow[], checked: boolean): stri
 }
 
 /**
+ * The offline half of `--check`: the probe asks for the config the token names, so it cannot notice that the
+ * token sits under the wrong environment. Doppler prefixes a branch config with its environment's name.
+ */
+const matchesHeldConfig = (env: string, config: string, independentConfigs: string[]): boolean => {
+  const dopplerEnvironment = config.startsWith(`${env}_`) ? env : undefined
+
+  return matchesEnvConfig({ env, config, dopplerEnvironment, independentConfigs })
+}
+
+/**
  * Show which environments have a service token, where it came from, and (with `--check`) whether
  * Doppler still accepts it for that config.
  *
@@ -137,11 +148,17 @@ export const envTokenList = async ({ check }: EnvTokenListArgs = {}) => {
       // The RAW token is re-read here (never from the row, which only carries the redaction) and goes
       // straight into the child env — by ENV, never argv.
       const token = envToken || store!.envs[row.env]!
+      const config = resolveDopplerConfig(row.env, token)
+
+      if (!matchesHeldConfig(row.env, config, await getIndependentConfigs(row.env))) {
+        row.status = 'mis-scoped'
+        continue
+      }
 
       const probe = await probeEnvToken({
         childEnv: buildDopplerChildEnv(token),
         project,
-        config: resolveDopplerConfig(row.env, token),
+        config,
       })
 
       row.status = probe.outcome
@@ -201,7 +218,9 @@ export const envTokenListMcpTool = defineMcpTool({
           config: z
             .string()
             .nullable()
-            .describe('Doppler config the token opens — "prod" may read "prod_observability"; null when it names none'),
+            .describe(
+              'Doppler config the token opens — "dev" may hold a token for "dev_local"; null when it names none',
+            ),
           status: z.string().optional().describe('Only with check=true: valid | revoked | mis-scoped | unreachable'),
         }),
       )
