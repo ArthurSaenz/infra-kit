@@ -37,6 +37,21 @@ export const hasGeneratedMarker = (source: string): boolean => {
   return source.startsWith(GENERATED_MARKER) || source.startsWith(LEGACY_GENERATED_MARKER)
 }
 
+/** Follows the marker line. No date or version: either would make every run a diff and fail `--check`. */
+const GENERATED_BANNER = [
+  '# ╔══════════════════════════════════════════════════════════════════════════╗',
+  '# ║  ⚠️  AUTO-GENERATED FILE — DO NOT EDIT BY HAND                           ║',
+  '# ╚══════════════════════════════════════════════════════════════════════════╝',
+  '#',
+  '#   Source      infra-kit.deploy.ts',
+  '#   Regenerate  infra-kit deploy-workflows-generate',
+  '#   Verify      infra-kit deploy-workflows-generate --check',
+  '#',
+  '#   To change this workflow: edit the source file, regenerate, commit both.',
+  '#   A hand edit here is overwritten by the next run, and --check exits 1 on it.',
+  '',
+]
+
 const SKIP_TERRAFORM_INPUT = 'skip_terraform_deploy'
 
 type WorkflowKind = 'all' | 'selected'
@@ -414,8 +429,8 @@ const header = (config: DeployConfig, kind: WorkflowKind, services: PlannedServi
   const checked = kind === 'selected' ? ` — ${selectedServicesTitle(services)}` : ''
 
   return [
-    `${GENERATED_MARKER}: edit that file and re-run the command,`,
-    '# a hand edit here is overwritten.',
+    GENERATED_MARKER,
+    ...GENERATED_BANNER,
     `name: '${title}'`,
     `run-name: '${title} [${gh('inputs.environment')}]${skipTf}${checked}'`,
     '',
