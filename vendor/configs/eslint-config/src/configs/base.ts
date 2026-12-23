@@ -73,6 +73,10 @@ export const overrides: TypedFlatConfigItem = {
       // Later entries win, so these carve multi-line declarations out of the `any` above.
       { blankLine: 'always', prev: ['singleline-const', 'singleline-let'], next: ['multiline-const', 'multiline-let'] },
       { blankLine: 'always', prev: ['multiline-const', 'multiline-let'], next: '*' },
+      { blankLine: 'always', prev: '*', next: 'multiline-expression' },
+      { blankLine: 'always', prev: 'multiline-expression', next: '*' },
+      // Prettier's leading `;(` parses as an empty statement, and prettier removes a blank line after it.
+      { blankLine: 'any', prev: 'empty', next: 'multiline-expression' },
     ],
     'style/jsx-one-expression-per-line': 'off',
     'style/brace-style': 'off',

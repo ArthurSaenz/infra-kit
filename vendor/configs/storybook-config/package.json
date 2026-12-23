@@ -11,12 +11,12 @@
     "deps"
   ],
   "devDependencies": {
-    "@storybook/addon-docs": "^11.0.5",
-    "@storybook/addon-links": "^11.0.5",
-    "@storybook/react-vite": "^11.0.5",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/addon-links": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "storybook": "^11.0.5",
+    "storybook": "^11.0.7",
     "vite": "catalog:"
   },
   "engines": {
