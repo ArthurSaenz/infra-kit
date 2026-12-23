@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { $ } from 'zx'
 
+import { resolveDopplerConfig } from 'src/lib/doppler-token-config'
 import { extractStderr } from 'src/lib/errors/operation-error'
 
 import {
@@ -71,8 +72,9 @@ export const downloadEnvSecrets = async (config: string): Promise<Map<string, st
   return new Map(await downloadDopplerSecrets(await getDopplerProject(), config))
 }
 
-export const downloadDopplerSecrets = async (project: string, config: string): Promise<Array<[string, string]>> => {
-  const { token } = await resolveEnvToken(config)
+export const downloadDopplerSecrets = async (project: string, env: string): Promise<Array<[string, string]>> => {
+  const { token } = await resolveEnvToken(env)
+  const config = resolveDopplerConfig(env, token)
 
   const childEnv = buildDopplerChildEnv(token)
 
@@ -89,7 +91,7 @@ export const downloadDopplerSecrets = async (project: string, config: string): P
         DOPPLER_DOWNLOAD_TIMEOUT_MS,
       )
     } catch (error: unknown) {
-      throw translateDopplerDownloadError(error, project, config)
+      throw translateDopplerDownloadError(error, project, env)
     }
 
     assertDopplerOutputSize(result.stdout)

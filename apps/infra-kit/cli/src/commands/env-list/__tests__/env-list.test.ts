@@ -78,8 +78,8 @@ describe('envList — token column', () => {
     const result = await envList()
 
     expect(result.structuredContent.tokens).toEqual([
-      { env: 'dev', source: 'gh-workflow', hasToken: true },
-      { env: 'staging', source: 'gh-workflow', hasToken: false },
+      { env: 'dev', source: 'gh-workflow', hasToken: true, config: 'dev' },
+      { env: 'staging', source: 'gh-workflow', hasToken: false, config: null },
     ])
 
     const output = printed()
@@ -99,8 +99,8 @@ describe('envList — token column', () => {
     const result = await envList()
 
     expect(result.structuredContent.tokens).toEqual([
-      { env: 'dev', source: 'gh-workflow', hasToken: false },
-      { env: 'staging', source: 'gh-workflow', hasToken: false },
+      { env: 'dev', source: 'gh-workflow', hasToken: false, config: null },
+      { env: 'staging', source: 'gh-workflow', hasToken: false, config: null },
     ])
   })
 
@@ -110,32 +110,32 @@ describe('envList — token column', () => {
     const result = await envList()
 
     expect(result.structuredContent.tokens).toEqual([
-      { env: 'dev', source: 'gh-workflow', hasToken: true },
-      { env: 'staging', source: 'gh-workflow', hasToken: true },
+      { env: 'dev', source: 'gh-workflow', hasToken: true, config: 'from-env' },
+      { env: 'staging', source: 'gh-workflow', hasToken: true, config: 'from-env' },
     ])
     expect(printed()).not.toContain('9999zzzz')
   })
 
   it('marks a token-only env (held but declared by no workflow) distinctly in the printed line', async () => {
-    vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'prod_observability', source: 'token-only' }])
-    await setToken('prod_observability', DEV_TOKEN)
+    vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'analytics_warehouse', source: 'token-only' }])
+    await setToken('analytics_warehouse', DEV_TOKEN)
 
     const result = await envList()
 
     expect(result.structuredContent.tokens).toEqual([
-      { env: 'prod_observability', source: 'token-only', hasToken: true },
+      { env: 'analytics_warehouse', source: 'token-only', hasToken: true, config: 'dev' },
     ])
     // The token-only provenance shows as its own column value, not an inline parenthetical.
-    expect(printed()).toMatch(/prod_observability\s+\|\s+token-only\s+\|\s+set/)
+    expect(printed()).toMatch(/analytics_warehouse\s+\|\s+token-only\s+\|\s+set/)
   })
 
   it('aligns every column rule — the `|` separators sit at identical offsets even when one env is far longer', async () => {
-    // `prod_observability` (18 chars) forces the first column wider than the `Environment` header, the
+    // `analytics_warehouse` (19 chars) forces the first column wider than the `Environment` header, the
     // exact case that drifts if the width is computed from the header or a short row instead of the max
     // over every cell. A plain `\s+` regex would pass on misaligned output; this asserts real alignment.
     vi.mocked(listProjectEnvs).mockResolvedValue([
       { env: 'dev', source: 'gh-workflow' },
-      { env: 'prod_observability', source: 'token-only' },
+      { env: 'analytics_warehouse', source: 'token-only' },
     ])
     await setToken('dev', DEV_TOKEN)
 

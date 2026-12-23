@@ -14,8 +14,8 @@ describe('buildEnvTokenStatus', () => {
         undefined,
       ),
     ).toEqual([
-      { env: 'dev', source: 'gh-workflow', hasToken: true },
-      { env: 'prod', source: 'gh-workflow', hasToken: false },
+      { env: 'dev', source: 'gh-workflow', hasToken: true, config: 'dev' },
+      { env: 'prod', source: 'gh-workflow', hasToken: false, config: null },
     ])
   })
 
@@ -30,17 +30,18 @@ describe('buildEnvTokenStatus', () => {
         'dp.st.from-env.xxxx',
       ),
     ).toEqual([
-      { env: 'dev', source: 'gh-workflow', hasToken: true },
-      { env: 'prod', source: 'token-only', hasToken: true },
+      { env: 'dev', source: 'gh-workflow', hasToken: true, config: 'from-env' },
+      { env: 'prod', source: 'token-only', hasToken: true, config: 'from-env' },
     ])
   })
 
   it('carries the source through unchanged (gh-workflow vs token-only)', () => {
-    expect(buildEnvTokenStatus([{ env: 'prod_observability', source: 'token-only' }], {}, undefined)).toEqual([
+    expect(buildEnvTokenStatus([{ env: 'analytics', source: 'token-only' }], {}, undefined)).toEqual([
       {
-        env: 'prod_observability',
+        env: 'analytics',
         source: 'token-only',
         hasToken: false,
+        config: null,
       },
     ])
   })

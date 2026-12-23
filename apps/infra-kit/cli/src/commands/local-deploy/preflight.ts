@@ -1,5 +1,6 @@
 import { $ } from 'zx'
 
+import { PROD_ENV, PROD_OBSERVABILITY_CONFIG } from 'src/lib/doppler-token-config'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { assertDeployable } from 'src/lib/workflow-envs'
 import type { ProtectedEnvAccess } from 'src/lib/workflow-envs'
@@ -115,6 +116,20 @@ export const assertNoCiDeployInFlight = (env: string, runningEnvs: string[]): vo
   })
 }
 
+/**
+ * Refuse a production deploy from a shell that holds the read-only production config: the deploy
+ * inherits the shell, so it would build and ship with those values.
+ */
+export const assertDeployCredentials = (env: string, loadedConfig: string | undefined): void => {
+  if (env !== PROD_ENV || loadedConfig !== PROD_OBSERVABILITY_CONFIG) return
+
+  throw new OperationError(undefined, {
+    operation: `deploy to "${env}"`,
+    remediation: `store a token for the full "${PROD_ENV}" Doppler config and reload the env, or run \`infra-kit env-clear\` first`,
+    stderrExcerpt: `this shell has the read-only "${PROD_OBSERVABILITY_CONFIG}" Doppler config loaded`,
+  })
+}
+
 export interface PreflightArgs {
   env: string
   project: string
@@ -123,6 +138,8 @@ export interface PreflightArgs {
   runningEnvs: string[]
   /** This project's resolved access to delivery-shaped envs. Omitted means denied — see protected-envs. */
   protectedEnvAccess?: ProtectedEnvAccess
+  /** The Doppler config this shell has loaded, if any. */
+  loadedConfig?: string
 }
 
 export interface PreflightResult {
@@ -137,12 +154,14 @@ export interface PreflightResult {
  * child process exists.
  */
 export const runPreflight = async (args: PreflightArgs): Promise<PreflightResult> => {
-  const { env, project, isShared, isClean, runningEnvs, protectedEnvAccess } = args
+  const { env, project, isShared, isClean, runningEnvs, protectedEnvAccess, loadedConfig } = args
 
   // `prod` is delivered, not deployed ad-hoc — the one client-side veto, shared with the
   // workflow-dispatch commands so both paths refuse it identically — unless this project's
   // `protectedEnvs` says otherwise.
   assertDeployable(env, `deploy to "${env}"`, protectedEnvAccess)
+
+  assertDeployCredentials(env, loadedConfig)
 
   assertNoCiDeployInFlight(env, runningEnvs)
 

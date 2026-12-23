@@ -107,6 +107,20 @@ afterEach(() => {
 })
 
 describe('env-token-list — redacted output only', () => {
+  it('shows which Doppler config each token opens, and probes that one', async () => {
+    await setToken('prod', 'dp.st.prod_observability.CANARY_00002222')
+
+    const result = await envTokenList({ check: true })
+
+    expect(result.structuredContent.tokens[1]).toMatchObject({ env: 'prod', config: 'prod_observability' })
+    expect(printed()).toMatch(/prod\s+store\s+\*{4}2222\s+yes\s+prod_observability/)
+    expect(
+      shellCalls.map((call) => {
+        return call.args.at(-1)
+      }),
+    ).toContain('prod_observability')
+  })
+
   it('prints one row per declared env, with the token redacted to its last 4 chars', async () => {
     const result = await envTokenList()
 

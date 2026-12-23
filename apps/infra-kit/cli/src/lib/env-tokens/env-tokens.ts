@@ -8,6 +8,7 @@ import path from 'node:path'
 import { z } from 'zod'
 
 import { atomicWriteFileSync } from 'src/lib/constants'
+import { foldRetiredProdName } from 'src/lib/doppler-token-config'
 import { EnvAuthError } from 'src/lib/errors/env-auth-error'
 import { getInfraKitConfigPaths } from 'src/lib/infra-kit-config'
 import { tildify } from 'src/lib/path-display'
@@ -130,7 +131,8 @@ export const readTokenStore = async (): Promise<TokenStore | null> => {
     )
   }
 
-  return result.data
+  // Folded on read, so no caller ever sees the retired name; the file itself follows on its next write.
+  return { ...result.data, envs: foldRetiredProdName(result.data.envs) }
 }
 
 /**

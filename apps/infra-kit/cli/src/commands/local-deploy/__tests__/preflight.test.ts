@@ -123,6 +123,17 @@ describe('runPreflight', () => {
     await expect(runPreflight({ ...baseArgs, env: 'prod' })).rejects.toThrow(/delivered, not deployed/)
   })
 
+  it('refuses prod from a shell holding the read-only config, even where the project allows prod', async () => {
+    await expect(
+      runPreflight({
+        ...baseArgs,
+        env: 'prod',
+        protectedEnvAccess: { allowed: true, reason: 'allowed' },
+        loadedConfig: 'prod_observability',
+      }),
+    ).rejects.toThrow(/read-only "prod_observability"/)
+  })
+
   it('refuses a protected env under --agent when the project allows it CLI-only', async () => {
     await expect(
       runPreflight({ ...baseArgs, env: 'prod', protectedEnvAccess: { allowed: false, reason: 'agent-blocked' } }),

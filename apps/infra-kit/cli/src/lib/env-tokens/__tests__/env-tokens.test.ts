@@ -311,3 +311,19 @@ describe('an `envTokens` key in an infra-kit.json', () => {
     expect((error as Error).message).not.toContain('REVOKE')
   })
 })
+
+describe('the retired prod_observability name', () => {
+  it('reads as prod, and the next write drops the old key from disk', async () => {
+    preSeedStore(JSON.stringify({ envs: { dev: 'dp.st.dev.x', prod_observability: 'dp.st.prod_observability.y' } }))
+
+    expect((await readTokenStore())?.envs).toEqual({ dev: 'dp.st.dev.x', prod: 'dp.st.prod_observability.y' })
+
+    await setToken('arthur', 'dp.st.arthur.z')
+
+    expect(JSON.parse(fs.readFileSync(storePath, 'utf-8')).envs).toEqual({
+      dev: 'dp.st.dev.x',
+      prod: 'dp.st.prod_observability.y',
+      arthur: 'dp.st.arthur.z',
+    })
+  })
+})

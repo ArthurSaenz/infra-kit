@@ -41,6 +41,7 @@ import {
   migrateLegacyConfig,
   migrateUserGlobalConfigFilename,
 } from './migrate-config'
+import { renameProdInRepoCommands, renameProdInTokenStores } from './rename-prod-observability'
 import { stampUserGlobalSchema } from './stamp-user-config'
 
 export const MARKER_START = '# -- infra-kit:begin --'
@@ -57,6 +58,7 @@ export type InitStepName =
   | 'mcp-server'
   | 'migrations'
   | 'plugin-pointer'
+  | 'prod-name'
   | 'project-config'
   | 'shell'
   | 'token-perms'
@@ -261,6 +263,10 @@ export const initCore = async (onStep?: InitStepSink): Promise<InitReport> => {
     record(...(await reseedUserProjectConfig(gitRoot)))
   })
 
+  await withStep('prod-name', async () => {
+    record(...(await renameProdObservability(gitRoot)))
+  })
+
   await withStep('token-perms', async () => {
     record(await tightenTokenStorePerms())
   })
@@ -309,6 +315,43 @@ const chromeEntry = (): InitEntry => {
     message: 'Claude in Chrome is set up and enabled by default',
     level: 'debug',
   }
+}
+
+/**
+ * Retire `prod_observability` as an environment name: in the token stores always, and in the repo's own
+ * `env-load` commands when tracked files may be written.
+ */
+const renameProdObservability = async (root: string | null): Promise<InitEntry[]> => {
+  const entries: InitEntry[] = []
+  const projects = renameProdInTokenStores()
+
+  if (projects.length > 0) {
+    entries.push({
+      step: 'prod-name',
+      outcome: 'written',
+      message: `Renamed the "prod_observability" token to "prod" for: ${projects.join(', ')}`,
+      level: 'info',
+    })
+  }
+
+  const files = root === null ? [] : await renameProdInRepoCommands(root, { write: !trackedWrites.withheld })
+
+  if (root !== null && files.length > 0) {
+    entries.push(
+      trackedWrites.withheld
+        ? withheldWriteEntry('prod-name', root, files.join(', '), ['`env-load -c prod` in place of the retired name'])
+        : {
+            step: 'prod-name',
+            outcome: 'written',
+            message: `Renamed the environment to "prod" in \`env-load\` commands — commit: ${files.join(', ')}`,
+            level: 'info',
+          },
+    )
+  }
+
+  if (entries.length > 0) return entries
+
+  return [{ step: 'prod-name', outcome: 'unchanged', message: 'Production is named "prod" everywhere', level: 'debug' }]
 }
 
 /**

@@ -10,7 +10,7 @@ import { listProjectEnvs, readDefaultEnv } from 'src/lib/project-envs'
 import { defineMcpTool, textContent } from 'src/types'
 
 /** Column headers for the environments table, in render order. */
-const ENV_TABLE_HEADERS = ['Environment', 'Source', 'Token'] as const
+const ENV_TABLE_HEADERS = ['Environment', 'Source', 'Token', 'Config'] as const
 
 /**
  * Render the environments as an aligned, vertical-bar-separated table — the same columnar shape as
@@ -20,12 +20,12 @@ const ENV_TABLE_HEADERS = ['Environment', 'Source', 'Token'] as const
  * not something this read-only listing spells out.
  *
  * @example
- * formatEnvTable([{ env: 'dev', source: 'gh-workflow', hasToken: true }])
- * // => ['Environments:', '', 'Environment | Source      | Token', '───────────…', 'dev         | gh-workflow | set']
+ * formatEnvTable([{ env: 'dev', source: 'gh-workflow', hasToken: true, config: 'dev' }])
+ * // => ['Environments:', '', 'Environment | Source      | Token | Config', '───────────…', 'dev         | gh-workflow | set   | dev']
  */
 const formatEnvTable = (rows: EnvTokenStatus[]): string[] => {
   const cells = rows.map((row) => {
-    return [row.env, row.source, row.hasToken ? 'set' : 'not set']
+    return [row.env, row.source, row.hasToken ? 'set' : 'not set', row.config ?? '-']
   })
 
   const widths = ENV_TABLE_HEADERS.map((header, col) => {
@@ -140,11 +140,15 @@ export const envListMcpTool = defineMcpTool({
     tokens: z
       .array(
         z.object({
-          env: z.string().describe('Environment / Doppler config name'),
+          env: z.string().describe('Environment name'),
           source: z
             .enum(['gh-workflow', 'token-only'])
             .describe('Where we learned this environment exists — a workflow declaration, or a token we hold'),
           hasToken: z.boolean().describe('Whether a service token resolves locally for this environment'),
+          config: z
+            .string()
+            .nullable()
+            .describe('Doppler config the token opens — "prod" may read "prod_observability"; null when unknown'),
         }),
       )
       .describe('Per-environment token presence — never the token value'),

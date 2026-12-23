@@ -29,27 +29,27 @@ beforeEach(() => {
 describe('listProjectEnvs', () => {
   it('unions workflow envs and token-only envs, tagging provenance', async () => {
     vi.mocked(listWorkflowEnvs).mockResolvedValue(['dev', 'stage', 'prod'])
-    vi.mocked(readTokenStore).mockResolvedValue(store({ dev: 'dp.st.dev.x', prod_observability: 'dp.st.obs.y' }))
+    vi.mocked(readTokenStore).mockResolvedValue(store({ dev: 'dp.st.dev.x', analytics: 'dp.st.analytics.y' }))
 
     await expect(listProjectEnvs()).resolves.toEqual([
       { env: 'dev', source: 'gh-workflow' },
       { env: 'stage', source: 'gh-workflow' },
       { env: 'prod', source: 'gh-workflow' },
-      { env: 'prod_observability', source: 'token-only' },
+      { env: 'analytics', source: 'token-only' },
     ])
   })
 
-  it('a token-only env (like prod_observability) is present and tagged token-only', async () => {
+  it('a token-only env (like analytics) is present and tagged token-only', async () => {
     vi.mocked(listWorkflowEnvs).mockResolvedValue(['dev'])
-    vi.mocked(readTokenStore).mockResolvedValue(store({ dev: 'dp.st.dev.x', prod_observability: 'dp.st.obs.y' }))
+    vi.mocked(readTokenStore).mockResolvedValue(store({ dev: 'dp.st.dev.x', analytics: 'dp.st.analytics.y' }))
 
     const result = await listProjectEnvs()
 
-    const observability = result.find((entry) => {
-      return entry.env === 'prod_observability'
+    const analytics = result.find((entry) => {
+      return entry.env === 'analytics'
     })
 
-    expect(observability).toEqual({ env: 'prod_observability', source: 'token-only' })
+    expect(analytics).toEqual({ env: 'analytics', source: 'token-only' })
   })
 
   it('does not duplicate an env that is both workflow-declared and token-held', async () => {

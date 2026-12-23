@@ -238,10 +238,9 @@ describe('env-token-set — it validates BEFORE it writes', () => {
   })
 
   /**
-   * There is no declared-list veto any more (the removed `environments` array used to be exactly
-   * that, and it was stale — it refused `prod_observability`, a config that exists in Doppler and
-   * holds a live token, purely because nobody had added the name to infra-kit.json). Doppler is the
-   * sole authority, consulted by the probe below — a real token for an undeclared env must still work.
+   * There is no declared-list veto any more (the removed `environments` array was one, and it went
+   * stale). Doppler is the sole authority, consulted by the probe below — a real token for an
+   * undeclared env must still work.
    */
   it('does NOT refuse an env absent from any declared list — Doppler is the sole authority', async () => {
     download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'staging', API_KEY: 'x' })
@@ -250,6 +249,42 @@ describe('env-token-set — it validates BEFORE it writes', () => {
 
     expect(result.structuredContent.env).toBe('staging')
     expect(readStore().envs.staging).toBe(TOKEN)
+  })
+})
+
+describe('env-token-set prod — the token picks the Doppler config', () => {
+  const OBSERVABILITY_TOKEN = 'dp.st.prod_observability.SET_CANARY_0123456789abcdef'
+
+  it('stores a prod_observability token under prod, probing the config the token opens', async () => {
+    vi.stubEnv('MY_TOKEN', OBSERVABILITY_TOKEN)
+    download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'prod_observability', API_KEY: 'x' })
+
+    const result = await envTokenSet({ env: 'prod', fromEnv: 'MY_TOKEN' })
+
+    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'prod_observability'])
+    expect(readStore().envs).toEqual({ prod: OBSERVABILITY_TOKEN })
+    expect(result.structuredContent.config).toBe('prod_observability')
+    expect(everythingLogged()).toContain('Doppler config: prod_observability')
+    expect(everythingLogged()).not.toContain(OBSERVABILITY_TOKEN)
+  })
+
+  it('still asks Doppler for prod when the token names any other config', async () => {
+    vi.stubEnv('MY_TOKEN', TOKEN)
+    download.error = Object.assign(new Error('exit code: 1'), {
+      stderr: 'Doppler Error: This token does not have access to requested config',
+    })
+
+    await expect(envTokenSet({ env: 'prod', fromEnv: 'MY_TOKEN' })).rejects.toThrow(/Nothing was written/)
+
+    expect(shellCalls.at(-1)!.args).toEqual(['example-project', 'prod'])
+    expect(fs.existsSync(storePath)).toBe(false)
+  })
+
+  it('refuses the retired name before asking for a token', async () => {
+    await expect(envTokenSet({ env: 'prod_observability' })).rejects.toThrow(/use "prod"/)
+
+    expect(vi.mocked(password)).not.toHaveBeenCalled()
+    expect(shellCalls).toHaveLength(0)
   })
 })
 

@@ -17,12 +17,12 @@ export interface ProjectEnv {
  *
  * @example
  * await listProjectEnvs()
- * // => [{ env: 'dev', source: 'gh-workflow' }, …, { env: 'prod_observability', source: 'token-only' }]
+ * // => [{ env: 'dev', source: 'gh-workflow' }, …, { env: 'analytics', source: 'token-only' }]
  */
 // `gh-workflow` is what a repo says about itself, in git, reviewed, and enforced by GitHub on
 // dispatch. It is the ONLY source that works on a fresh clone with zero credentials, which is
 // exactly when a new developer needs to be told the env names they have to run
-// `infra-kit env-token-set <env>` for. hulyo's `prod_observability` is exactly a token-only env.
+// `infra-kit env-token-set <env>` for.
 //
 // The union is the point. Neither source alone is the truth: the token store is a per-DEVELOPER
 // cache (a teammate's holds one entry; a fresh clone's holds none), and the workflows cannot know

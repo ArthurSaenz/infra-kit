@@ -1,5 +1,6 @@
 import process from 'node:process'
 
+import { PROD_ENV, PROD_OBSERVABILITY_CONFIG, assertCurrentEnvName } from 'src/lib/doppler-token-config'
 import { getTokenStorePath, readTokenStore } from 'src/lib/env-tokens'
 import { EnvAuthError } from 'src/lib/errors/env-auth-error'
 import { tildify } from 'src/lib/path-display'
@@ -46,6 +47,8 @@ export interface ResolvedEnvToken {
  * // with neither                 => throws 'No Doppler service token for env "dev". …'
  */
 export const resolveEnvToken = async (env: string): Promise<ResolvedEnvToken> => {
+  assertCurrentEnvName(env)
+
   const fromEnv = process.env[INFRA_KIT_ENV_TOKEN_VAR]
 
   if (fromEnv) return { token: fromEnv, source: 'env' }
@@ -77,9 +80,11 @@ export const resolveEnvToken = async (env: string): Promise<ResolvedEnvToken> =>
  * // => 'No Doppler service token for env "dev". Mint one at https://dashboard.doppler.com … run `infra-kit env-token-set <env>` …'
  */
 const buildMissingTokenMessage = (env: string, storePath: string): string => {
+  const configs = env === PROD_ENV ? `"${env}" (or the read-only "${PROD_OBSERVABILITY_CONFIG}")` : `"${env}"`
+
   return [
     `No Doppler service token for env "${env}".`,
-    `Mint one at https://dashboard.doppler.com — this project → config "${env}" → Access tab → "Generate Service Token".`,
+    `Mint one at https://dashboard.doppler.com — this project → config ${configs} → Access tab → "Generate Service Token".`,
     `Fix: run \`infra-kit env-token-set ${env}\` and paste it.`,
     `It is stored in ${tildify(storePath)} (mode 0600, never in the repo).`,
     `CI / agents: set ${INFRA_KIT_ENV_TOKEN_VAR} instead — it takes precedence and needs no home config.`,

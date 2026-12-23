@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { getDopplerProject } from 'src/integrations/doppler'
+import { readTokenConfig } from 'src/lib/doppler-token-config'
 import { getTokenStorePath, readTokenStore, removeToken } from 'src/lib/env-tokens'
 import { logger } from 'src/lib/logger'
 import { tildify } from 'src/lib/path-display'
@@ -19,10 +20,10 @@ const DOPPLER_DASHBOARD_URL = 'https://dashboard.doppler.com/workplace/projects'
  * loudest: a local delete is not a revocation. The token stays live in Doppler — on someone's
  * clipboard, in a CI secret, in shell history — until it is revoked in the dashboard.
  */
-const buildRevokeNotice = (project: string, env: string): string[] => {
+const buildRevokeNotice = (project: string, config: string): string[] => {
   return [
     `Removing it locally does NOT revoke it — the token still works anywhere else it is stored.`,
-    `Revoke it in Doppler (project "${project}", config "${env}"): ${DOPPLER_DASHBOARD_URL}/${project}`,
+    `Revoke it in Doppler (project "${project}", config "${config}"): ${DOPPLER_DASHBOARD_URL}/${project}`,
   ]
 }
 
@@ -44,7 +45,8 @@ export const envTokenRemoveOutputSchema = {
  */
 export const envTokenRemove = async ({ env }: EnvTokenRemoveArgs) => {
   const store = await readTokenStore()
-  const existed = Boolean(store?.envs[env])
+  const token = store?.envs[env]
+  const existed = Boolean(token)
 
   await removeToken(env)
 
@@ -57,7 +59,7 @@ export const envTokenRemove = async ({ env }: EnvTokenRemoveArgs) => {
     logger.info(`No "${env}" service token was stored in ${tildify(storePath)} — nothing to remove.`)
   }
 
-  for (const line of buildRevokeNotice(project, env)) {
+  for (const line of buildRevokeNotice(project, readTokenConfig(token ?? '') ?? env)) {
     logger.warn(line)
   }
 

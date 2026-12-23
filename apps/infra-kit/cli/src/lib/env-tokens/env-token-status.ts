@@ -1,3 +1,4 @@
+import { readTokenConfig } from 'src/lib/doppler-token-config'
 import type { ProjectEnv, ProjectEnvSource } from 'src/lib/project-envs'
 
 /** One row of the token column: an env, where we learned it exists, and whether a token resolves. */
@@ -6,6 +7,8 @@ export interface EnvTokenStatus {
   /** `gh-workflow` — declared in a workflow's dispatch options. `token-only` — we hold a token, no workflow names it. */
   source: ProjectEnvSource
   hasToken: boolean
+  /** The Doppler config the token opens (`prod` may read `prod_observability`); `null` when unknown or no token. */
+  config: string | null
 }
 
 /**
@@ -16,7 +19,7 @@ export interface EnvTokenStatus {
  *
  * @example
  * buildEnvTokenStatus([{ env: 'dev', source: 'gh-workflow' }], { dev: 'dp.st.dev.xxxx' }, undefined)
- * // => [{ env: 'dev', source: 'gh-workflow', hasToken: true }]
+ * // => [{ env: 'dev', source: 'gh-workflow', hasToken: true, config: 'dev' }]
  */
 export const buildEnvTokenStatus = (
   envs: ProjectEnv[],
@@ -24,6 +27,8 @@ export const buildEnvTokenStatus = (
   envToken: string | undefined,
 ): EnvTokenStatus[] => {
   return envs.map(({ env, source }) => {
-    return { env, source, hasToken: Boolean(envToken || storeTokens[env]) }
+    const token = envToken || storeTokens[env]
+
+    return { env, source, hasToken: Boolean(token), config: token ? readTokenConfig(token) : null }
   })
 }

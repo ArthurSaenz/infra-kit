@@ -8,6 +8,7 @@ import {
   probeEnvToken,
 } from 'src/integrations/doppler'
 import type { EnvTokenProbeOutcome } from 'src/integrations/doppler'
+import { readTokenConfig, resolveDopplerConfig } from 'src/lib/doppler-token-config'
 import { readTokenStore } from 'src/lib/env-tokens'
 import { logger } from 'src/lib/logger'
 import { listProjectEnvNames } from 'src/lib/project-envs'
@@ -28,6 +29,8 @@ interface EnvTokenRow {
   /** Redacted — at most the last 4 chars. The raw token NEVER leaves this module. */
   redactedToken: string
   present: boolean
+  /** The Doppler config the token names (`prod` may read `prod_observability`); `null` when it names none. */
+  config: string | null
   /** Only with `--check`. `unreachable` means COULDN'T TELL, never "bad". */
   status?: EnvTokenProbeOutcome
 }
@@ -42,7 +45,7 @@ interface EnvTokenRow {
  *
  * @example
  * buildEnvTokenRows(['dev'], { dev: 'dp.st.dev.abcd1234' }, undefined)
- * // => [{ env: 'dev', source: 'store', redactedToken: '****1234', present: true }]
+ * // => [{ env: 'dev', source: 'store', redactedToken: '****1234', present: true, config: 'dev' }]
  */
 export const buildEnvTokenRows = (
   environments: string[],
@@ -52,33 +55,41 @@ export const buildEnvTokenRows = (
   return environments.map((env) => {
     const token = envToken || storeTokens[env]
 
-    if (!token) return { env, source: '-' as const, redactedToken: '-', present: false }
+    if (!token) return { env, source: '-' as const, redactedToken: '-', present: false, config: null }
 
     return {
       env,
       source: envToken ? (`env:${INFRA_KIT_ENV_TOKEN_VAR}` as const) : ('store' as const),
       redactedToken: redactToken(token),
       present: true,
+      config: readTokenConfig(token),
     }
   })
 }
 
 /** The rendered table's columns, in order. `CHECK` only appears when `--check` was asked for. */
-const BASE_COLUMNS = ['ENV', 'SOURCE', 'TOKEN', 'PRESENT'] as const
+const BASE_COLUMNS = ['ENV', 'SOURCE', 'TOKEN', 'PRESENT', 'CONFIG'] as const
 
 /**
  * Render the rows as an aligned table. Values are ALREADY redacted by {@link buildEnvTokenRows} —
  * this function never sees a raw token, which is the point of doing the redaction upstream.
  *
  * @example
- * formatEnvTokenTable([{ env: 'dev', source: 'store', redactedToken: '****1234', present: true }], false)
- * // => ['ENV  SOURCE  TOKEN     PRESENT', 'dev  store   ****1234  yes']
+ * formatEnvTokenTable([{ env: 'dev', source: 'store', redactedToken: '****1234', present: true, config: 'dev' }], false)
+ * // => ['ENV  SOURCE  TOKEN     PRESENT  CONFIG', 'dev  store   ****1234  yes      dev']
  */
 export const formatEnvTokenTable = (rows: EnvTokenRow[], checked: boolean): string[] => {
   const header = [...BASE_COLUMNS, ...(checked ? ['CHECK'] : [])]
 
   const cells = rows.map((row) => {
-    return [row.env, row.source, row.redactedToken, row.present ? 'yes' : 'no', ...(checked ? [row.status ?? '-'] : [])]
+    return [
+      row.env,
+      row.source,
+      row.redactedToken,
+      row.present ? 'yes' : 'no',
+      row.config ?? '-',
+      ...(checked ? [row.status ?? '-'] : []),
+    ]
   })
 
   const widths = header.map((column, index) => {
@@ -130,7 +141,7 @@ export const envTokenList = async ({ check }: EnvTokenListArgs = {}) => {
       const probe = await probeEnvToken({
         childEnv: buildDopplerChildEnv(token),
         project,
-        config: row.env,
+        config: resolveDopplerConfig(row.env, token),
       })
 
       row.status = probe.outcome
@@ -183,10 +194,14 @@ export const envTokenListMcpTool = defineMcpTool({
     tokens: z
       .array(
         z.object({
-          env: z.string().describe('Environment / Doppler config name'),
+          env: z.string().describe('Environment name'),
           source: z.string().describe('"store", "env:INFRA_KIT_ENV_TOKEN", or "-" when absent'),
           redactedToken: z.string().describe('Redacted token — last 4 chars at most, never the raw value'),
           present: z.boolean().describe('Whether a token is configured for this environment'),
+          config: z
+            .string()
+            .nullable()
+            .describe('Doppler config the token opens — "prod" may read "prod_observability"; null when it names none'),
           status: z.string().optional().describe('Only with check=true: valid | revoked | mis-scoped | unreachable'),
         }),
       )

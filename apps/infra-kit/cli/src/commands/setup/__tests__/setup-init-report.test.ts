@@ -102,6 +102,7 @@ const EVERY_STEP: Record<InitStepName, true> = {
   'mcp-server': true,
   'mcp-proxies': true,
   'project-config': true,
+  'prod-name': true,
   'token-perms': true,
   chrome: true,
   shell: true,

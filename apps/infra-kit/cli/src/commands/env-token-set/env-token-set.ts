@@ -18,6 +18,7 @@ import {
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { assertNever } from 'src/lib/assert-never'
 import { commandEcho } from 'src/lib/command-echo'
+import { assertCurrentEnvName, readTokenConfig, resolveDopplerConfig } from 'src/lib/doppler-token-config'
 import { getTokenStorePath, readTokenStore, setTokens } from 'src/lib/env-tokens'
 import { extractStderr } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -145,7 +146,9 @@ const probeToken = async (token: string, project: string, env: string): Promise<
   try {
     const result = await $({
       env: buildDopplerChildEnv(token),
-    })`doppler secrets download --no-file --format json --project ${project} --config ${env}`.timeout(PROBE_TIMEOUT_MS)
+    })`doppler secrets download --no-file --format json --project ${project} --config ${resolveDopplerConfig(env, token)}`.timeout(
+      PROBE_TIMEOUT_MS,
+    )
 
     stdout = result.stdout
   } catch (error: unknown) {
@@ -206,11 +209,13 @@ const buildUnverifiableScopeMessage = (env: string): string => {
  * under `--force`). Throws on every refusal, so a caller that reaches its write has a usable token.
  */
 const verifyToken = async (token: string, project: string, env: string, force?: boolean): Promise<boolean> => {
+  assertCurrentEnvName(env)
+
   const pairs = await probeToken(token, project, env)
 
   // Doppler already refused a cross-config download above; this catches the payload disagreeing with
   // the request anyway (defense in depth — reused verbatim from the env-load path).
-  assertTokenScope(pairs, env)
+  assertTokenScope(pairs, resolveDopplerConfig(env, token))
 
   const scopeVerified = pairs.some(([key]) => {
     return key === DOPPLER_CONFIG_KEY
@@ -334,11 +339,13 @@ export const envTokenSet = async ({ env: givenEnv, stdin, fromEnv, force }: EnvT
   // No declared-list check. Doppler is the authority on whether `env` is a real config, and it is
   // consulted by `verifyToken`: `probeToken` downloads with this token and `assertTokenScope` refuses a
   // payload belonging to any other config. A typo cannot survive that. A declared list, meanwhile, could
-  // only ever be a stale local copy — and it was: it refused `prod_observability`, a config that exists
-  // in Doppler and holds a live token, purely because nobody had added the name to infra-kit.json.
+  // only ever be a stale local copy.
   const project = await getDopplerProject()
 
   const env = givenEnv ?? (await pickTokenEnv())
+
+  // Before the token is asked for: nobody should paste a credential into a name that will be refused.
+  assertCurrentEnvName(env)
 
   const { token, source } = await readCandidateToken({ stdin, fromEnv })
 
@@ -365,6 +372,10 @@ export const envTokenSet = async ({ env: givenEnv, stdin, fromEnv, force }: EnvT
   // pino's key-path `redact` cannot censor a string it did not structure (see lib/logger).
   logger.info(`${describeWrite(env, status, token, previous)} in ${tildify(storePath)} (mode 0600).`)
 
+  const storedConfig = readTokenConfig(status === 'kept' ? (previous ?? '') : token)
+
+  if (storedConfig) logger.info(`Doppler config: ${storedConfig}`)
+
   if (!scopeVerified) {
     logger.warn(
       `Scope was NOT verified (no ${DOPPLER_CONFIG_KEY} in the payload) — accepted because --force was given.`,
@@ -377,6 +388,7 @@ export const envTokenSet = async ({ env: givenEnv, stdin, fromEnv, force }: EnvT
     source,
     redactedToken: redactToken(token),
     previousRedactedToken: previous === undefined ? null : redactToken(previous),
+    config: storedConfig,
     storePath,
     scopeVerified,
   }
@@ -450,6 +462,7 @@ export const envTokenSetOutputSchema = {
   source: z.enum(['stdin', 'env', 'prompt']),
   redactedToken: z.string(),
   previousRedactedToken: z.string().nullable(),
+  config: z.string().nullable(),
   storePath: z.string(),
   scopeVerified: z.boolean(),
 }

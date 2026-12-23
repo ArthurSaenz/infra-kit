@@ -418,6 +418,7 @@ const runLocalDeploy = async (args: LocalDeployArgs, selection: Selection) => {
     isClean,
     runningEnvs: await runningCiEnvs(),
     protectedEnvAccess,
+    loadedConfig: process.env.DOPPLER_CONFIG,
   })
 
   const accountId = preflight.identity.accountId

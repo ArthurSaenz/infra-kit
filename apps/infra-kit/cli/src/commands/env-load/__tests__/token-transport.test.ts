@@ -139,6 +139,25 @@ describe('downloadDopplerSecrets — the token travels by env, never by argv', (
     expect(childEnv).not.toHaveProperty('DOPPLER_CONFIG')
   })
 
+  it('loads prod from the read-only config when that is what the token opens, and names the env prod', async () => {
+    process.env[INFRA_KIT_ENV_TOKEN_VAR] = 'dp.st.prod_observability.x'
+    download.stdout = payload('prod_observability')
+
+    const result = await writeEnvLoadFile({ config: 'prod' })
+
+    expect(shellCalls[0]!.args).toEqual(['my-project', 'prod_observability'])
+
+    const contents = fs.readFileSync(result.filePath, 'utf-8')
+
+    expect(contents).toContain("INFRA_KIT_ENV='prod'")
+    expect(contents).toContain("DOPPLER_CONFIG='prod_observability'")
+  })
+
+  it('refuses the retired prod_observability name without calling Doppler', async () => {
+    await expect(writeEnvLoadFile({ config: 'prod_observability' })).rejects.toThrow(/use "prod"/)
+    expect(shellCalls).toHaveLength(0)
+  })
+
   it('keeps --project/--config in argv and the token OUT of it (ps shows argv to every user)', async () => {
     await writeEnvLoadFile({ config: 'dev' })
 

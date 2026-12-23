@@ -314,6 +314,7 @@ const initStepSchema = z.object({
       'mcp-server',
       'mcp-proxies',
       'project-config',
+      'prod-name',
       'token-perms',
       'chrome',
       'shell',

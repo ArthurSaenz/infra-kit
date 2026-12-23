@@ -33,6 +33,8 @@ export const envStatus = async () => {
   let sessionTotalCount = 0
 
   const sessionConfig = process.env[INFRA_KIT_ENV_CONFIG_VAR] ?? null
+  // The payload's own scope, not our name for it: `prod` may have been read from `prod_observability`.
+  const sessionDopplerConfig = sessionConfig ? (process.env.DOPPLER_CONFIG ?? null) : null
   const sessionProject = process.env[INFRA_KIT_ENV_PROJECT_VAR] ?? null
   const sessionLoadedAt = process.env[INFRA_KIT_ENV_LOADED_AT_VAR] ?? null
 
@@ -49,7 +51,7 @@ export const envStatus = async () => {
     const loadedAtDisplay = sessionLoadedAt?.replace(/\.\d{3}Z$/, '') ?? null
 
     logger.info(
-      `  ${sessionConfig}: ${sessionLoadedCount} of ${sessionTotalCount} vars loaded (project: ${sessionProject}, loadedAt: ${loadedAtDisplay}, session: ${sessionId})\n`,
+      `  ${sessionConfig}: ${sessionLoadedCount} of ${sessionTotalCount} vars loaded (project: ${sessionProject}, Doppler config: ${sessionDopplerConfig}, loadedAt: ${loadedAtDisplay}, session: ${sessionId})\n`,
     )
 
     if (sessionTotalCount > 0 && sessionLoadedCount < sessionTotalCount) {
@@ -68,6 +70,7 @@ export const envStatus = async () => {
     sessionLoadedCount,
     sessionTotalCount,
     sessionConfig,
+    sessionDopplerConfig,
     sessionProject,
     sessionLoadedAt,
   }
@@ -88,7 +91,11 @@ export const envStatusMcpTool = defineMcpTool({
     sessionId: z.string().describe('Current terminal session ID'),
     sessionLoadedCount: z.number().describe('Number of cached vars active in the current session'),
     sessionTotalCount: z.number().describe('Total number of cached var names'),
-    sessionConfig: z.string().nullable().describe('Doppler config name of the loaded session (environment name)'),
+    sessionConfig: z.string().nullable().describe('Environment name of the loaded session'),
+    sessionDopplerConfig: z
+      .string()
+      .nullable()
+      .describe('Doppler config the loaded variables came from — "prod" may read "prod_observability"'),
     sessionProject: z.string().nullable().describe('Doppler project name of the loaded session'),
     sessionLoadedAt: z.string().nullable().describe('ISO 8601 timestamp of when the env was loaded'),
   },
