@@ -332,7 +332,7 @@ describe('deployBackendApi', () => {
 })
 
 describe('deployFrontendUi', () => {
-  it('syncs the build to the bucket path and invalidates CloudFront', async () => {
+  it('builds a pruned copy and syncs from it when prune is true', async () => {
     const { toolkit, calls } = fake()
 
     await toolkit.deployFrontendUi({
@@ -344,9 +344,11 @@ describe('deployFrontendUi', () => {
       sourcePath: './dist/client',
       syncFlags: ['--delete'],
       destPath: '/mfe',
+      prune: true,
     })
 
     expect(line(calls[0])).toBe('pnpm add -g turbo@2.11.7')
+    expect(line(calls[1])).toBe('turbo prune website-ui')
     expect(calls.slice(-2).map(line)).toEqual([
       'aws s3 sync ./dist/client s3://site-bucket/mfe --delete --only-show-errors',
       'aws cloudfront create-invalidation --distribution-id E123 --paths /*',
@@ -354,7 +356,7 @@ describe('deployFrontendUi', () => {
     expect(calls.at(-2)?.cwd).toBe(path.join(root, 'out', 'apps', 'api'))
   })
 
-  it('builds on the full checkout and syncs from the app in place when prune is false', async () => {
+  it('builds on the full checkout and syncs from the app in place by default', async () => {
     const { toolkit, calls } = fake()
 
     await toolkit.deployFrontendUi({
@@ -365,7 +367,6 @@ describe('deployFrontendUi', () => {
       cloudfrontId: 'E123',
       sourcePath: './.output/public',
       syncFlags: ['--delete'],
-      prune: false,
     })
 
     expect(calls.map(line)).toEqual([
@@ -379,7 +380,7 @@ describe('deployFrontendUi', () => {
     expect(calls[2]?.cwd).toBe(path.join(root, 'packages', 'docs'))
   })
 
-  it('gives the post-deploy hook the checkout root as outDir when prune is false', async () => {
+  it('gives the post-deploy hook the checkout root as outDir by default', async () => {
     const { toolkit } = fake()
     const seen: { outDir: string; appDir: string }[] = []
 
@@ -389,7 +390,6 @@ describe('deployFrontendUi', () => {
       appPath: 'packages/docs',
       bucket: 'docs-bucket',
       cloudfrontId: 'E123',
-      prune: false,
       postDeploy: ({ outDir, appDir }) => {
         seen.push({ outDir, appDir })
 

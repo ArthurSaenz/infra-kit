@@ -36,7 +36,7 @@ export interface DeployRetryOptions {
 
 export interface DeployHookContext {
   stage: string
-  /** `<root>/out`, the pruned and built workspace; the checkout root after a `prune: false` build. */
+  /** The built workspace: `<root>/out` for a pruned build, the checkout root for a frontend one. */
   outDir: string
   /** The app inside it, e.g. `<root>/out/apps/client/api`. */
   appDir: string
@@ -130,8 +130,8 @@ export interface DeployFrontendUiOptions {
   /** Extra environment for the install and the build, e.g. `{ ROBOTS_FILE: 'disallow' }`. */
   buildEnv?: Record<string, string>
   /**
-   * `false` builds on the full checkout instead of a `turbo prune`d copy: for an app whose build reads
-   * files outside its dependency graph, e.g. a docs site that gathers pages from every package. Default `true`.
+   * `true` builds a `turbo prune`d copy in `<root>/out` instead of the full checkout. Default `false`:
+   * `out` is git-ignored, and Tailwind drops every ignore rule for a git-ignored root, so it scans `node_modules`.
    */
   prune?: boolean
   bucket: string

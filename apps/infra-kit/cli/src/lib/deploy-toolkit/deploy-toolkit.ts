@@ -320,7 +320,8 @@ export const createDeployToolkit = ({
     return out
   }
 
-  // For a build that reads files outside the app's dependency graph, which `turbo prune` would drop.
+  // Not in `out/`: Tailwind lifts every ignore rule for a git-ignored root and scans all of node_modules.
+  // https://github.com/tailwindlabs/tailwindcss/blob/v4.3.5/crates/oxide/src/scanner/sources.rs#L783
   const buildFullCheckout = async (app: string, options: Pick<DeployBuildOptions, 'buildTask' | 'buildEnv'>) => {
     const buildEnv = { ...env, ...options.buildEnv }
     const task = options.buildTask ?? buildEnv.TURBO_BUILD_TASK ?? 'build'
@@ -400,12 +401,11 @@ export const createDeployToolkit = ({
     const build = { buildTask: options.buildTask, buildEnv: options.buildEnv }
 
     // The global turbo exists only for `turbo prune`; the full-checkout build runs the workspace's own.
-    if (options.prune !== false) await setupTools(false)
+    if (options.prune) await setupTools(false)
 
-    const outDir =
-      options.prune === false
-        ? await buildFullCheckout(app, build)
-        : await pruneAndBuild(app, { installProd: false, ...build })
+    const outDir = options.prune
+      ? await pruneAndBuild(app, { installProd: false, ...build })
+      : await buildFullCheckout(app, build)
 
     const context = hookContext(options.stage, outDir, path.join(outDir, appPath))
     const destination = `s3://${options.bucket}${options.destPath ?? ''}`
