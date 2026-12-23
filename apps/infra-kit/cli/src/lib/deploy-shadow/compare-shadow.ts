@@ -18,9 +18,17 @@ const DOPPLER_META_KEYS: readonly string[] = ['DOPPLER_PROJECT', 'DOPPLER_CONFIG
 
 export type ShadowStatus = 'same' | 'different' | 'doppler-missing' | 'legacy-missing'
 
+/** Where a non-empty value exists. */
+export type ShadowSource = 'both' | 'github-secrets' | 'doppler' | 'none'
+
+/** Whose value a deploy uses today. */
+export type ShadowWinner = Exclude<ShadowSource, 'both'>
+
 export interface ShadowRow {
   key: string
   status: ShadowStatus
+  source: ShadowSource
+  winner: ShadowWinner
   note?: string
 }
 
@@ -51,7 +59,7 @@ interface CompareShadowInput {
   expected: ShadowTarget
 }
 
-const compareKey = (key: string, doppler: string, legacy: string): ShadowRow => {
+const compareKey = (key: string, doppler: string, legacy: string): Omit<ShadowRow, 'source' | 'winner'> => {
   if (doppler === '' && legacy === '') return { key, status: 'doppler-missing', note: 'legacy empty too' }
   if (doppler === '') return { key, status: 'doppler-missing' }
   if (legacy === '') return { key, status: 'legacy-missing' }
@@ -60,6 +68,22 @@ const compareKey = (key: string, doppler: string, legacy: string): ShadowRow => 
   return doppler.trim() === legacy.trim()
     ? { key, status: 'different', note: 'whitespace only' }
     : { key, status: 'different' }
+}
+
+/**
+ * The precedence of the shared deploy job (`secrets.x || env.X` in ik-deploy-service.yml): the GitHub
+ * secret first, Doppler when it is empty. `deploy-run` spreads extra-env lines over the environment
+ * instead, so there an empty secret still beats the Doppler value.
+ */
+const shadowRow = (key: string, doppler: string, legacy: string, isExtra: boolean): ShadowRow => {
+  const row = compareKey(key, doppler, legacy)
+
+  if (legacy !== '') return { ...row, source: doppler === '' ? 'github-secrets' : 'both', winner: 'github-secrets' }
+  if (doppler === '') return { ...row, source: 'none', winner: 'none' }
+
+  return isExtra
+    ? { ...row, source: 'doppler', winner: 'github-secrets', note: 'the empty secret overrides Doppler' }
+    : { ...row, source: 'doppler', winner: 'doppler' }
 }
 
 /**
@@ -93,7 +117,8 @@ export const compareShadow = (input: CompareShadowInput): ShadowComparison => {
     return { status: 'config-mismatch', expected, found: { project, config } }
   }
 
-  const watched = [...new Set([...SHADOW_WATCH_KEYS, ...(input.extraKeys ?? [])])]
+  const extraKeys = input.extraKeys ?? []
+  const watched = [...new Set([...SHADOW_WATCH_KEYS, ...extraKeys])]
 
   const others = Object.keys(doppler)
     .filter((key) => {
@@ -105,7 +130,7 @@ export const compareShadow = (input: CompareShadowInput): ShadowComparison => {
     status: 'compared',
     target: { project, config },
     rows: watched.map((key) => {
-      return compareKey(key, doppler[key] ?? '', legacy[key] ?? '')
+      return shadowRow(key, doppler[key] ?? '', legacy[key] ?? '', extraKeys.includes(key))
     }),
     unwatched: others.filter((key) => {
       return !key.startsWith('VITE_')
@@ -148,6 +173,13 @@ const code = (name: string): string => {
   return `\`${name}\``
 }
 
+const SOURCE_LABELS: Record<ShadowSource, string> = {
+  both: 'GitHub Secrets, Doppler',
+  'github-secrets': 'GitHub Secrets',
+  doppler: 'Doppler',
+  none: 'none',
+}
+
 const nameList = (names: string[]): string => {
   return names.length === 0 ? 'none' : names.map(code).join(', ')
 }
@@ -178,11 +210,12 @@ export const renderShadowReport = (comparison: ShadowComparison): string => {
     `### Doppler shadow report: ${target.project} / ${target.config}`,
     '',
     `${rows.length} job-level keys compared. SSM parameters and Terraform variables are not covered.`,
+    'Source: where a value exists. Winner: whose value a deploy uses today.',
     '',
-    '| Key | Status | Note |',
-    '| --- | --- | --- |',
+    '| Key | Status | Source | Winner | Note |',
+    '| --- | --- | --- | --- | --- |',
     ...rows.map((row) => {
-      return `| ${code(row.key)} | ${row.status} | ${row.note ?? ''} |`
+      return `| ${code(row.key)} | ${row.status} | ${SOURCE_LABELS[row.source]} | ${SOURCE_LABELS[row.winner]} | ${row.note ?? ''} |`
     }),
     '',
     `Doppler keys outside the watch set (${unwatched.length}): ${nameList(unwatched)}`,

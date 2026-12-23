@@ -31,7 +31,10 @@ const stub = (status: 'compared' | 'config-mismatch'): void => {
       ok: status === 'compared',
       project: 'hulyo',
       config: status === 'compared' ? 'arthur' : 'dev',
-      rows: status === 'compared' ? [{ key: 'AWS_REGION', status: 'different' }] : [],
+      rows:
+        status === 'compared'
+          ? [{ key: 'AWS_REGION', status: 'different', source: 'both', winner: 'github-secrets' }]
+          : [],
       unwatched: [],
       vite: [],
     },

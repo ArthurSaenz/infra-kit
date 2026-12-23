@@ -46,10 +46,33 @@ describe('compareShadow', () => {
       'SLACK_CHANNEL',
     ])
 
-    expect(rows.AWS_ACCESS_KEY_ID).toEqual({ key: 'AWS_ACCESS_KEY_ID', status: 'same' })
-    expect(rows.AWS_SECRET_ACCESS_KEY).toEqual({ key: 'AWS_SECRET_ACCESS_KEY', status: 'different' })
-    expect(rows.AWS_REGION).toEqual({ key: 'AWS_REGION', status: 'doppler-missing' })
-    expect(rows.SLACK_TOKEN).toEqual({ key: 'SLACK_TOKEN', status: 'legacy-missing' })
+    expect(rows.AWS_ACCESS_KEY_ID).toEqual({
+      key: 'AWS_ACCESS_KEY_ID',
+      status: 'same',
+      source: 'both',
+      winner: 'github-secrets',
+    })
+
+    expect(rows.AWS_SECRET_ACCESS_KEY).toEqual({
+      key: 'AWS_SECRET_ACCESS_KEY',
+      status: 'different',
+      source: 'both',
+      winner: 'github-secrets',
+    })
+
+    expect(rows.AWS_REGION).toEqual({
+      key: 'AWS_REGION',
+      status: 'doppler-missing',
+      source: 'github-secrets',
+      winner: 'github-secrets',
+    })
+
+    expect(rows.SLACK_TOKEN).toEqual({
+      key: 'SLACK_TOKEN',
+      status: 'legacy-missing',
+      source: 'doppler',
+      winner: 'doppler',
+    })
   })
 
   it('notes a difference that is whitespace only', () => {
@@ -61,13 +84,25 @@ describe('compareShadow', () => {
       }),
     )
 
-    expect(rows.AWS_REGION).toEqual({ key: 'AWS_REGION', status: 'different', note: 'whitespace only' })
+    expect(rows.AWS_REGION).toEqual({
+      key: 'AWS_REGION',
+      status: 'different',
+      source: 'both',
+      winner: 'github-secrets',
+      note: 'whitespace only',
+    })
   })
 
   it('reports a key empty on both sides as doppler-missing with a note', () => {
     const rows = rowsOf(compareShadow({ doppler: { ...identity, SLACK_CHANNEL: '' }, legacy: {}, expected }))
 
-    expect(rows.SLACK_CHANNEL).toEqual({ key: 'SLACK_CHANNEL', status: 'doppler-missing', note: 'legacy empty too' })
+    expect(rows.SLACK_CHANNEL).toEqual({
+      key: 'SLACK_CHANNEL',
+      status: 'doppler-missing',
+      source: 'none',
+      winner: 'none',
+      note: 'legacy empty too',
+    })
   })
 
   it('watches the extra-env keys beside the fixed ones', () => {
@@ -82,6 +117,27 @@ describe('compareShadow', () => {
 
     expect(rows.MONITORING_IP?.status).toBe('same')
     expect(rows.TOKEN_FLUX_DB?.status).toBe('doppler-missing')
+  })
+
+  it('names GitHub Secrets the winner of an extra-env key whose empty secret overrides Doppler', () => {
+    const rows = rowsOf(
+      compareShadow({
+        doppler: { ...identity, MONITORING_IP: 'monitoring-host' },
+        legacy: { MONITORING_IP: '' },
+        extraKeys: ['MONITORING_IP', 'TOKEN_FLUX_DB'],
+        expected,
+      }),
+    )
+
+    expect(rows.MONITORING_IP).toEqual({
+      key: 'MONITORING_IP',
+      status: 'legacy-missing',
+      source: 'doppler',
+      winner: 'github-secrets',
+      note: 'the empty secret overrides Doppler',
+    })
+
+    expect(rows.TOKEN_FLUX_DB?.winner).toBe('none')
   })
 
   it('lists unwatched names without the meta keys, and VITE names apart', () => {
@@ -174,8 +230,10 @@ describe('renderShadowReport', () => {
 
     expect(report).toContain('### Doppler shadow report: hulyo / arthur')
     expect(report).toContain('6 job-level keys compared. SSM parameters and Terraform variables are not covered.')
-    expect(report).toContain('| `AWS_ACCESS_KEY_ID` | different |  |')
-    expect(report).toContain('| `AWS_SECRET_ACCESS_KEY` | same |  |')
+    expect(report).toContain('| `AWS_ACCESS_KEY_ID` | different | GitHub Secrets, Doppler | GitHub Secrets |  |')
+    expect(report).toContain('| `AWS_SECRET_ACCESS_KEY` | same | GitHub Secrets, Doppler | GitHub Secrets |  |')
+    expect(report).toContain('| `SERVERLESS_ACCESS_KEY` | legacy-missing | Doppler | Doppler |  |')
+    expect(report).toContain('| `AWS_REGION` | doppler-missing | none | none | legacy empty too |')
     expect(report).toContain('`VITE_SECRET`')
 
     for (const value of Object.values(SECRETS)) {

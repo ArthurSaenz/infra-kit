@@ -36,6 +36,8 @@ export const deployShadowReportOutputSchema = {
     z.object({
       key: z.string(),
       status: z.enum(['same', 'different', 'doppler-missing', 'legacy-missing']),
+      source: z.enum(['both', 'github-secrets', 'doppler', 'none']),
+      winner: z.enum(['github-secrets', 'doppler', 'none']),
       note: z.string().optional(),
     }),
   ),

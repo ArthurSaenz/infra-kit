@@ -930,6 +930,15 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
               "note": {
                 "type": "string",
               },
+              "source": {
+                "enum": [
+                  "both",
+                  "github-secrets",
+                  "doppler",
+                  "none",
+                ],
+                "type": "string",
+              },
               "status": {
                 "enum": [
                   "same",
@@ -939,10 +948,20 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                 ],
                 "type": "string",
               },
+              "winner": {
+                "enum": [
+                  "github-secrets",
+                  "doppler",
+                  "none",
+                ],
+                "type": "string",
+              },
             },
             "required": [
               "key",
               "status",
+              "source",
+              "winner",
             ],
             "type": "object",
           },
