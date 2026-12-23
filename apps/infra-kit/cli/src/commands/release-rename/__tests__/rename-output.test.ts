@@ -86,10 +86,13 @@ describe('buildPreviewLines', () => {
     expect(lines).toContain('  • PR new:         #20 from release/checkout-redesign (done)')
     expect(lines).toContain('  • child PRs:      none (absent)')
     expect(lines).toContain('  • local branch:   release/v1.2.3 → release/checkout-redesign (absent)')
+
     expect(lines).toContain(
       '  • worktree:       /repo-worktrees/release/v1.2.3 → /repo-worktrees/release/checkout-redesign (pending (sweep of the old path only)) — may pause up to 10 s after the move',
     )
+
     expect(lines).toContain('  • Orca:           nothing to do')
+
     expect(
       lines.some((line) => {
         return line.startsWith('  !')
@@ -219,6 +222,7 @@ describe('small helpers', () => {
         ],
       }),
     ).toEqual(['alice', 'bob'])
+
     expect(reviewersToRedo(null)).toEqual([])
   })
 })

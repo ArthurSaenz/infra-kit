@@ -160,6 +160,7 @@ describe('readSessionEnvState — the zshenv rule', () => {
       'INFRA_KIT_ENV_PROJECT_ROOT',
       'INFRA_KIT_ENV_LOADED_AT',
     ])
+
     expect(state.signature).toMatch(/^clear:\d+:[\d.]+$/)
   })
 
@@ -233,6 +234,7 @@ describe('applySessionEnv', () => {
       ['JIRA_TOKEN', 'a'],
       ['SESSION_ENV_SENTINEL', 'from-file'],
     ])
+
     applySessionEnv()
     expect(process.env.JIRA_TOKEN).toBe('a')
     expect(process.env.SESSION_ENV_SENTINEL).toBe('from-file')
@@ -259,6 +261,7 @@ describe('applySessionEnv', () => {
       'INFRA_KIT_ENV_PROJECT_ROOT',
       'INFRA_KIT_ENV_LOADED_AT',
     ])
+
     expect(result.unset).toEqual([])
   })
 
@@ -313,6 +316,7 @@ describe('applySessionEnv', () => {
       ),
       2_000_000,
     )
+
     applySessionEnv()
     expect(process.env.JIRA_TOKEN).toBe('arthur-token')
     expect(process.env.DEV_ONLY).toBe('dev')
@@ -347,6 +351,7 @@ describe('applySessionEnv', () => {
       'INFRA_KIT_ENV_PROJECT_ROOT',
       'INFRA_KIT_ENV_LOADED_AT',
     ])
+
     expect(process.env.PATH).toBe(originalPath)
     expect(process.env.XDG_CACHE_HOME).toBe(cacheHome)
     expect(linesOf(warn)).toEqual(['session-env: skipped protected names [PATH, XDG_CACHE_HOME]'])
@@ -372,6 +377,7 @@ describe('applySessionEnv', () => {
       ['JIRA_TOKEN', 'first'],
       ['FIRST_ONLY', '1'],
     ])
+
     writeLoad(otherDir, [['JIRA_TOKEN', 'second']], { config: 'arthur' })
 
     const first = readSessionEnvState(sessionDir)
@@ -427,6 +433,7 @@ describe('applySessionEnv', () => {
       ['JIRA_TOKEN', 'jira-sentinel-8f3a'],
       ['JIRA_EMAIL', 'sentinel@example.invalid'],
     ])
+
     applySessionEnv()
     applySessionEnv()
     clearLike(sessionDir)
@@ -441,6 +448,7 @@ describe('applySessionEnv', () => {
       'session-env applied: set [] unset [JIRA_TOKEN, JIRA_EMAIL, INFRA_KIT_ENV, INFRA_KIT_ENV_CONFIG, INFRA_KIT_ENV_PROJECT, INFRA_KIT_ENV_PROJECT_ROOT, INFRA_KIT_ENV_LOADED_AT, INFRA_KIT_ENV, INFRA_KIT_ENV_CONFIG, INFRA_KIT_ENV_PROJECT, INFRA_KIT_ENV_PROJECT_ROOT, INFRA_KIT_ENV_LOADED_AT] (clear)',
       'session-env applied: set [] unset [] (none)',
     ])
+
     expect(linesOf(info)).toEqual([])
 
     const everyArg = JSON.stringify([...info.mock.calls, ...warn.mock.calls, ...debug.mock.calls])
@@ -461,6 +469,7 @@ describe('the read site, in-process (§6.2b)', () => {
       ['JIRA_PROJECT_ID', '1'],
       ['JIRA_EMAIL', 'sentinel@example.invalid'],
     ])
+
     applySessionEnv()
 
     await expect(loadJiraConfig()).resolves.toEqual({

@@ -76,6 +76,7 @@ describe('migrateLegacyConfig', () => {
 
       expect(fs.existsSync(ymlPath)).toBe(false)
       expect(fs.existsSync(jsonPath)).toBe(true)
+
       expect(JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))).toEqual({
         envManagement: { provider: 'doppler', config: { name: 'my-project' } },
       })
@@ -216,9 +217,11 @@ describe('migrateConfigShapes', () => {
       const result = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))
 
       expect(result).toEqual({ envManagement: { provider: 'doppler', config: { name: 'p' } } })
+
       expect(loggedLines()).toEqual([
         expect.stringMatching(/^✓ Migrated .*infra-kit\.json \(removed the unused "ide" key .*\)$/),
       ])
+
       expect(resetInfraKitConfigCache).toHaveBeenCalledTimes(1)
     })
   })
@@ -257,6 +260,7 @@ describe('migrateConfigShapes', () => {
         envManagement: { provider: 'doppler', config: { name: 'p' } },
         worktrees: { openInOrca: true },
       })
+
       expect(loggedLines()).toEqual([expect.stringContaining('(removed the unused "dev" key')])
     })
   })
@@ -304,6 +308,7 @@ describe('migrateConfigShapes', () => {
       expect(JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))).toEqual({
         envManagement: { provider: 'doppler', config: { name: 'p' } },
       })
+
       expect(loggedLines()).toEqual([expect.stringContaining('(removed the retired "environments" key')])
     })
   })
@@ -325,6 +330,7 @@ describe('migrateConfigShapes', () => {
       expect(JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))).toEqual({
         envManagement: { provider: 'doppler', config: { name: 'p' } },
       })
+
       expect(loggedLines()).toEqual([expect.stringContaining('(removed the retired "devProxy" key')])
     })
   })

@@ -117,12 +117,14 @@ describe('the two shared deploy jobs', () => {
     expect(inputs['doppler-project']).toMatchObject({ required: true })
     expect(inputs['doppler-identity-id']).toMatchObject({ required: false, default: '' })
     expect(secrets).not.toHaveProperty('doppler-token')
+
     expect(stepNamed(oidc, FETCH_STEP).with).toMatchObject({
       'auth-method': 'oidc',
       'doppler-identity-id': '${{ inputs.doppler-identity-id }}',
       'doppler-project': '${{ inputs.doppler-project }}',
       'doppler-config': '${{ inputs.environment }}',
     })
+
     // An environment the manifest lists no identity for skips Doppler and deploys on the secrets.
     expect(stepNamed(oidc, FETCH_STEP).if).toBe("inputs.doppler-identity-id != ''")
   })
@@ -147,6 +149,7 @@ describe('the pinned commit', () => {
       await gitHas(`${sha}^{commit}`),
       'the pinned commit is in this clone (a shallow clone cannot check it)',
     ).toBe(true)
+
     expect(await gitHas(`${sha}:${file}`)).toBe(true)
   })
 })

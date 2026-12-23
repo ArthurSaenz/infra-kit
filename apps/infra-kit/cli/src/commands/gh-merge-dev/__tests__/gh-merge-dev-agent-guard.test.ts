@@ -137,6 +137,7 @@ beforeEach(() => {
   // this; our mock stands in for that bail while proving the `else` reached it.
   process.stdin.isTTY = false
   vi.mocked(assertRepoWithOrigin).mockResolvedValue(undefined)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
     {
       branch: 'release/v1.2.5',
@@ -149,6 +150,7 @@ beforeEach(() => {
       dualBase: false,
     },
   ])
+
   // Stand in for the real shim's non-TTY bail: throw the same OperationError,
   // halting execution before any git side effect.
   vi.mocked(pickReleaseBranches).mockRejectedValue(
@@ -175,6 +177,7 @@ describe('gh-merge-dev omitted-arg guard under --agent', () => {
     // Positive discriminator: the `else` branch genuinely reached the shim, with the
     // formatted picker items derived from the (real) regular-release PR.
     expect(pickReleaseBranches).toHaveBeenCalledTimes(1)
+
     expect(pickReleaseBranches).toHaveBeenCalledWith(
       [{ value: 'release/v1.2.5', label: '1.2.5', description: 'clean merge', type: undefined }],
       { required: true },
@@ -203,16 +206,19 @@ describe('gh-merge-dev — the confirm site propagates its refusal', () => {
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       agentMode: 'env',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
     expect(pickReleaseBranches).not.toHaveBeenCalled()
   })
 
   it('carries each branch status in plan.entries, with conflictPaths and lockfileOnly on conflicts', async () => {
     agentMode.source = 'env'
+
     vi.mocked(getReleasePRsWithInfo).mockResolvedValue(
       ['release/v1.2.5', 'release/v1.2.6', 'release/v1.2.7'].map((branch, index) => {
         return {
@@ -227,6 +233,7 @@ describe('gh-merge-dev — the confirm site propagates its refusal', () => {
         }
       }),
     )
+
     vi.mocked(planMergeRun).mockResolvedValueOnce([
       { branch: 'release/v1.2.5', status: 'merged', mergeSha: 'sha' },
       { branch: 'release/v1.2.6', status: 'conflict', conflictPaths: ['pnpm-lock.yaml'], reason: 'CONFLICT' },

@@ -155,6 +155,7 @@ const makeFixture = async (spec: FixtureSpec): Promise<Fixture> => {
 /** Point the repo-root lookup and the PR listing at `repo` — per test, since `beforeEach` clears mocks. */
 const wireMocks = (repo: string, releases: string[]): void => {
   vi.mocked(getMainRepoRoot).mockResolvedValue(repo)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue(
     releases.map((branch, index) => {
       return {
@@ -338,6 +339,7 @@ describe('--keep-conflicts hand-off (AC 2)', () => {
 
     // Exit 1 by design: the hand-off is not a finished run.
     expect(result.failedMerges).toBe(2)
+
     expect(
       await git(repo, 'merge-base', '--is-ancestor', devSha, 'origin/release/v1.2.0').then(() => {
         return true
@@ -388,6 +390,7 @@ describe('--continue (AC 3–13)', () => {
     const { status, row } = await preview('1.0.0')
 
     expect(status).toBe('confirmation_required')
+
     expect(row).toMatchObject({
       branch: 'release/v1.0.0',
       baseSha,
@@ -396,6 +399,7 @@ describe('--continue (AC 3–13)', () => {
       lockfileMerged: false,
       verify: { ok: true },
     })
+
     expect(row.blocked).toBeUndefined()
     expect(row.treeSha).toMatch(/^[0-9a-f]{40}$/)
     expect(row.diffStat).toContain('conflict.txt')
@@ -519,6 +523,7 @@ describe('--continue (AC 3–13)', () => {
       expect(result.results).toMatchObject([
         { status: 'blocked', pushed: false, blocked: { code: 'out-of-scope-edit' } },
       ])
+
       expect(await originSha(repo, 'release/v1.0.0')).toBe(before)
     })
 
@@ -724,11 +729,13 @@ describe('--continue (AC 3–13)', () => {
     const log = path.join(root, 'order.log')
 
     await handOff()
+
     await installHook(
       path.join(repo, '.git'),
       'pre-commit',
       `test -d node_modules || { echo "no node_modules" >&2; exit 1; }\necho "commit $(node -e 'console.log(Date.now())')" >> ${log}`,
     )
+
     await resolve(repo, 'release/v1.0.0')
 
     const verify = `echo "verify $(node -e 'console.log(Date.now())')" >> ${log}`
@@ -753,6 +760,7 @@ describe('--continue (AC 3–13)', () => {
         return entry.kind
       }),
     ).toEqual(['verify', 'commit'])
+
     expect(entries[0]!.at).toBeLessThanOrEqual(entries[1]!.at)
   })
 
@@ -891,6 +899,7 @@ describe('--continue (AC 3–13)', () => {
         { branch: 'release/v1.0.0', status: 'merged', pushed: true },
         { branch: 'release/v1.1.0', status: 'merged', pushed: true },
       ])
+
       await git(repo, 'fetch', '-q', 'origin')
       expect(await git(repo, 'ls-tree', '--name-only', 'origin/release/v1.0.0')).not.toContain('md.txt')
       expect(await git(repo, 'show', 'origin/release/v1.1.0:md.txt')).toBe('modified on dev')
@@ -940,9 +949,11 @@ describe('--continue (AC 3–13)', () => {
 
       // Record a resolution once, the way an operator's earlier manual merge would have.
       await git(repo, 'switch', '-q', '--detach', 'origin/release/v1.0.0')
+
       await git(repo, 'merge', '-q', 'origin/dev').catch(() => {
         return ''
       })
+
       await write(repo, 'conflict.txt', 'line1\nrecorded\nline3\n')
       await git(repo, 'add', 'conflict.txt')
       await git(repo, 'rerere')
@@ -969,11 +980,13 @@ describe('--continue (AC 3–13)', () => {
     const { repo, origin } = await codeConflictFixture()
 
     await handOff()
+
     await installHook(
       origin,
       'pre-receive',
       'if [ ! -f "$GIT_DIR/rejected-once" ]; then touch "$GIT_DIR/rejected-once"; echo "rejected once" >&2; exit 1; fi',
     )
+
     await resolve(repo, 'release/v1.0.0')
     await preview('1.0.0')
 
@@ -1004,6 +1017,7 @@ describe('--continue (AC 3–13)', () => {
     const { status, plan } = await preview(undefined, { all: true })
 
     expect(status).toBe('confirmation_required')
+
     expect(
       plan.branches.map((row) => {
         return [row.branch, (row.blocked as { code?: string } | undefined)?.code]
@@ -1019,6 +1033,7 @@ describe('--continue (AC 3–13)', () => {
       { branch: 'release/v1.0.0', status: 'merged', pushed: true },
       { branch: 'release/v1.1.0', status: 'blocked', pushed: false },
     ])
+
     expect(result.failedMerges).toBe(1)
     expect(await originSha(repo, 'release/v1.1.0')).toBe(before)
   })
@@ -1048,6 +1063,7 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
             'packages/a/package.json',
             '{"name":"a","version":"1.0.0","dependencies":{"ms":"^2.0.0","is-odd":"^3.0.1"}}\n',
           )
+
           await $({ cwd: repo, quiet: true })`pnpm install --lockfile-only --ignore-scripts`
         },
       },
@@ -1057,6 +1073,7 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
           'packages/b/package.json',
           '{"name":"b","version":"1.0.0","dependencies":{"is-number":"^7.0.0"}}\n',
         )
+
         await $({ cwd: repo, quiet: true })`pnpm install --lockfile-only --ignore-scripts`
       },
     })
@@ -1120,6 +1137,7 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
     const result = await confirmContinue('2.0.0')
 
     expect(result.results).toMatchObject([{ status: 'merged', pushed: true }])
+
     expect(await git(repo, 'show', `${await originSha(repo, 'release/v2.0.0')}:pnpm-lock.yaml`)).not.toContain(
       'hand-made',
     )
@@ -1140,6 +1158,7 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
       path.join(wt, 'pnpm-lock.yaml'),
       `${await git(wt, 'show', ':pnpm-lock.yaml')}\n# older resolve\n`,
     )
+
     await git(wt, 'add', 'pnpm-lock.yaml')
 
     const stateDir = path.join(
@@ -1186,6 +1205,7 @@ describe('a clean merge that fails verify is handed off', () => {
     })
 
     expect(entry).toMatchObject({ status: 'verify-failed', pushed: false })
+
     expect(entry?.resolution).toMatchObject({
       state: 'verify-failed',
       baseSha,
@@ -1193,6 +1213,7 @@ describe('a clean merge that fails verify is handed off', () => {
       conflictPaths: [],
       editablePaths: ['conflict.txt', 'from-dev.txt', 'release-1-2.txt'],
     })
+
     expect(await originSha(repo, 'release/v1.2.0')).toBe(before)
 
     const wt = worktreeOf(repo, 'release/v1.2.0')
@@ -1309,6 +1330,7 @@ describe('a clean merge that fails verify is handed off', () => {
       'pre-receive',
       'if [ ! -f "$GIT_DIR/rejected-once" ]; then touch "$GIT_DIR/rejected-once"; echo "rejected once" >&2; exit 1; fi',
     )
+
     await write(worktreeOf(repo, 'release/v1.2.0'), 'release-1-2.txt', 'fixed\n')
 
     expect((await preview('1.2.0')).row.blocked).toBeUndefined()
@@ -1422,6 +1444,7 @@ describe('a clean merge that fails verify is handed off', () => {
             'packages/a/package.json',
             '{"name":"a","version":"1.0.0","dependencies":{"b":"workspace:*"}}\n',
           )
+
           await $({ cwd: repo, quiet: true })`pnpm install --lockfile-only --ignore-scripts`
         },
       },
@@ -1541,6 +1564,7 @@ describe('commitMerge', () => {
     expect(() => {
       return process.kill(hookPid, 0)
     }).toThrow()
+
     expect(await git(wt, 'rev-parse', 'MERGE_HEAD')).toMatch(/^[0-9a-f]{40}$/)
     await expect(git(wt, 'add', 'conflict.txt')).resolves.toBeDefined()
   })

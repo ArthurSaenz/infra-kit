@@ -19,6 +19,7 @@ describe('renderClosed (AC4)', () => {
     expect(output.stderr).toBe('')
     expect(lines).toHaveLength(2)
     expect(lines[1]).toBe('')
+
     expect(JSON.parse(lines[0]!)).toEqual({
       ikHook: 1,
       lane: 'bash-deploy',
@@ -48,6 +49,7 @@ describe('renderOpen (AC4)', () => {
 
     expect(output.exitCode).toBe(0)
     expect(output.stdout).not.toContain('ikHook')
+
     expect(JSON.parse(output.stdout)).toEqual({
       hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: 'use rg' },
     })

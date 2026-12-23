@@ -119,9 +119,11 @@ describe('checkClaudeHooks — --fix probes ik-hook before it registers a closed
     const result = await only(root, true, { ...CLI_N, probe: fakeIkHook(null) })
 
     expect(result.passed).toBe(false)
+
     expect(result.checks[0]?.message).toMatch(
       /`--fix` refused: `ik-hook --lanes` does not run on this PATH, so the closed lane\(s\) bash-deploy, edit-protect .*deny every Bash and Edit\/Write call — install the CLI globally \(`pnpm add -g infra-kit@latest`\), then re-run `ik audit --fix --root`/,
     )
+
     expect(statOf(root)).toEqual(before)
     expect(readdirSync(join(root, '.claude'))).toEqual(['settings.json'])
   })
@@ -207,9 +209,11 @@ describe('checkClaudeHooks — plan §4 rule table', () => {
       const fixed = await only(root, true, CLI_N)
 
       expect(fixed.passed).toBe(true)
+
       expect(fixed.checks).toEqual([
         expect.objectContaining({ status: 'pass', message: expect.stringMatching(/migrated/) }),
       ])
+
       expect(read(root, LAUNCHER)).toBe(readFileSync(LAUNCHER_SOURCE, 'utf8'))
 
       const after = await only(root, false, CLI_N)
@@ -359,6 +363,7 @@ describe('checkClaudeHooks — plan §4 rule table', () => {
       const fixed = await only(root, true, CLI_N)
 
       expect(fixed.passed).toBe(false)
+
       expect(
         fixed.checks
           .map((check) => {

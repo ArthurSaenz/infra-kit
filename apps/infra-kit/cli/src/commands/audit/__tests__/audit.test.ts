@@ -114,6 +114,7 @@ describe('audit', () => {
         return line.startsWith('[FAIL] ')
       }),
     ).toEqual(['[FAIL] @x/loud script:build: missing "build" in package.json scripts'])
+
     // Four checks: infra-kit.config.ts, agent-guidance, script:build, file:package.json.
     expect(lines.at(-1)).toBe('❌ audit failed — 1/4 checks, 1 target')
     expect(lines).toHaveLength(2)
@@ -188,10 +189,12 @@ const makeWorkspace = (): string => {
 
   tmpDirs.push(root)
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
+
   fs.writeFileSync(
     path.join(root, 'package.json'),
     JSON.stringify({ name: 'ws-root', type: 'module', scripts: { build: 'true' } }),
   )
+
   // Marks the repo as an infra-kit project and carries the root audit rules. `envManagement` is the
   // one required key. The rule lists are minimal but never `[]`: an empty list is itself a failure.
   fs.writeFileSync(
@@ -206,10 +209,12 @@ const makeWorkspace = (): string => {
     const dir = path.join(root, 'packages', name)
 
     fs.mkdirSync(dir, { recursive: true })
+
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({ name: `@ws/${name}`, type: 'module', scripts: { build: 'true' } }),
     )
+
     fs.writeFileSync(
       path.join(dir, 'infra-kit.config.ts'),
       "export default { requiredScripts: ['build'], requiredFiles: ['package.json'] }",
@@ -258,11 +263,13 @@ describe('audit — agent-guidance before adoption', () => {
     const result = await audit({ all: true })
 
     expect(result.structuredContent.allPassed).toBe(true)
+
     expect(guidanceFor(result, '@ws/a')).toEqual({
       package: '@ws/a',
       status: 'pass',
       message: 'not yet adopted — CLAUDE.md missing — run: infra-kit audit --fix',
     })
+
     expect(guidanceFor(result, '@ws/b')?.status).toBe('pass')
     expect(guidanceFor(result, '@ws/b')?.message).toContain('not yet adopted — CLAUDE.md has no infra-kit block')
   })
@@ -282,6 +289,7 @@ describe('audit — agent-guidance after adoption', () => {
     const result = await audit({ all: true })
 
     expect(result.structuredContent.allPassed).toBe(false)
+
     expect(guidanceFor(result, '@ws/a')).toEqual({
       package: '@ws/a',
       status: 'pass',
@@ -308,6 +316,7 @@ describe('audit — agent-guidance after adoption', () => {
     const failing = guidanceFor(result, '@ws/b')
 
     expect(failing?.status).toBe('fail')
+
     expect(failing?.message).toBe(
       'CLAUDE.md carries the ROOT infra-kit block (<!-- infra-kit:begin -->); a package needs the package block — run: infra-kit audit --fix',
     )
@@ -356,6 +365,7 @@ describe('audit --root — agent-guidance regression', () => {
         })
       }),
     ).not.toContain('agent-guidance')
+
     expect(result.structuredContent.allPassed).toBe(true)
   })
 })
@@ -391,6 +401,7 @@ describe('audit --root — rules from infra-kit.json', () => {
     writeProjectConfig(root, {
       audit: { requiredScripts: ['qa'], requiredFiles: ['package.json'], turbo: { requiredTasks: [] } },
     })
+
     projectRoot.value = root
 
     const result = await audit({ root: true })
@@ -425,25 +436,30 @@ describe('audit --root — rules from infra-kit.json', () => {
     const root = makeWorkspace()
 
     writeProjectConfig(root, {})
+
     fs.writeFileSync(
       path.join(root, 'infra-kit.config.ts'),
       "export default () => ({ requiredScripts: ['build'], requiredFiles: ['package.json'], turbo: { requiredTasks: [] } })",
     )
+
     projectRoot.value = root
 
     const result = await audit({ root: true, fix: true })
 
     expect(fs.existsSync(path.join(root, 'infra-kit.config.ts'))).toBe(false)
+
     // `--fix --root` is where `$schema` and `configVersion` get stamped.
     expect(JSON.parse(fs.readFileSync(path.join(root, 'infra-kit.json'), 'utf8'))).toMatchObject({
       $schema: expect.stringMatching(/^https:\/\/unpkg\.com\/infra-kit@[^/]+\/dist\/infra-kit\.schema\.json$/u),
       configVersion: 1,
     })
+
     expect(JSON.parse(fs.readFileSync(path.join(root, 'infra-kit.json'), 'utf8')).audit).toEqual({
       requiredScripts: ['build'],
       requiredFiles: ['package.json'],
       turbo: { requiredTasks: [] },
     })
+
     expect(result.structuredContent.allPassed).toBe(true)
   })
 
@@ -469,6 +485,7 @@ describe('audit --root — rules from infra-kit.json', () => {
     const result = await audit({ root: true, fix: true })
 
     expect(fs.existsSync(path.join(root, 'infra-kit.config.ts'))).toBe(true)
+
     expect(result.structuredContent.fixed).toContainEqual({
       path: path.join(root, 'infra-kit.config.ts'),
       action: 'failed',
@@ -517,11 +534,13 @@ describe('audit --root — leftover .mcp.json key', () => {
     expect(legacyChecks(result!)[0]?.message).toContain('no longer serves an MCP server')
     expect(legacyChecks(result!)[0]?.message).toContain('spawns a retired subcommand that exits immediately')
     expect(legacyChecks(result!)[0]?.message).toContain('Delete the "infra-kit" entry by hand')
+
     expect(
       lines.filter((line) => {
         return line.includes('mcp:legacy-key')
       }),
     ).toHaveLength(1)
+
     expect(lines.at(-1)).toMatch(/^✅ audit passed/)
   })
 
@@ -563,6 +582,7 @@ describe('audit — per-package shape (no flags)', () => {
     const before = await audit({ cwd: packageB })
 
     expect(before.structuredContent.allPassed).toBe(true)
+
     expect(guidanceFor(before, '@ws/b')?.message).toBe(
       'not yet adopted — CLAUDE.md missing — run: infra-kit audit --fix',
     )
@@ -643,11 +663,13 @@ describe('audit --all — infra-kit.json audit.exclude', () => {
     })
 
     expect(result?.structuredContent.allPassed).toBe(true)
+
     expect(
       result?.structuredContent.packages.map((pkg) => {
         return pkg.name
       }),
     ).toEqual(['@ws/a'])
+
     expect(result?.structuredContent.excluded).toEqual(['packages/b'])
     expect(lines).toContain('1 package excluded by infra-kit.json audit.exclude')
   })
@@ -727,6 +749,7 @@ describe('audit --root — claude hooks stay dormant in a legacy-only repo (AC7)
         return pkg.name
       }),
     ).not.toContain('claude-hooks')
+
     expect(legacy.result.structuredContent.allPassed).toBe(bare.result.structuredContent.allPassed)
     expect(legacy.result.structuredContent.packages).toEqual(bare.result.structuredContent.packages)
     expect(fs.readFileSync(path.join(legacy.root, '.claude/settings.json'), 'utf8')).toBe(LEGACY_SETTINGS)

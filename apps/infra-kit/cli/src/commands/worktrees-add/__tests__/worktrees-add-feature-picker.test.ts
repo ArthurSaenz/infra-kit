@@ -197,6 +197,7 @@ describe('worktrees add — bare --feature', () => {
         return item.value
       }),
     ).toEqual(['feature/b', 'feature/a'])
+
     expect(items[0]?.label).toMatch(/^feature\/b · remote · \S+$/)
     expect(items[1]?.label).toMatch(/^feature\/a · local · \S+$/)
     expect(input).not.toHaveBeenCalled()
@@ -207,9 +208,11 @@ describe('worktrees add — bare --feature', () => {
     agentMode.source = null
     git.local.set('feature/a', '2026-12-01T00:00:00Z')
     git.local.set('feature/open', '2026-12-02T00:00:00Z')
+
     vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
       return type === 'feature' ? ['feature/open'] : []
     })
+
     vi.mocked(pickReleaseBranches).mockResolvedValue(['feature/a'])
 
     await worktreesAdd({ ...OPEN, feature: '' })
@@ -284,8 +287,10 @@ describe('worktrees add — named feature branches', () => {
       { branch: 'feature/tracked', base: 'origin/feature/tracked', source: 'local' },
       { branch: 'feature/untracked', base: '', source: 'local' },
     ])
+
     expect(resolveIntegrationBranch).not.toHaveBeenCalled()
     expect(resolveGitFlow).not.toHaveBeenCalled()
+
     expect(
       git.commands.filter((command) => {
         return command.startsWith('git ls-remote')
@@ -299,6 +304,7 @@ describe('worktrees add — named feature branches', () => {
     const error = await refusalOf(worktreesAdd({ ...OPEN, feature: 'a,b,Missing Two' }))
 
     expect(error.exitCode).toBe(2)
+
     expect(error.structuredContent).toMatchObject({
       status: 'refused',
       reason: 'feature_branch_missing',
@@ -308,8 +314,10 @@ describe('worktrees add — named feature branches', () => {
         ['feature', 'create', 'Missing-Two'],
       ],
     })
+
     expect(error.message).toContain('infra-kit feature create b')
     expect(gitAdds()).toEqual([])
+
     expect(
       git.commands.filter((command) => {
         return command.startsWith('git branch')

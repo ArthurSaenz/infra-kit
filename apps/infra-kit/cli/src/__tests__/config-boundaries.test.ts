@@ -102,6 +102,7 @@ describe('eslint layer boundary composes with the no-React boundary', () => {
 
       // Severity resolves to 2 (`error`); a `warn` here would let a cross-layer import ship.
       expect(severity).toBe(2)
+
       expect(options).toEqual({
         layers: [['lib', 'integrations'], ['dev'], ['tui'], ['commands'], ['entry']],
         rootAlias: 'src',

@@ -146,6 +146,7 @@ describe('agent-mode refusals (spawned cli.js)', () => {
 
     expect(run.code).toBe(0)
     expect(existsSync(join(fixture.releaseWorktreeDir, 'infra-kit.json'))).toBe(true)
+
     // The three `orca*` arrays are part of the wire shape even when nothing was opened: the fixture
     // hides the developer's `orca` from PATH, so headless-false resolution leaves them empty.
     expect(json).toStrictEqual({
@@ -233,6 +234,7 @@ describe('cli-only commands', () => {
 
     expect(json.status).toBe('refused')
     expect(json.agentMode).toBe('flag')
+
     // Nothing was merged or dispatched: the fake `gh` saw only the PR lookup for the branch.
     expect(
       readGhLog(fixture).filter((line) => {
@@ -348,6 +350,7 @@ describe('worktrees remove', () => {
     const json = expectJson(run)
 
     expect(run.code).toBe(1)
+
     expect(json).toStrictEqual({
       schemaVersion: 1,
       command: 'worktrees remove',
@@ -356,6 +359,7 @@ describe('worktrees remove', () => {
       failedWorktrees: [FIXTURE_RELEASE.branch],
       count: 0,
     })
+
     expect(existsSync(join(fixture.releaseWorktreeDir, 'scratch.txt'))).toBe(true)
   }, 30_000)
 })
@@ -381,6 +385,7 @@ describe('feature create', () => {
     const json = expectJson(run)
 
     expect(run.code).toBe(0)
+
     expect(json).toStrictEqual({
       schemaVersion: 1,
       command: 'feature create',
@@ -390,6 +395,7 @@ describe('feature create', () => {
       pushed: true,
       next: ['worktrees', 'add', '--feature', branch],
     })
+
     expect(await gitIn(['ls-remote', '--heads', 'origin', branch])).toContain(`refs/heads/${branch}`)
     expect((await gitIn(['branch', '--show-current'])).trim()).toBe('dev')
   }, 30_000)
@@ -405,12 +411,14 @@ describe('feature create', () => {
     const json = expectJson(run)
 
     expect(run.code).toBe(2)
+
     expect(json).toMatchObject({
       status: 'refused',
       reason: 'feature_branch_missing',
       missing: ['feature/nope'],
       create: [['feature', 'create', 'nope']],
     })
+
     expect(existsSync(join(fixture.worktreesDir, 'feature', 'nope'))).toBe(false)
   }, 20_000)
 
@@ -428,6 +436,7 @@ describe('feature create', () => {
     expect(run.code).toBe(2)
     expect(json.status).toBe('argument_required')
     expect(json.argument).toBe('feature')
+
     expect(json.choices).toMatchObject({
       properties: { feature: { enum: expect.arrayContaining(['feature/ABC-7-agent-smoke']) } },
     })
@@ -523,6 +532,7 @@ describe('session-env overlay', () => {
     resetSessionDir()
     writeLoad([['FOO_A', 'a']], 'A', T0)
     clearLike(['FOO_A'], T0 + 2)
+
     writeLoad(
       [
         ['FOO_B', 'b'],
@@ -546,9 +556,11 @@ describe('session-env overlay', () => {
     const stderr = stripAnsi(debugRun.stderr)
 
     expect(debugRun.code).toBe(0)
+
     expect(stderr).toContain(
       'session-env applied: set [FOO_B, BAR_B, INFRA_KIT_ENV, INFRA_KIT_ENV_CONFIG, INFRA_KIT_ENV_PROJECT, INFRA_KIT_ENV_PROJECT_ROOT, INFRA_KIT_ENV_LOADED_AT] unset [] (load, 7 vars)',
     )
+
     expect(stderr).not.toContain('FOO_A')
   })
 
@@ -569,9 +581,11 @@ describe('session-env overlay', () => {
     const stderr = stripAnsi(run.stderr)
 
     expect(run.code).toBe(0)
+
     expect(stderr).toContain(
       'session-env applied: set [JIRA_EMAIL, INFRA_KIT_ENV, INFRA_KIT_ENV_CONFIG, INFRA_KIT_ENV_PROJECT, INFRA_KIT_ENV_PROJECT_ROOT, INFRA_KIT_ENV_LOADED_AT] unset [] (load, 6 vars)',
     )
+
     expect(stderr).not.toContain('sentinel@example.invalid')
   })
 })

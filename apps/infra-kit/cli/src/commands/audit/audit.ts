@@ -283,10 +283,12 @@ export const audit = async (options: AuditOptions = {}) => {
     const result = await validatePackage(target.dir, target.baseline, { adoption, isRoot: target.isRoot, repoRoot })
 
     result.checks.push(...(await collectDriftChecks(target, options, repoRoot)))
+
     // Recomputed so a drift row that is ever promoted to `fail` reddens its target without another edit here.
     result.passed = result.checks.every((check) => {
       return check.status !== 'fail'
     })
+
     results.push(result)
   }
 

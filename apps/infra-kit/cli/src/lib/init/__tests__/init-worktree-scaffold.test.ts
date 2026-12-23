@@ -58,6 +58,7 @@ describe('syncWorktreeScaffold — creation', () => {
 
     expect(fs.existsSync(path.join(worktreeDir(), 'feature'))).toBe(true)
     expect(fs.existsSync(path.join(worktreeDir(), 'merge-dev'))).toBe(true)
+
     expect(entries).toEqual([
       {
         step: 'worktrees',
@@ -77,6 +78,7 @@ describe('syncWorktreeScaffold — idempotency', () => {
     const entries = await syncWorktreeScaffold(repo)
 
     expect(fs.readdirSync(worktreeDir()).sort()).toEqual(before)
+
     expect(entries).toEqual([
       {
         step: 'worktrees',

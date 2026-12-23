@@ -82,9 +82,11 @@ describe('createFatalHandler', () => {
     expect(exits).toEqual([])
 
     resolveTeardown()
+
     await vi.waitFor(() => {
       expect(exits).toEqual([1])
     })
+
     // The graceful path owns its own reap (inside `shutdown()`); no force-quit was needed.
     expect(reaps).toHaveLength(0)
   })

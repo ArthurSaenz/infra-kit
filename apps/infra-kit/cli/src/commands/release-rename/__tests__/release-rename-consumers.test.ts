@@ -91,6 +91,7 @@ describe('release rename: consumers see the new name (AC 10)', () => {
         expect(lsRemote(fixture, 'refs/heads/release/v1.3.0')).toMatch(
           /^[0-9a-f]{40}\trefs\/heads\/release\/v1\.3\.0$/u,
         )
+
         expect(lsRemote(fixture, 'refs/heads/release/v1.2.0')).toBe('')
 
         pointInProcessAt(fixture)

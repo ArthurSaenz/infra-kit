@@ -270,6 +270,7 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
     logger.info(
       `No change — ${versionName} already has description "${previous.description}" and release date ${formatDate(previous.releaseDate)}`,
     )
+
     commandEcho.print()
 
     return buildResult(false)

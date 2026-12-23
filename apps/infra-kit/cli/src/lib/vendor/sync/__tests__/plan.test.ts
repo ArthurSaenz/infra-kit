@@ -122,6 +122,7 @@ describe('buildTargetPlan — row status', () => {
     expect(plan.message).toBe('1 added, 1 modified, 1 removed on main')
     expect(plan.notes).toContain('1 starter commit(s) since abc1234')
     expect(plan.recoveryPaths).toEqual(['.claude/changed.md', '.claude/stale.md'])
+
     expect(recoveryArgv(plan)).toEqual([
       'git',
       '-C',

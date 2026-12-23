@@ -111,6 +111,7 @@ describe('persistentInkDevUi — backend-only persistent mode', () => {
     const t = makeUi()
 
     t.ui.ready(baseSummary())
+
     t.ui.refresh(
       baseSummary({ endpoints: [{ tag: 'client/api', url: 'http://localhost:57076/api/v1', health: 'down' }] }),
     )
@@ -162,6 +163,7 @@ describe('persistentInkDevUi — one session shape, no handoff', () => {
     // And `refresh` repaints in place, on this path too: the panel's heartbeat is what tells the user a
     // silent session is alive rather than hung.
     t.ui.refresh(baseSummary({ uiRefs: [{ tag: 'client/ui' }] }))
+
     expect(() => {
       t.ui.dispose()
     }).not.toThrow()
@@ -196,6 +198,7 @@ describe('live-region — output-only invariant', () => {
     const source = fs.readFileSync(file, 'utf-8')
 
     expect(/\buseInput\s*\(/.test(source)).toBe(false)
+
     expect(
       source.split('\n').some((line) => {
         return line.includes('useInput') && /from\s*['"]ink['"]/.test(line)

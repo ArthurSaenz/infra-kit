@@ -104,6 +104,7 @@ beforeEach(() => {
   vi.mocked(getProjectRoot).mockResolvedValue(PROJECT_ROOT)
   vi.mocked(getMainRepoRoot).mockResolvedValue(PROJECT_ROOT)
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([])
+
   vi.mocked(getInfraKitConfig).mockResolvedValue({
     envManagement: { provider: 'doppler', config: { name: 'test' } },
   })
@@ -119,6 +120,7 @@ describe('worktrees add --feature', () => {
       const result = await worktreesAdd({ confirmedCommand: true, feature: 'checkout-v2' })
 
       expect(result.structuredContent.createdWorktrees).toEqual([])
+
       expect(result.structuredContent.failedWorktrees).toEqual([
         { branch: FEATURE, stage: 'install', reason: expect.stringContaining(FEATURE_PATH) },
       ])
@@ -133,6 +135,7 @@ describe('worktrees add --feature', () => {
     const result = await worktreesAdd({ confirmedCommand: true, feature: 'checkout-v2' })
 
     expect(gitAdds()).toEqual([`git worktree add --track -b ${FEATURE} ${FEATURE_PATH} origin/${FEATURE}`])
+
     expect(result.structuredContent).toMatchObject({
       features: [{ branch: FEATURE, base: `origin/${FEATURE}`, source: 'remote' }],
     })
@@ -159,6 +162,7 @@ describe('worktrees add --feature', () => {
     await expect(worktreesAdd({ confirmedCommand: true, feature: 'checkout-v2', versions: '1.2.5' })).rejects.toThrow(
       /cannot be combined/,
     )
+
     expect(shellCommands).toEqual([])
   })
 

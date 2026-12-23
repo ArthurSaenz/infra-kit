@@ -125,6 +125,7 @@ describe('checkPortless', () => {
     const checks = await checkPortless(healthyDeps())
 
     expect(checks).toHaveLength(7)
+
     // The fixture has no OS service file, so the service-target row never read a target. It is a skip,
     // not a pass, so "never looked" differs from "looked and fine".
     expect(
@@ -367,16 +368,19 @@ describe('checkPortless', () => {
     expect(unresolved).toHaveLength(7)
     expect(unresolved[0]?.status).toBe('fail')
     expect(unresolved[0]?.run).toEqual(['pnpm install'])
+
     expect(
       unresolved.slice(1).map((check) => {
         return check.status
       }),
     ).toEqual(Array.from({ length: 6 }).fill('skip'))
+
     expect(
       unresolved.slice(1).every((check) => {
         return check.message === 'portless not resolvable'
       }),
     ).toBe(true)
+
     // Same names in the same order as the evaluated path, so the section never changes shape.
     expect(
       unresolved.map((check) => {
@@ -415,6 +419,7 @@ describe('portless state-dir readers', () => {
         { hostname: 'bogus.localhost' },
       ]),
     })
+
     expect(listRoutes()).toEqual([{ name: '2-4.client-api.localhost', port: 5100 }])
 
     seedStateDir({ 'routes.json': 'not json' })

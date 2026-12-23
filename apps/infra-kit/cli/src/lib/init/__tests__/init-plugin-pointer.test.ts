@@ -208,6 +208,7 @@ describe('setup --skip-tools — plugin pointer', () => {
     const settings = readSettings()
 
     expect(settings.enabledPlugins?.[PLUGIN_KEY]).toBe(true)
+
     expect(settings.extraKnownMarketplaces?.['infra-kit']).toEqual({
       source: { source: 'github', repo: 'ArthurSaenz/infra-kit' },
     })
@@ -245,6 +246,7 @@ describe('setup --skip-tools — plugin pointer', () => {
     await runInit()
 
     expect(infoLines()).not.toContain(PLUGIN_INSTALL_COMMAND)
+
     expect(
       infoLines().some((line) => {
         return line.includes('claude plugin install')
@@ -471,6 +473,7 @@ describe('setup --skip-tools — the MCP registration is read-only', () => {
     expect(advisories[0]).toContain('the plugin no longer serves one')
     expect(advisories[0]).toContain('failed server row')
     expect(advisories[0]).toContain('Delete the "infra-kit" entry from .mcp.json by hand')
+
     expect(
       warnLines().filter((line) => {
         return line.includes('.mcp.json')
@@ -495,6 +498,7 @@ describe('setup --skip-tools — the MCP registration is read-only', () => {
 
     expect(advisories).toHaveLength(1)
     expect(advisories[0]).toContain('Delete the "ik" entry from .mcp.json by hand')
+
     expect(
       warnLines().filter((line) => {
         return line.includes('"ik"')
@@ -512,6 +516,7 @@ describe('setup --skip-tools — the MCP registration is read-only', () => {
 
       return { status: 'claude-missing' }
     })
+
     vi.mocked(logger.info).mockImplementation((message: unknown) => {
       if (typeof message === 'string' && message.includes('still registers')) order.push('mcp-read')
     })
@@ -578,6 +583,7 @@ describe('setup --skip-tools — additivity per writer', () => {
     const settings = readSettings()
 
     expect(settings.enabledPlugins?.[PLUGIN_KEY]).toBe(false)
+
     expect(settings.extraKnownMarketplaces?.['infra-kit']).toEqual({
       source: { source: 'github', repo: 'me/fork' },
     })
@@ -638,6 +644,7 @@ describe('setup --skip-tools — plugin install', () => {
     await runInit()
 
     expect(infoLines()).toContain(`Claude Code plugin ${PLUGIN_KEY} up to date (project scope)`)
+
     expect(
       infoLines().some((line) => {
         return line.includes('installed Claude Code plugin') || line.includes('claude plugin install')
@@ -656,6 +663,7 @@ describe('setup --skip-tools — plugin install', () => {
 
     expect(warning).toContain('Plugin infra-kit is not installed at scope user')
     expect(warning).toContain(PLUGIN_UPDATE_COMMAND)
+
     expect(
       infoLines().some((line) => {
         return line.includes('up to date')
@@ -687,6 +695,7 @@ describe('setup --skip-tools — plugin install', () => {
         return line.includes('recorded no installation')
       }),
     ).toBe(true)
+
     expect(
       infoLines().some((line) => {
         return line.includes('installed Claude Code plugin')
@@ -764,6 +773,7 @@ describe('setup --skip-tools — plugin update withheld behind a stale CLI', () 
     installMock.mockImplementation((options) => {
       return actual.installPluginForProject({ ...options, home, run: recordingRunner })
     })
+
     writeInstalledRecord()
   })
 
@@ -774,10 +784,13 @@ describe('setup --skip-tools — plugin update withheld behind a stale CLI', () 
 
     expect(updateSpawned()).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
+
     expect(withheldLine()).toBe(
       `Claude Code plugin not updated — CLI ${CURRENT} is behind ${NEWER}, update it first with the command below. The plugin follows on the next update check after that.`,
     )
+
     expect(infoLines()).toContain('brew upgrade infra-kit')
+
     expect(
       infoLines().some((line) => {
         return line.includes('up to date')
@@ -798,6 +811,7 @@ describe('setup --skip-tools — plugin update withheld behind a stale CLI', () 
 
     expect(entries[withheld]).toMatchObject({ step: 'plugin-pointer', outcome: 'warned', level: 'warn' })
     expect(entries[withheld]?.message).not.toContain('brew upgrade')
+
     expect(entries[withheld + 1]).toEqual({
       step: 'plugin-pointer',
       outcome: 'manual',
@@ -898,11 +912,13 @@ describe('setup — the mcp-proxies step', () => {
     const servers = readMcp().mcpServers ?? {}
 
     expect(servers['infra-kit'], 'the plugin serves the server; setup writes no key for it').toBeUndefined()
+
     expect(servers.grafana).toEqual({
       type: 'stdio',
       command: 'ik-mcp',
       args: ['--name', 'grafana', '--env', 'GRAFANA_URL', '--', 'mcp-grafana', '-t', 'stdio'],
     })
+
     expect(linesMatching(/ik-mcp "grafana"/)).toHaveLength(1)
   })
 
@@ -929,6 +945,7 @@ describe('setup — the mcp-proxies step', () => {
         mcp: { grafana: { command: 'x', env: ['PATH'] } },
       }),
     )
+
     resetInfraKitConfigCache()
 
     await runInit()
@@ -938,6 +955,7 @@ describe('setup — the mcp-proxies step', () => {
         return /ik-mcp entries not synced/.test(line)
       }),
     ).toBe(true)
+
     expect(readSettings(), 'the plugin pointer must not be a casualty of a bad mcp block').toBeTruthy()
     expect(fs.existsSync(mcpPath()), 'nothing writes .mcp.json when the proxies step refuses').toBe(false)
   })
@@ -965,6 +983,7 @@ describe('setup — the mcp-proxies step on an unwritable .mcp.json', () => {
         mcp: { grafana: { command: 'mcp-grafana', env: ['GRAFANA_URL'] } },
       }),
     )
+
     resetInfraKitConfigCache()
     // A directory where the file should be: readable-as-absent is not the case here — it EXISTS and
     // cannot be read or written, which is the reconciler's `unreadable` path, then `failed` on write.
@@ -975,6 +994,7 @@ describe('setup — the mcp-proxies step on an unwritable .mcp.json', () => {
       await runInit()
 
       expect(linesMatching(/ik-mcp "grafana"/), 'no "updated" line may describe a write that failed').toHaveLength(0)
+
       expect(
         warnLines().some((line) => {
           return /could not be written|Could not write/.test(line)

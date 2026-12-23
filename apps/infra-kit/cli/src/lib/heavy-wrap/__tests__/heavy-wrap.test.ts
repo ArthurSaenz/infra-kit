@@ -195,6 +195,7 @@ describe('replaceScriptValue', () => {
     expect(() => {
       return replaceScriptValue('{"scripts":{}}', 'build', 'x')
     }).toThrow('occurs 0 times')
+
     expect(() => {
       return replaceScriptValue('{"scripts":{"build":1}}', 'build', 'x')
     }).toThrow('is not a string')
@@ -220,6 +221,7 @@ describe('wrapHeavyScripts', () => {
     const { text: next, wrapped } = wrapHeavyScripts(text)
 
     expect(wrapped).toEqual(['eslint-check', 'build'])
+
     expect(JSON.parse(next)).toEqual({
       scripts: {
         build: `ik-heavy -- sh -c 'rm -rf dist && node ./build.js "$@"' sh`,
@@ -229,6 +231,7 @@ describe('wrapHeavyScripts', () => {
         'prettier-check': 'prettier --check .',
       },
     })
+
     expect(unwrappedHeavyTasks(JSON.parse(next).scripts)).toEqual([])
     expect(wrapHeavyScripts(next)).toEqual({ text: next, wrapped: [] })
   })

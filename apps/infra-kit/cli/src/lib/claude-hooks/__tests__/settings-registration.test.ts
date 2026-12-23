@@ -52,6 +52,7 @@ describe('reconcileClaudeHooks — a legacy source', () => {
     expect(hooksBlockDigest(state.ownedBlock)).toBe(hooksBlockDigest())
     expect(ownedBlockMatchesHeader(state)).toBe(true)
     expect(hasActiveClaudeHooks(state)).toBe(true)
+
     expect(settingsOf(root)).not.toMatch(
       /\.claude\/hooks\/(?:bash-launcher|bash-guard|protect-files|edit-pipeline|quality-gates|setup-env)\.mjs/,
     )
@@ -127,6 +128,7 @@ describe('reconcileClaudeHooks — a legacy source', () => {
     expect(migrate(root)).toMatchObject({ status: 'unchanged', changes: [] })
     expect(settingsOf(root)).toBe(bytes)
     expect([statSync(settingsPath).ino, statSync(launcherPath).ino]).toEqual([before[0]!.ino, before[1]!.ino])
+
     expect([statSync(settingsPath).mtimeMs, statSync(launcherPath).mtimeMs]).toEqual([
       before[0]!.mtimeMs,
       before[1]!.mtimeMs,
@@ -164,6 +166,7 @@ describe('reconcileClaudeHooks — a legacy source', () => {
       status: 'withheld',
       changes: ['launcher', 'settings'],
     })
+
     expect(settingsOf(root)).toBe(raw)
   })
 
@@ -318,6 +321,7 @@ describe('readClaudeHooksState', () => {
       { lane: 'edit-check', closed: false },
       { lane: 'subagent-qa', closed: false },
     ])
+
     expect(Object.keys(ownedHooksBlock())).toEqual(['PreToolUse', 'PostToolUse', 'SubagentStop'])
   })
 })

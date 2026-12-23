@@ -199,12 +199,14 @@ describe('local deploy for a Bash-driven agent — argument_required with the en
     const schema = await localDeploySelectedMcpTool.formProvider!.buildRequestedSchema({ service: [SERVICE.name] })
 
     expect(schema).not.toBeNull()
+
     expect((error as StructuredRefusalError).structuredContent).toEqual({
       status: 'argument_required',
       argument: 'env',
       choices: z.toJSONSchema(schema!),
       agentMode: 'flag',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
   })
 })
@@ -221,12 +223,14 @@ describe('local deploy for a Bash-driven agent — the confirm site propagates c
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       message: `Deploy 1 service(s) to ${PERSONAL_ENV} from this machine?`,
       plan: { env: PERSONAL_ENV, services: [SERVICE.name], accountId: ACCOUNT_ID, shared: false },
       agentMode: 'flag',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
   })
 })

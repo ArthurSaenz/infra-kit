@@ -42,6 +42,7 @@ export const mirrorOnIpv6Loopback = (server: Server, handlers: MirrorHandlers): 
           resolve(undefined)
         }
       })
+
       mirror.listen(address.port, IPV6_LOOPBACK, () => {
         resolve(mirror)
       })

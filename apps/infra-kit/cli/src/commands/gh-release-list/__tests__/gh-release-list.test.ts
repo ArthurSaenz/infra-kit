@@ -57,6 +57,7 @@ describe('gh-release-list — titleMismatch', () => {
         titleMismatch: true,
       }),
     ])
+
     vi.mocked(getJiraVersionInfo).mockResolvedValue(new Map())
 
     const result = await ghReleaseList()
@@ -117,6 +118,7 @@ describe('gh-release-list — Jira release date', () => {
       releasePRInfo({}),
       releasePRInfo({ branch: 'release/checkout-redesign', number: 2, title: 'Release checkout-redesign' }),
     ])
+
     vi.mocked(getJiraVersionInfo).mockResolvedValue(jira)
 
     return ghReleaseList()
@@ -152,6 +154,7 @@ describe('gh-release-list — Jira release date', () => {
         return line.includes('Cart fixes · ships 2026-10-28')
       }),
     ).toBe(true)
+
     expect(
       lines.some((line) => {
         return line.includes('[regular]   · ships 2026-11-02')
@@ -166,6 +169,7 @@ describe('gh-release-list — Jira release date', () => {
     vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
       releasePRInfo({ title: '🔥 Hotfix v1.2.3', baseRefName: 'main', type: 'hotfix', titleMismatch: true }),
     ])
+
     vi.mocked(getJiraVersionInfo).mockResolvedValue(
       new Map([['v1.2.3', { description: 'Cart fixes', releaseDate: '2026-10-28' }]]),
     )
@@ -202,6 +206,7 @@ describe('gh-release-list — Jira release date', () => {
         return line.includes('ships')
       }),
     ).toBe(false)
+
     expect(
       lines.some((line) => {
         return line.includes('Cart fixes')
@@ -217,6 +222,7 @@ describe('gh-release-list — Jira release date', () => {
       { version: '1.2.3', type: 'regular', description: null, releaseDate: null, titleMismatch: false },
       { version: 'checkout-redesign', type: 'regular', description: null, releaseDate: null, titleMismatch: false },
     ])
+
     expect(result.structuredContent.count).toBe(2)
 
     const lines = await printedLines()
@@ -226,6 +232,7 @@ describe('gh-release-list — Jira release date', () => {
         return line.includes('1.2.3')
       }),
     ).toBe(true)
+
     expect(
       lines.some((line) => {
         return line.includes('checkout-redesign')

@@ -65,11 +65,13 @@ describe('discoverServices with infra-kit.deploy.ts', () => {
     const services = await byName(repo)
 
     expect([...services.keys()]).toStrictEqual(['client-be', 'media'])
+
     expect(services.get('client-be')).toMatchObject({
       runner: 'deploy-run',
       scriptPath: path.join(repo, 'apps/client/api/deploy.ts'),
       ssmPrefix: 'hulyo',
     })
+
     expect(services.get('media')).toMatchObject({ runner: 'sh', allowedEnvs: ['dev', 'stage'], ssmPrefix: null })
   })
 
@@ -136,6 +138,7 @@ describe('resolveSsmPrefix with infra-kit.deploy.ts', () => {
     expect(() => {
       return resolveSsmPrefix(services)
     }).toThrow(/hulyo: a \(deploy\.ts\)/)
+
     expect(() => {
       return resolveSsmPrefix(services)
     }).toThrow(/travelist: b \(deploy\.ts\)/)
@@ -153,6 +156,7 @@ describe('resolveSsmPrefix with infra-kit.deploy.ts', () => {
     expect(() => {
       return resolveSsmPrefix(services)
     }).toThrow(/a \(deploy\.ts\):2:/)
+
     expect(() => {
       return resolveSsmPrefix(services)
     }).toThrow(/literal/)

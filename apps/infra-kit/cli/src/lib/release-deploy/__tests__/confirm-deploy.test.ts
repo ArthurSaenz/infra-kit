@@ -11,6 +11,7 @@ const confirmPrompt = vi.fn(async (config: { message: string }) => {
 vi.mock('@inquirer/confirm', () => {
   return { default: confirmPrompt }
 })
+
 vi.mock('src/lib/prompts/escapable-context', () => {
   return {
     withEscape: async (run: (context: unknown) => Promise<boolean>) => {
@@ -18,6 +19,7 @@ vi.mock('src/lib/prompts/escapable-context', () => {
     },
   }
 })
+
 vi.mock('src/lib/command-echo', () => {
   return { commandEcho: { setInteractive: vi.fn(), addOption: vi.fn() } }
 })

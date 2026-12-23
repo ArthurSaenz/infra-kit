@@ -84,6 +84,7 @@ describe('renameProdInRepoCommands', () => {
         '',
       ].join('\n'),
     )
+
     expect(fs.statSync(path.join(dir, 'run.sh')).mode & 0o777).toBe(0o755)
     expect(fs.readFileSync(path.join(dir, 'untracked.md'), 'utf-8')).toBe(text)
     await expect(renameProdInRepoCommands(dir, { write: true })).resolves.toEqual([])

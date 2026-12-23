@@ -143,6 +143,7 @@ describe('planNewFeatureBranch', () => {
     await expect(planNewFeatureBranch({ branch: 'feature/a..b', base: 'dev' })).rejects.toThrow(
       /not a valid branch name/,
     )
+
     expect(shellCommands).not.toContain('git fetch origin dev')
   })
 })

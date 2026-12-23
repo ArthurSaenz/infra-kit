@@ -431,6 +431,7 @@ const handleJira = (jira: JiraServer, baseUrl: () => string, raw: IncomingMessag
   raw.on('data', (chunk: Buffer) => {
     chunks.push(chunk)
   })
+
   raw.on('end', () => {
     const request: JiraRequest = {
       method: raw.method ?? 'GET',
@@ -524,11 +525,13 @@ const writeFakeBin = (layout: Layout, name: string, script: string, config: obje
   const configPath = join(layout.binDir, `${name}-config.json`)
 
   writeFileSync(configPath, JSON.stringify(config))
+
   // An absolute node and script: the child's PATH holds only the fakes and the system dirs.
   writeFileSync(
     join(layout.binDir, name),
     `#!/bin/sh\nexec '${process.execPath}' '${join(HELPERS_DIR, script)}' '${configPath}' "$@"\n`,
   )
+
   chmodSync(join(layout.binDir, name), 0o755)
 }
 
@@ -568,6 +571,7 @@ const buildRepos = (layout: Layout, env: Record<string, string>, plan: RepoPlan)
     join(repoDir, 'infra-kit.json'),
     `${JSON.stringify({ ...baseInfraKitConfig, ...plan.infraKitConfig }, null, 2)}\n`,
   )
+
   writeFileSync(join(repoDir, 'package.json'), `${JSON.stringify({ name: 'fixture-repo', private: true }, null, 2)}\n`)
   writeFileSync(join(repoDir, '.gitignore'), '.omc/\n')
 
@@ -911,6 +915,7 @@ export const makeReleaseRenameFixture = async (
               return existing.number
             }),
           ) + 1
+
         state.prs.push({
           ...defaultPr({ branch: pr.headRefName, baseBranch: pr.baseRefName, title: `PR ${number}`, body: '' }),
           labels: [],
@@ -1065,8 +1070,10 @@ export const makeReleaseRenameFixture = async (
         jira.server.close(() => {
           resolvePromise()
         })
+
         jira.server.closeAllConnections()
       })
+
       rmSync(root, { force: true, recursive: true })
       rmSync(worktreesDir, { force: true, recursive: true })
     },

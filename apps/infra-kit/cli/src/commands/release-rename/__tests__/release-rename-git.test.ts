@@ -42,9 +42,11 @@ describe('release rename: git refs (AC 5)', () => {
         expect(fixture.originSha(NEW)).toBe(originOld)
         expect(fixture.cloneSha(`refs/heads/${NEW}`)).toBe(localOld)
         expect(fixture.cloneSha(`refs/remotes/origin/${NEW}`)).toBe(originOld)
+
         expect(git(fixture, fixture.repoDir, ['rev-parse', '--abbrev-ref', `${NEW}@{upstream}`]).trim()).toBe(
           `origin/${NEW}`,
         )
+
         expectOldGone(fixture)
       })
     },

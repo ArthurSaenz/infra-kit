@@ -183,6 +183,7 @@ const runDeployScript = (service: DeployService, childEnv: NodeJS.ProcessEnv, cw
     const child = spawn(command, commandArgs, { cwd, env: childEnv, stdio: 'inherit' })
 
     child.on('error', reject)
+
     child.on('close', (code) => {
       resolve(code ?? 1)
     })

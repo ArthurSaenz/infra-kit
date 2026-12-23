@@ -197,6 +197,7 @@ describe('f4 — gh answered with nothing open', () => {
     vi.mocked(getReleasePRsWithInfo).mockRejectedValue(
       new OperationError(undefined, { operation: NO_OPEN_RELEASE_PRS_OPERATION }),
     )
+
     descriptions([])
 
     expect(await createReleaseRemoveFormProvider().buildRequestedSchema({})).toBeNull()
@@ -209,6 +210,7 @@ describe('f5 — the enumeration rejected', () => {
     vi.mocked(getReleasePRsWithInfo).mockRejectedValue(
       new OperationError(new Error('gh: not logged in'), { operation: 'fetch release PRs' }),
     )
+
     descriptions([])
 
     expect(await createReleaseRemoveFormProvider().buildRequestedSchema({})).toBeNull()

@@ -125,6 +125,7 @@ describe('listWorktrees', () => {
     const entries = await listWorktrees('/repos/project')
 
     expect(entries).toHaveLength(2)
+
     expect(
       entries.map((e) => {
         return e.branch

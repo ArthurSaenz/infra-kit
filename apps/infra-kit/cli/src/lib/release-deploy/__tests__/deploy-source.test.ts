@@ -50,11 +50,13 @@ describe('parseDeploySource', () => {
       }
 
       expect(thrown).toBeInstanceOf(StructuredRefusalError)
+
       expect((thrown as StructuredRefusalError).structuredContent).toEqual({
         status: 'argument_required',
         argument: 'from',
         agentMode: source,
       })
+
       expect((thrown as StructuredRefusalError).message).toContain('pass --from with one of: ci, local')
     },
   )

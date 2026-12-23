@@ -107,6 +107,7 @@ describe('mutatingCommandsReachedBy', () => {
   it('reaches through every invocation spelling', () => {
     for (const invocation of INVOCATIONS) {
       expect(mutatingCommandsReachedBy(`Bash(${invocation}:*)`, commandCatalog), invocation).toEqual(MUTATING)
+
       expect(mutatingCommandsReachedBy(`Bash(${invocation} release remove:*)`, commandCatalog), invocation).toEqual([
         'release remove',
       ])
@@ -141,6 +142,7 @@ describe('mutatingCommandsReachedBy', () => {
       'vendor config',
       'vendor sync',
     ])
+
     expect(mutatingCommandsReachedBy('Bash(infra-kit vendor check:*)', commandCatalog)).toEqual([])
   })
 
@@ -197,6 +199,7 @@ describe('readAllowPatterns / inspectAgentAllowlist', () => {
       kind: 'unreadable',
       file: '.claude/settings.json',
     })
+
     expect(readAllowPatterns(repo, '.claude/settings.local.json')).toEqual({
       kind: 'unreadable',
       file: '.claude/settings.local.json',

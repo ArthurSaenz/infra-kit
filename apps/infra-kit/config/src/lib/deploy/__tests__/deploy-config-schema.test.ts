@@ -30,6 +30,7 @@ describe('deployConfigSchema', () => {
 
   it('rejects an unknown key, so a typo is never silently ignored', () => {
     expect(deployConfigSchema.safeParse({ ...minimal, enviroments: ['dev'] }).success).toBe(false)
+
     expect(deployConfigSchema.safeParse({ ...minimal, services: { 'client-be': { env: ['dev'] } } }).success).toBe(
       false,
     )
@@ -49,6 +50,7 @@ describe('deployConfigSchema', () => {
     const result = deployConfigSchema.safeParse({ ...minimal, services: { 'client-be': { idToken: true } } })
 
     expect(result.success).toBe(false)
+
     expect(result.error?.issues).toEqual([
       expect.objectContaining({
         path: ['services', 'client-be', 'idToken'],
@@ -194,6 +196,7 @@ describe('deployConfigSchema', () => {
 
       expect(deployConfigSchema.safeParse({ ...minimal, doppler: one }).success).toBe(true)
       expect(issues({ dev: 'a' }, { identityId: 'a' })).toEqual(['doppler: set identityId or identityIds, not both'])
+
       expect(
         deployConfigSchema.safeParse({ ...minimal, doppler: { project: 'hulyo', identityId: "x'y" } }).success,
       ).toBe(false)

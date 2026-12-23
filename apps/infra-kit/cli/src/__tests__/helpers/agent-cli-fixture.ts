@@ -147,6 +147,7 @@ export const makeAgentCliFixture = (): AgentCliFixture => {
     join(repoDir, 'infra-kit.json'),
     `${JSON.stringify({ envManagement: { provider: 'doppler', config: { name: 'fixture' } }, protectedEnvs: 'cli-only' }, null, 2)}\n`,
   )
+
   writeFileSync(join(repoDir, 'package.json'), `${JSON.stringify({ name: 'fixture-repo', private: true }, null, 2)}\n`)
   writeFileSync(join(repoDir, '.gitignore'), '.omc/\n')
 
@@ -281,6 +282,7 @@ export const runCli = ({
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += String(chunk)
     })
+
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += String(chunk)
     })
@@ -388,6 +390,7 @@ export const runCliOnPty = ({
 
       if (match) finish(Number(match[1]), false)
     })
+
     child.on('close', () => {
       finish(null, false)
     })

@@ -107,6 +107,7 @@ describe('worktrees-remove stays behind the confirm gate', () => {
       mutating: true,
       groupPath: ['worktrees', 'remove'],
     })
+
     expect(entry?.mcpTool?.requiresHumanConfirm).toBe(true)
   })
 })

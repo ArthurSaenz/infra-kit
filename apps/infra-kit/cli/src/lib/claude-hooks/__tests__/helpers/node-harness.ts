@@ -32,13 +32,17 @@ export const spawnAsync = (
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
     })
+
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
     })
+
     child.on('error', reject)
+
     child.on('close', (status, signal) => {
       resolvePromise({ status, signal, stdout, stderr })
     })
+
     // A hook that exits before reading its stdin closes the pipe; that is its verdict, not a test error.
     child.stdin.on('error', () => {})
     child.stdin.end(options.input)
@@ -312,10 +316,12 @@ export const loadProtocolLines = (path: string = PROTOCOL_LINES_PATH): ProtocolL
 export const replayBinDir = (dir: string, output: FrozenOutput): string => {
   writeFileSync(join(dir, 'stdout'), output.stdout)
   writeFileSync(join(dir, 'stderr'), output.stderr)
+
   writeFileSync(
     join(dir, 'ik-hook'),
     `#!/bin/sh\ncat >/dev/null\ncat '${dir}/stdout'\ncat '${dir}/stderr' >&2\nexit ${output.status}\n`,
   )
+
   chmodSync(join(dir, 'ik-hook'), 0o755)
 
   return dir

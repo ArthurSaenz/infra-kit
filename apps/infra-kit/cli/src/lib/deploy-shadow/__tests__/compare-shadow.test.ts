@@ -45,6 +45,7 @@ describe('compareShadow', () => {
       'SLACK_TOKEN',
       'SLACK_CHANNEL',
     ])
+
     expect(rows.AWS_ACCESS_KEY_ID).toEqual({ key: 'AWS_ACCESS_KEY_ID', status: 'same' })
     expect(rows.AWS_SECRET_ACCESS_KEY).toEqual({ key: 'AWS_SECRET_ACCESS_KEY', status: 'different' })
     expect(rows.AWS_REGION).toEqual({ key: 'AWS_REGION', status: 'doppler-missing' })
@@ -105,6 +106,7 @@ describe('compareShadow', () => {
       expected,
       found: { project: 'hulyo', config: 'dev' },
     })
+
     expect(renderShadowReport(comparison)).not.toContain('|')
   })
 

@@ -100,6 +100,7 @@ let stdinTTY: PropertyDescriptor | undefined
 const pipeStdin = (content: string): void => {
   Object.defineProperty(process.stdin, 'isTTY', { value: false, configurable: true })
   vi.spyOn(process.stdin, 'setEncoding').mockReturnValue(process.stdin)
+
   Object.defineProperty(process.stdin, Symbol.asyncIterator, {
     configurable: true,
     value: () => {
@@ -270,6 +271,7 @@ describe('env-token-set prod — the token picks the Doppler config', () => {
 
   it('still asks Doppler for prod when the token names any other config', async () => {
     vi.stubEnv('MY_TOKEN', TOKEN)
+
     download.error = Object.assign(new Error('exit code: 1'), {
       stderr: 'Doppler Error: This token does not have access to requested config',
     })
@@ -367,11 +369,13 @@ describe('env-token-set — replacing an existing token', () => {
     const result = await envTokenSet({ env: 'dev', fromEnv: 'MY_TOKEN' })
 
     expect(readStore().envs.dev).toBe(TOKEN)
+
     expect(result.structuredContent).toMatchObject({
       status: 'replaced',
       previousRedactedToken: '****wxyz',
       redactedToken: '****cdef',
     })
+
     expect(vi.mocked(confirm)).not.toHaveBeenCalled()
     expect(everythingLogged()).toContain('****wxyz → ****cdef')
   })
@@ -434,15 +438,18 @@ describe('env-token-set — no <env> given', () => {
     await expect(envTokenSet({})).rejects.toMatchObject({
       structuredContent: { status: 'argument_required', argument: 'env' },
     })
+
     expect(vi.mocked(select)).not.toHaveBeenCalled()
   })
 
   it('offers the known envs, marked set / not set, plus a new-env row', async () => {
     writeStore({ dev: TOKEN })
+
     vi.mocked(listProjectEnvs).mockResolvedValue([
       { env: 'dev', source: 'gh-workflow' },
       { env: 'stage', source: 'gh-workflow' },
     ])
+
     vi.mocked(select).mockResolvedValue('dev')
     vi.mocked(password).mockResolvedValue(TOKEN)
 
@@ -459,9 +466,11 @@ describe('env-token-set — no <env> given', () => {
 
   it('takes a typed name for a new env and lets Doppler decide it is real', async () => {
     vi.mocked(listProjectEnvs).mockResolvedValue([{ env: 'dev', source: 'gh-workflow' }])
+
     vi.mocked(select).mockImplementation(async (config) => {
       return (config as unknown as { choices: Array<{ value: string }> }).choices.at(-1)!.value
     })
+
     vi.mocked(input).mockResolvedValue(' staging ')
     download.stdout = JSON.stringify({ DOPPLER_CONFIG: 'staging' })
 
@@ -495,6 +504,7 @@ describe('env-token-set --from-file', () => {
     expect(() => {
       return parseTokenFile('dev=a\ndev=b\n')
     }).toThrow(/appears twice/)
+
     expect(() => {
       return parseTokenFile('# nothing\n')
     }).toThrow(/no `<env>=<token>` lines/)
@@ -518,6 +528,7 @@ describe('env-token-set --from-file', () => {
       ['stage', 'failed'],
       ['arthur', 'unchanged'],
     ])
+
     expect(readStore().envs).toEqual({ arthur: 'dp.st.arthur.SAME', dev: TOKEN })
     expect(process.exitCode).toBe(1)
     expect(everythingLogged()).not.toContain(TOKEN)

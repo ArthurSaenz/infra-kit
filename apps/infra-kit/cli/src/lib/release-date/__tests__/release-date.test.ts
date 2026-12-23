@@ -80,6 +80,7 @@ describe('validateOptionalIsoDate (inquirer validate shape)', () => {
 
   it('accepts a calendar date and returns the message — not a throw — for anything else', () => {
     expect(validateOptionalIsoDate(' 2026-10-28 ')).toBe(true)
+
     expect(validateOptionalIsoDate('2026-02-30')).toBe(
       'Release date "2026-02-30" is not a calendar date in yyyy-mm-dd form.',
     )

@@ -66,6 +66,7 @@ const genericDenyReason = (lane: ClosedLane, result: RunResult, recovery = RETRY
   expect(reason).toContain(lane)
   expect(reason).toContain(recovery)
   expect(reason).toContain('.claude/hooks/README.md')
+
   expect(reason, 'a static launcher cannot know a last-good version, so it must never name one').not.toMatch(
     /\b\d{1,4}\.\d{1,4}\.\d{1,4}\b/,
   )
@@ -184,6 +185,7 @@ describe.each(CLOSED_LANES)('launcher %s — protocol translation (S-4)', (lane)
     const result = run(protocolLine(lane, 'deny', 'no prod deploys'))
 
     expect(result.status).toBe(0)
+
     expect(JSON.parse(result.stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
@@ -245,6 +247,7 @@ describe('launcher source', () => {
     })
 
     expect(specifiers.length, 'no import found — this guard would test nothing').toBeGreaterThan(0)
+
     expect(
       specifiers.filter((specifier) => {
         return !specifier?.startsWith('node:')

@@ -151,6 +151,7 @@ export const createUpstream = (spec: ProxySpec, options: UpstreamOptions = {}): 
       // re-enter as a fresh request with no method. mcp-grafana initiates none today, so
       // refusing is honest and cannot mis-route.
       log(`refusing server-initiated request ${message.method}`)
+
       send(session, {
         jsonrpc: '2.0',
         id: message.id,
@@ -217,6 +218,7 @@ export const createUpstream = (spec: ProxySpec, options: UpstreamOptions = {}): 
           reject(error)
         },
       })
+
       send(session, { ...message, jsonrpc: '2.0', id: upstreamId })
     })
   }

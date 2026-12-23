@@ -51,6 +51,7 @@ beforeAll(() => {
   // Component WITH a co-located feature-root story.
   withStory = writeComponent('features/user/components/user-card-component.tsx')
   mkdirSync(path.join(root, 'features/user/__stories__'), { recursive: true })
+
   writeFileSync(
     path.join(root, 'features/user/__stories__/user-card-component.stories.tsx'),
     'export const Default = {}\n',

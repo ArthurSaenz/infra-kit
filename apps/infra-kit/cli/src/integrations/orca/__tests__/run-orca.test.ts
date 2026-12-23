@@ -31,6 +31,7 @@ describe('runOrca', () => {
     })
 
     expect(error).toBeInstanceOf(OrcaError)
+
     expect(error).toMatchObject({
       code: 'selector_not_found',
       message: 'no such worktree',

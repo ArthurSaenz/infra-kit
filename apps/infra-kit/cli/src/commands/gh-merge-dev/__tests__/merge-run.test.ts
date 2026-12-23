@@ -104,6 +104,7 @@ describe('planMergeRun', () => {
         return entry.status
       }),
     ).toEqual(['merged', 'merged', 'merged'])
+
     expect(pushableRefs(entries)).toHaveLength(3)
 
     // Nothing was pushed and no local branch moved — planning is side-effect free
@@ -252,6 +253,7 @@ describe('reclassify', () => {
     // Without this, --atomic would reject the whole push over that one ref and
     // NOTHING would merge — the all-or-nothing guarantee turned against us.
     expect(nowUpToDate).toEqual(['release/v1.1.0'])
+
     expect(
       kept.map((ref) => {
         return ref.branch
@@ -297,6 +299,7 @@ describe('verifyMerges', () => {
       })
 
       expect([...outcome.failed.entries()]).toEqual([])
+
       expect(
         outcome.kept.map((ref) => {
           return ref.branch

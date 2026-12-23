@@ -802,6 +802,7 @@ const readFragmentDir = (dir: string): LocalContext => {
       if (!hasLiveFragmentWriter(parsed.data.pid)) continue
 
       packages.add(parsed.data.package)
+
       info.set(parsed.data.package, {
         port: parsed.data.port,
         origin: parsed.data.origin,
@@ -863,6 +864,7 @@ const getFreePort = (): Promise<number> => {
 
     srv.unref()
     srv.on('error', reject)
+
     srv.listen(0, '127.0.0.1', () => {
       const address = srv.address()
       const port = typeof address === 'object' && address !== null ? address.port : 0

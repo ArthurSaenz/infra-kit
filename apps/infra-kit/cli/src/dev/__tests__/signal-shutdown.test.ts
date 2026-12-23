@@ -92,6 +92,7 @@ describe('registerSignalShutdown', () => {
     await vi.waitFor(() => {
       expect(exits).toEqual([130])
     })
+
     expect(onSignal).toHaveBeenCalledTimes(1)
     expect(onSignal).toHaveBeenCalledWith('SIGINT')
   })
@@ -129,6 +130,7 @@ describe('registerSignalShutdown', () => {
       // 128 + SIGHUP(1). Honest signal death, same contract as SIGINT/SIGTERM.
       expect(exits).toEqual([129])
     })
+
     // The teardown ran — this is the assertion that the reap is reached at all.
     expect(onSignal).toHaveBeenCalledTimes(1)
     expect(onSignal).toHaveBeenCalledWith('SIGHUP')
@@ -208,6 +210,7 @@ describe('registerSignalShutdown', () => {
     await vi.waitFor(() => {
       expect(h.exits).toEqual([130])
     })
+
     expect(onSignal).toHaveBeenCalledTimes(1)
     expect(onSignal).toHaveBeenCalledWith('SIGINT')
   })

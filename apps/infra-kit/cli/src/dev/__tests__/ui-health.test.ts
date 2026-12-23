@@ -181,6 +181,7 @@ const waitForFrames = async (frames: Frame[], count: number, timeoutMs = 8000): 
     if (Date.now() > deadline) {
       throw new Error(`only ${frames.length} of ${count} panel frames arrived within ${timeoutMs}ms`)
     }
+
     await new Promise((resolve) => {
       return setTimeout(resolve, 5)
     })
@@ -200,6 +201,7 @@ const waitForHealth = async (frames: Frame[], tag: string, state: HealthState, t
     if (Date.now() > deadline) {
       throw new Error(`${tag} never reached \`${state}\` (last: ${String(frames.at(-1)?.health[tag])})`)
     }
+
     await new Promise((resolve) => {
       return setTimeout(resolve, 5)
     })
@@ -263,6 +265,7 @@ const boot = async (
     fireExit = (): void => {
       opts.onUnexpectedExit?.('exited with code 1')
     }
+
     fireTaskFailure = (packageName): void => {
       opts.onTaskFailure?.(packageName)
     }
@@ -341,6 +344,7 @@ describe('ui health — the full ok → foreign → foreign → refused → refu
 
       // Frame 0 is the boot frame (printReady); frames 1..5 are the five ticks above, one probe each.
       expect(h.frames[0]?.health['shop/ui']).toBe('starting')
+
       expect(
         h.frames.slice(1, 6).map((frame) => {
           return frame.health['shop/ui']
@@ -512,7 +516,9 @@ describe('ui health — the boot frame tells the truth about the backends', () =
           return endpoint.tag === 'shop/api'
         })?.health,
       ).toBe('ok')
+
       expect(h.frames[0]?.health['shop/api']).toBe('ok')
+
       // Not one frame in the whole boot said `down`.
       expect(
         h.frames.some((frame) => {
@@ -550,11 +556,13 @@ describe('ui health — the boot frame tells the truth about the backends', () =
           })
           .sort(),
       ).toEqual(['admin/ui', 'shop/ui'])
+
       expect(
         ui.every((row) => {
           return row.health === 'starting'
         }),
       ).toBe(true)
+
       // Seeded, not probed: `starting` is an honest prior, and the proof is that nothing was asked yet.
       expect(probe.calls).toEqual([])
     } finally {
@@ -582,6 +590,7 @@ describe('ui health — a UI that never comes up still reaches red', () => {
           return frame.health['shop/ui']
         }),
       ).toEqual(['starting', 'starting', 'starting', 'starting', 'starting'])
+
       expect(h.frames[6]?.health['shop/ui']).toBe('down')
     } finally {
       await h.runner.shutdown()
@@ -634,6 +643,7 @@ describe('ui health — the UI engine dying is evidence about a never-up UI, and
 
       // And it STAYS ok across further ticks — the `dead` flag is read only in the never-up branch.
       await waitForFrames(h.frames, afterKill + 4)
+
       expect(
         h.frames.slice(afterKill).every((frame) => {
           return frame.health['shop/ui'] === 'ok'
@@ -1000,6 +1010,7 @@ describe('ui health — the first-error edge log', () => {
           return endpoint.tag === 'shop/ui'
         })?.errors,
       ).toBe(2)
+
       // Four more repaints, still one announcement.
       expect(warnsMatching(h.logs, 'shop/ui reported its first error')).toHaveLength(1)
     } finally {

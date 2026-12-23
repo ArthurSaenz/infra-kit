@@ -141,11 +141,13 @@ describe('what --fix must never do', () => {
 
     expect(result.wrote).toBe(false)
     expect(statuses(result.entries)).toEqual({ grafana: 'unchanged', 'grafana-dev': 'stale' })
+
     expect(
       result.entries.find((e) => {
         return e.name === 'grafana-dev'
       })?.message,
     ).toContain('claude mcp remove grafana-dev --scope project')
+
     expect(readServers()['grafana-dev']).toBeDefined()
   })
 

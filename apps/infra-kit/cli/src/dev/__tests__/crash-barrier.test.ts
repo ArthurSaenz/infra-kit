@@ -33,6 +33,7 @@ describe('registerCrashBarrier', () => {
         { event: 'uncaughtException', error: boom },
         { event: 'unhandledRejection', error: 'a bare rejection' },
       ])
+
       expect(exit).not.toHaveBeenCalled()
     } finally {
       process.exit = realExit

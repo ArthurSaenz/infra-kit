@@ -10,6 +10,7 @@ import { checkMcpProxies } from '../mcp-proxy-check'
 vi.mock('src/lib/infra-kit-config', () => {
   return { getInfraKitConfig: vi.fn() }
 })
+
 vi.mock('src/lib/logger', () => {
   return { logger: { warn: vi.fn(), debug: vi.fn(), info: vi.fn(), error: vi.fn() } }
 })
@@ -73,6 +74,7 @@ describe('checkMcpProxies', () => {
     expect(result?.passed).toBe(false)
     expect(result?.checks[0]).toMatchObject({ name: 'mcp:grafana', status: 'fail' })
     expect(result?.checks[0]?.message).toContain('infra-kit setup')
+
     expect(JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf-8')).mcpServers.grafana.args).toEqual([
       '--name',
       'grafana',
@@ -93,6 +95,7 @@ describe('checkMcpProxies', () => {
 
   it('fails on a stale ik-mcp entry even with fix, and never removes it', async () => {
     configWith(PROXIES)
+
     writeMcp({
       grafana: DERIVED,
       'grafana-dev': { type: 'stdio', command: 'ik-mcp', args: ['--name', 'grafana-dev', '--', 'fork'] },
@@ -104,11 +107,13 @@ describe('checkMcpProxies', () => {
       result?.passed,
       'a stale entry keeps spawning the old command until someone acts — it must be red, not an info line',
     ).toBe(false)
+
     expect(
       result?.checks.map((c) => {
         return c.name
       }),
     ).toEqual(['mcp:grafana-dev'])
+
     expect(result?.checks[0]?.message).toContain('claude mcp remove grafana-dev --scope project')
     expect(JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf-8')).mcpServers['grafana-dev']).toBeDefined()
   })
@@ -121,6 +126,7 @@ describe('checkMcpProxies', () => {
 
     expect(result?.passed).toBe(false)
     expect(result?.checks[0]?.message).toContain('hand-written')
+
     expect(JSON.parse(fs.readFileSync(path.join(root, '.mcp.json'), 'utf-8')).mcpServers.grafana.command).toBe(
       'mcp-grafana',
     )

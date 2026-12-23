@@ -176,6 +176,7 @@ describe('getMyJiraPermissions', () => {
     expect(fetchSpy.mock.calls[0]![0]).toBe(
       'https://acme.atlassian.net/rest/api/3/mypermissions?projectId=11713&permissions=ADMINISTER_PROJECTS,ADMINISTER,OTHER',
     )
+
     expect(result).toEqual({ ADMINISTER_PROJECTS: true, ADMINISTER: false, OTHER: false })
   })
 

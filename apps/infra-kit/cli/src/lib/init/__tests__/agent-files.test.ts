@@ -123,6 +123,7 @@ describe('writeAgentFiles', () => {
 
       expect(after).toBe(first)
       expect(after.match(new RegExp(AGENTS_MARKER_START, 'g'))?.length).toBe(1)
+
       expect(
         second.written.every((w) => {
           return w.action === 'unchanged'

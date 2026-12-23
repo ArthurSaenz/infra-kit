@@ -344,6 +344,7 @@ describe.skipIf(!SUPPORTED)('the session shell pauses after a command instead of
       // (2) A key — the most ordinary one — resumes the loop. After a full second of silence this is
       // also the second half of the liveness claim: a dead process cannot answer.
       session.send(' ')
+
       await waitUntil(
         () => {
           return session.captured().slice(mark).includes(PALETTE_HINT)

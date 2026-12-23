@@ -61,6 +61,7 @@ describe('toFlowGraph', () => {
         return node.data.isViewer === true
       }),
     ).toBe(false)
+
     expect(
       edges.some((edge) => {
         return edge.data?.isViewer === true
@@ -107,6 +108,7 @@ describe('toFlowGraph', () => {
     expect(pathData('shop/ui', '/api')).toMatchObject({ reasonText: 'served by a local backend', servedWarning: null })
     expect(pathData('shop/ui', '/auth').servedWarning).toBe('vite serves a different target')
     expect(pathData('shop/ui', '/pay').servedWarning).toBe('a hand-written proxy wins')
+
     expect(pathData('admin/ui', '/search')).toMatchObject({
       reasonText: 'cloud URL env is not loaded',
       servedWarning: null,
@@ -143,6 +145,7 @@ describe('toFlowGraph', () => {
     const { nodes } = toFlowGraph(next, new Map([[id, moved]]))
 
     expect(nodeById(nodes, id).position).toEqual(moved)
+
     expect(nodeById(nodes, siteNodeId('shop/ui')).position).toEqual(
       nodeById(toFlowGraph(next).nodes, siteNodeId('shop/ui')).position,
     )

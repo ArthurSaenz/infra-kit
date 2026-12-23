@@ -66,6 +66,7 @@ describe('toDevServerOptions — CLI flag parsing', () => {
       reuse: true,
       livenessIntervalMs: 1000,
     })
+
     expect(toDevServerOptions({} satisfies DevCliOptions).livenessIntervalMs).toBeUndefined()
   })
 

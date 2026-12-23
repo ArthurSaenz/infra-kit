@@ -117,6 +117,7 @@ beforeEach(() => {
   vi.mocked(getInfraKitConfig).mockResolvedValue({
     envManagement: { provider: 'doppler', config: { name: 'my-project' } },
   } as never)
+
   vi.mocked(getProjectRoot).mockResolvedValue(repoRoot)
 })
 

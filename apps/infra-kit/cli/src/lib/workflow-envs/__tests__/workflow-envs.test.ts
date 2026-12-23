@@ -143,6 +143,7 @@ describe('listWorkflowEnvs', () => {
         options: [dev, stage, prod]
 `,
     )
+
     writeWorkflow(
       'deploy-selected.yml',
       `on:
@@ -163,6 +164,7 @@ describe('listWorkflowEnvs', () => {
 
   it('ignores non-yml/yaml files and workflows with no declared options', async () => {
     writeWorkflow('README.md', 'not a workflow')
+
     writeWorkflow(
       'code-quality.yml',
       `on:
@@ -185,6 +187,7 @@ describe('listWorkflowEnvs', () => {
         options: [dev, prod]
 `,
     )
+
     writeWorkflow('broken.yml', 'on: [dev\n  : : :\n')
 
     await expect(listWorkflowEnvs()).resolves.toEqual(['dev', 'prod'])

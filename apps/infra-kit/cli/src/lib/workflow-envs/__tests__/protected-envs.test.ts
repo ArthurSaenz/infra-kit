@@ -132,11 +132,13 @@ describe('with access withheld from agents (cli-only)', () => {
       }
 
       expect(thrown).toBeInstanceOf(StructuredRefusalError)
+
       expect((thrown as StructuredRefusalError).structuredContent).toEqual({
         status: 'refused',
         env: 'prod',
         agentMode: source,
       })
+
       expect((thrown as StructuredRefusalError).exitCode).toBe(2)
       expect((thrown as Error).message).toMatch(says)
       expect((thrown as Error).message).not.toMatch(never)

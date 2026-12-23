@@ -101,9 +101,11 @@ describe("r2 — the form is OFFERED, in the wizard's order", () => {
 
     expect(schema.properties?.releaseDate?.type).toBe('string')
     expect(schema.properties?.releaseDate?.description).toContain('yyyy-mm-dd')
+
     expect(schema.properties?.releaseDate?.description).toContain(
       'On the re-run it is passed as <token>@yyyy-mm-dd inside -r',
     )
+
     expect(schema.properties?.release?.description).toContain('no "@" here')
   })
 })
@@ -244,9 +246,11 @@ describe('r5b — an invalid date passes the form and is refused on the re-run b
     })
 
     expect(spec).toBe('1.64.0@2026-02-30')
+
     expect(() => {
       return parseReleaseSpec(spec)
     }).toThrow(InvalidReleaseDateError)
+
     expect(() => {
       return parseReleaseSpec(spec)
     }).toThrow('Release date "2026-02-30" is not a calendar date in yyyy-mm-dd form.')
@@ -267,6 +271,7 @@ describe('r6 — merge over round 1', () => {
     expect(provider.toArgs({ type: 'regular', release: 'next' }, undefined)).toStrictEqual({
       releases: [{ version: 'next', type: 'regular' }],
     })
+
     expect(provider.toArgs({ type: 'regular', release: 'next' }, 'garbage')).toStrictEqual({
       releases: [{ version: 'next', type: 'regular' }],
     })

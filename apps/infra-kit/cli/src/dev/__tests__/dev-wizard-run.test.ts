@@ -360,11 +360,13 @@ describe('runWizardFlow — manual branch', () => {
         return c.value
       }),
     ).toEqual(['client/ui'])
+
     expect(
       offered.some((c) => {
         return c.checked === true
       }),
     ).toBe(false)
+
     expect(result).toBeNull()
   })
 })

@@ -122,6 +122,7 @@ describe('poller', () => {
         return state.snapshot?.revision
       }),
     ).toEqual(['rev-1', 'rev-2'])
+
     expect(h.requests).toEqual([{}, { 'If-None-Match': '"rev-1"' }])
   })
 
@@ -134,6 +135,7 @@ describe('poller', () => {
     await h.step()
 
     expect(h.changes).toHaveLength(1)
+
     expect(
       h.pending.map((timer) => {
         return timer.ms
@@ -179,6 +181,7 @@ describe('poller', () => {
     await h.step()
 
     expect(h.changes.at(-1)?.status).toBe('live')
+
     expect(
       h.pending.map((timer) => {
         return timer.ms

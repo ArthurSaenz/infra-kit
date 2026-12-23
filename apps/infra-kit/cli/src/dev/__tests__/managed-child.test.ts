@@ -400,6 +400,7 @@ describe('superviseChild — a CRASHED engine must not strand its task groups', 
 
     await letSamplerObserve()
     process.kill(child.pid as number, 'SIGKILL')
+
     await new Promise((r) => {
       setTimeout(r, 300)
     })

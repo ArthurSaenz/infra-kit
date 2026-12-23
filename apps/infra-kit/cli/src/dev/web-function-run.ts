@@ -73,6 +73,7 @@ export const pickFreePort = (): Promise<number> => {
 
     server.unref()
     server.once('error', reject)
+
     server.listen(0, '127.0.0.1', () => {
       const address = server.address()
       const port = typeof address === 'object' && address != null ? address.port : 0
@@ -276,6 +277,7 @@ export class WebFunctionRun implements BackendRunner {
         state.exit = signal == null ? `code ${code ?? 'null'}` : `signal ${signal}`
         resolve()
       })
+
       // A spawn that fails emits `error` and may never emit `exit`.
       child.once('error', () => {
         resolve()
@@ -289,6 +291,7 @@ export class WebFunctionRun implements BackendRunner {
     })
 
     this.pipeLines(child.stdout, tail, stdoutLineLevel)
+
     this.pipeLines(child.stderr, tail, () => {
       return 'error'
     })
@@ -339,12 +342,14 @@ export class WebFunctionRun implements BackendRunner {
     }
 
     stream.setEncoding('utf-8')
+
     stream.on('data', (chunk: string) => {
       const lines = (pending + chunk).split('\n')
 
       pending = lines.pop() ?? ''
       for (const line of lines) emit(line)
     })
+
     stream.on('end', () => {
       if (pending !== '') emit(pending)
       pending = ''

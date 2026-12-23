@@ -61,6 +61,7 @@ describe('discoverInfraKitProjects', () => {
         return project.name
       }),
     ).toEqual(['alpha', 'bravo'])
+
     expect(getMainRepoRoot).not.toHaveBeenCalled()
   })
 
@@ -129,6 +130,7 @@ describe('discoverInfraKitProjects', () => {
         return project.name
       }),
     ).toEqual(['infra-kit'])
+
     expect(
       found.some((project) => {
         return project.name === 'strict-test'

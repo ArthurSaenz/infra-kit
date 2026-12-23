@@ -218,6 +218,7 @@ describe('checkAgentGuidance', () => {
       status: 'pass',
       message: `not yet adopted — ${expected}`,
     })
+
     expect(checkAgentGuidance(dir, adopted)).toEqual({ name: 'agent-guidance', status: 'fail', message: expected })
   })
 
@@ -231,6 +232,7 @@ describe('checkAgentGuidance', () => {
       status: 'pass',
       message: `not yet adopted — ${expected}`,
     })
+
     expect(checkAgentGuidance(dir, adopted)).toMatchObject({ status: 'fail', message: expected })
   })
 
@@ -244,6 +246,7 @@ describe('checkAgentGuidance', () => {
       status: 'pass',
       message: `not yet adopted — ${expected}`,
     })
+
     expect(checkAgentGuidance(dir, adopted)).toMatchObject({ status: 'fail', message: expected })
   })
 

@@ -105,6 +105,7 @@ const reconcileServers = (servers: JsonObject, proxies: McpProxies, write: boole
         status: 'conflict',
         message: `"${name}" is configured under mcp but .mcp.json already has a hand-written "${name}" server that is not ik-mcp — left it untouched. Remove that entry (or rename it) and ${SETUP_HINT}, or drop mcp.${name} from infra-kit.json`,
       })
+
       continue
     }
 

@@ -80,6 +80,7 @@ describe('worktrees-sync failure report', () => {
     await worktreesSync({ confirmedCommand: true })
 
     expect(removeWorktrees).toHaveBeenCalledTimes(1)
+
     expect(vi.mocked(removeWorktrees).mock.calls[0]?.[0]).toMatchObject({
       branches: ['release/v1.2.5'],
       projectRoot: PROJECT_ROOT,
@@ -129,12 +130,14 @@ describe('worktrees-sync failure report', () => {
     const { structuredContent, exitCode } = thrown as StructuredRefusalError
 
     expect(exitCode).toBe(1)
+
     expect(structuredContent).toEqual({
       status: 'partial_failure',
       removedWorktrees: [],
       failedWorktrees: ['release/v1.2.5'],
       count: 0,
     })
+
     expect(() => {
       return outputSchema.parse(structuredContent)
     }).not.toThrow()

@@ -19,12 +19,15 @@ describe('parseRenameRefs', () => {
     expect(() => {
       return parseRenameRefs('1.2.3', 'next')
     }).toThrow('"next" is not accepted as <new>')
+
     expect(() => {
       return parseRenameRefs('1.2.3', 'Not_Kebab')
     }).toThrow('not kebab-case')
+
     expect(() => {
       return parseRenameRefs('1.2.3', 'main')
     }).toThrow('reserved')
+
     expect(() => {
       return parseRenameRefs('1.2.3', 'v1.2.3')
     }).toThrow('<old> and <new> both name 1.2.3')
@@ -89,6 +92,7 @@ describe('filesystem predicates', () => {
         return port === 4100
       }),
     ).toEqual([4100])
+
     expect(
       await liveDevServerPorts(worktree, async () => {
         return false

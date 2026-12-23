@@ -168,11 +168,13 @@ describe('the binary probes capture their output instead of relaying it', () => 
     await doctor()
 
     expect(zxTagCalls.length).toBeGreaterThan(0)
+
     expect(
       zxTagCalls.filter((call) => {
         return !call.configured
       }),
     ).toEqual([])
+
     expect(
       zxFactoryArgs.filter((args) => {
         return (args as { quiet?: boolean } | undefined)?.quiet !== true
@@ -228,6 +230,7 @@ describe('orca installed', () => {
     const check = await runCheck('orca installed')
 
     expect(check.status).toBe('fail')
+
     expect(check.message).toBe(
       'orca is not on PATH. Install with: brew install --cask stablyai/orca/orca, then register the CLI in Orca → Settings → Experimental → CLI',
     )

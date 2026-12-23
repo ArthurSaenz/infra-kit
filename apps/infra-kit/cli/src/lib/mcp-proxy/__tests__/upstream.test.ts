@@ -191,6 +191,7 @@ describe('id namespace (N1)', () => {
         return entry.id
       }),
     ).toEqual([1, 2])
+
     expect(
       new Set(
         wire.map((entry) => {
@@ -361,6 +362,7 @@ describe('server-initiated requests', () => {
     const response = await upstream.request({ id: 1, method: 'emit/request' }, ALPHA)
 
     expect(response.id).toBe(1)
+
     expect(
       relayed.map((message) => {
         return message.method
@@ -406,6 +408,7 @@ describe('the respawn key is every listed variable', () => {
       { id: 4, method: 'tools/call' },
       { GRAFANA_URL: 'https://other.example', GRAFANA_SERVICE_ACCOUNT_TOKEN: 'rotated' },
     )
+
     expect(spawns(), 'the second variable changing respawns').toHaveLength(3)
   })
 })

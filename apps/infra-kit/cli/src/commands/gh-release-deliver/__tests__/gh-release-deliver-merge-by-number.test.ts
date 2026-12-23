@@ -204,10 +204,12 @@ describe('gh-release-deliver — type from base', () => {
     const result = await deliver()
 
     expect(result).toMatchObject({ structuredContent: { type: 'regular', success: true } })
+
     expect(mergeCommands()).toEqual([
       'gh pr merge 42 --squash --admin --delete-branch',
       'gh pr merge 7 --squash --admin',
     ])
+
     expect(zx.commands.join('\n')).not.toMatch(new RegExp(`gh pr merge ${BRANCH}`))
   })
 
@@ -295,6 +297,7 @@ describe('gh-release-deliver — picker path', () => {
     vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
       row({ baseRefName: 'main', type: 'hotfix', titleMismatch: true }),
     ])
+
     vi.mocked(fetchPRByNumber).mockResolvedValue(hotfix)
 
     const result = await deliver('')

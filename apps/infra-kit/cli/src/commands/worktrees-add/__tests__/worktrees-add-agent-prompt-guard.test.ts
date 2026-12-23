@@ -128,6 +128,7 @@ const setStdin = (stream: PassThrough, isTTY: boolean) => {
  */
 const captureStdout = () => {
   stdoutBytes = []
+
   Object.defineProperty(process.stdout, 'write', {
     value: (chunk: string | Uint8Array) => {
       stdoutBytes.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'))
@@ -193,11 +194,13 @@ beforeEach(() => {
   vi.mocked(getProjectRoot).mockResolvedValue('/workspace/project-root')
   vi.mocked(getMainRepoRoot).mockResolvedValue('/workspace/project-root')
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([])
+
   // The defect precondition: a config that sets NEITHER key. `worktrees` is absent
   // entirely, which is the shape of a repo that has never opted in either way.
   vi.mocked(getInfraKitConfig).mockResolvedValue({
     envManagement: { provider: 'doppler', config: { name: 'test' } },
   })
+
   vi.mocked(probeOrca).mockResolvedValue('ready')
   vi.mocked(findOrcaRepo).mockResolvedValue({ registered: true, visibility: 'show' })
 
@@ -282,10 +285,12 @@ describe('worktrees-add — the confirm site propagates its refusal, in the pinn
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       agentMode: 'flag',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
     expect(stdoutBytes.join('')).toBe('')
     expect(addedOptions()).not.toContainEqual(['--yes', true])
@@ -315,10 +320,12 @@ describe('worktrees-add — the confirm site propagates its refusal, in the pinn
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({ status: 'confirmation_required' })
     expect(probeOrca).toHaveBeenCalledTimes(1)
     expect(findOrcaRepo).toHaveBeenCalledWith('/workspace/project-root')
+
     // The preview the agent is refused with names the registration it would perform.
     expect((error as StructuredRefusalError).structuredContent.message).toContain(
       'will register project-root in Orca (orca repo add)',
     )
+
     expect(shellCommands).not.toContainEqual(expect.stringContaining('git worktree add'))
   })
 
@@ -334,11 +341,13 @@ describe('worktrees-add — the confirm site propagates its refusal, in the pinn
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'refused',
       reason: 'orca_unreachable',
       agentMode: 'flag',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
     expect(findOrcaRepo).not.toHaveBeenCalled()
     expect(shellCommands).not.toContainEqual(expect.stringContaining('git worktree add'))

@@ -174,11 +174,13 @@ describe('deployWebFunction', () => {
     })
 
     expect(positions).not.toContain(-1)
+
     expect(positions).toEqual(
       [...positions].sort((a, b) => {
         return a - b
       }),
     )
+
     expect(steps).toHaveLength(order.length)
 
     const zip = steps[indexOf(steps, 'zip')]!.split(' ')
@@ -196,8 +198,10 @@ describe('deployWebFunction', () => {
     await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       'Web Function web-dev: revision rev-new failed its health check; endpoint public was NOT changed. Endpoint probe still points at rev-new.',
     )
+
     expect(publicRoutes(steps)).toEqual([])
     expect(indexOf(steps, 'aws lambda-web get-web-function-endpoint')).toBe(-1)
+
     expect(
       steps.filter((line) => {
         return line.startsWith('curl')
@@ -226,6 +230,7 @@ describe('deployWebFunction', () => {
     await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       `aws lambda-web update-web-function-endpoint --function-name web-dev --endpoint-name public --revision-weights '[{"revisionId":"rev-old","weight":100}]'`,
     )
+
     expect(logs).toContain('public endpoint public currently serves rev-old')
   })
 
@@ -245,6 +250,7 @@ describe('deployWebFunction', () => {
     }
 
     await fake({ deps: captureServiceConfig }).toolkit.deployWebFunction(OPTIONS)
+
     await fake({ deps: captureServiceConfig }).toolkit.deployWebFunction({
       ...OPTIONS,
       environment: { NODE_OPTIONS: '--max-old-space-size=512' },
@@ -290,6 +296,7 @@ describe('deployWebFunction', () => {
     await toolkit.deployWebFunction(OPTIONS)
 
     expect(indexOf(steps, 'aws configure export-credentials --format process')).toBeGreaterThan(-1)
+
     expect(curlConfigs[0]!.content).toBe(
       `user = "${ACCESS_KEY}:${SECRET_KEY}"\nheader = "X-Amz-Security-Token: ${SESSION_TOKEN}"\n`,
     )
@@ -347,6 +354,7 @@ describe('deployWebFunction', () => {
     await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       /Web Function web-dev: preflight failed \(update the AWS CLI.*Invalid choice: 'lambda-web'/,
     )
+
     expect(steps).toEqual(['aws lambda-web get-web-function --function-name web-dev'])
   })
 })

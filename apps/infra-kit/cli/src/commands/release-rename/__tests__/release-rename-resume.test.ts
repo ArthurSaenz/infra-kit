@@ -424,6 +424,7 @@ describe('release rename: named resume states (plan §4 Step 5)', () => {
           [1, 'CLOSED'],
           [3, 'OPEN'],
         ])
+
         expect(jiraVersion(fixture).name).toBe('v1.2.0')
         expect(fixture.originSha(OLD_BRANCH)).toBe(baseline.remoteSha)
         expect(fixture.originSha(NEW_BRANCH)).toBeNull()

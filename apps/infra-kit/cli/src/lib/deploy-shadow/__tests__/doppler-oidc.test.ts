@@ -40,6 +40,7 @@ describe('githubIdToken', () => {
     })
 
     expect(token).toBe(ID_TOKEN)
+
     expect(server.requests).toEqual([
       { method: 'GET', authorization: `Bearer ${REQUEST_TOKEN}`, path: '/idtoken?api-version=2.0', body: '' },
     ])
@@ -86,6 +87,7 @@ describe('dopplerOidcToken', () => {
     const token = await dopplerOidcToken({ identity: 'identity-uuid', idToken: ID_TOKEN, apiBase: server.url })
 
     expect(token).toBe(DOPPLER_TOKEN)
+
     expect(server.requests).toEqual([
       {
         method: 'POST',

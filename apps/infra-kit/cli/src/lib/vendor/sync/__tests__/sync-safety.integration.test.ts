@@ -188,6 +188,7 @@ describe('vendor sync over real git repos: safety', () => {
           return plan.status
         }),
       ).toEqual(['changed', 'changed'])
+
       expect(allStatus(roots)).toEqual(before)
     },
     TIMEOUT_MS,

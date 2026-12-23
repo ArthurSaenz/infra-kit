@@ -37,8 +37,10 @@ const startRecorder = async (headers: http.OutgoingHttpHeaders = {}) => {
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve)
   })
+
   closers.push(async () => {
     server.closeAllConnections()
+
     await new Promise<void>((resolve) => {
       server.close(() => {
         resolve()
@@ -63,6 +65,7 @@ const getResponse = async (
   return new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port, path, headers, agent: false }, (res) => {
       res.resume()
+
       res.on('end', () => {
         resolve({ status: res.statusCode ?? 0, headers: res.headers })
       })
@@ -98,6 +101,7 @@ const bootVite = async (userProxy?: Record<string, { target: string }>) => {
   closers.push(async () => {
     await server.close()
   })
+
   await server.listen()
 
   const { port } = server.httpServer?.address() as AddressInfo
@@ -158,6 +162,7 @@ describe('the atlas forwarder inside a real vite dev server', () => {
 
     expect(down.status).toBe(503)
     expect(down.headers['access-control-allow-origin']).toBeUndefined()
+
     // Control: outside /__atlas vite's cors is untouched, so the header above was really there to strip.
     expect((await getResponse(port, '/app/', origin)).headers['access-control-allow-origin']).toBe(
       'https://other.localhost',

@@ -44,6 +44,7 @@ describe('fetchDopplerConfig', () => {
       AWS_REGION: 'eu-west-1',
       EMPTY: '',
     })
+
     expect(server.requests).toEqual([
       { method: 'GET', authorization: `Basic ${credential}`, path: '/v3/configs/config/secrets', body: '' },
     ])

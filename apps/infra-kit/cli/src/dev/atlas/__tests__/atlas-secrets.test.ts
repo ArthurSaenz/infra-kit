@@ -60,6 +60,7 @@ describe('atlas — no secret reaches a response', () => {
         return Buffer.from(`/* ${name} */`)
       },
     })
+
     runtime.setUis([repo.ui])
     runtime.captureSpawnEnv({ ...process.env })
     await runtime.start()

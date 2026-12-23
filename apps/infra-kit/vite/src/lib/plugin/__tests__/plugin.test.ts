@@ -94,6 +94,7 @@ describe('infraKit', () => {
     const repo = createRepo()
 
     repo.writeFragment('client-api', LOCAL_ORIGIN)
+
     process.env.INFRA_KIT_UI_PORTS = JSON.stringify({
       'client-ui': { port: 5399, alias: 'main.client-ui.localhost' },
     })

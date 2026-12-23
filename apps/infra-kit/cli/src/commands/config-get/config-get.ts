@@ -32,6 +32,7 @@ export const configGet = async ({ key }: ConfigGetArgs = {}) => {
     logger.info(
       `Merged config for ${paths.projectName} — ${topLevelKeys.length} section(s): ${topLevelKeys.join(', ')}`,
     )
+
     logger.info(`  source: ${paths.main}`)
   } else {
     if (!configKeys().includes(key)) {

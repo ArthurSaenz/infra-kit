@@ -69,9 +69,11 @@ beforeEach(() => {
   agentMode.source = null
 
   vi.mocked(assertManagementContext).mockResolvedValue(undefined)
+
   vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
     return type === 'release' ? CURRENT_WORKTREES : []
   })
+
   vi.mocked(getProjectRoot).mockResolvedValue(PROJECT_ROOT)
   vi.mocked(removeWorktrees).mockResolvedValue({ removed: [], failed: [] })
   vi.mocked(orcaCallerInsideTargets).mockResolvedValue(null)
@@ -86,22 +88,28 @@ describe('worktrees remove — the caller sits inside a target', () => {
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'refused',
       reason: 'orca_caller_inside_target',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
+
     expect((error as StructuredRefusalError).message).toContain(
       `re-run from a terminal that is not an Orca pane of ${WORKTREE_DIR}/release/v1.2.6`,
     )
+
     expect((error as StructuredRefusalError).message).not.toMatch(/\bcd\b|-C\b/)
 
     // Checked against the WHOLE batch, once.
     expect(orcaCallerInsideTargets).toHaveBeenCalledTimes(1)
+
     expect(orcaCallerInsideTargets).toHaveBeenCalledWith([
       `${WORKTREE_DIR}/release/v1.2.5`,
       `${WORKTREE_DIR}/release/v1.2.6`,
     ])
+
     // Before the confirm, before git — for v1.2.5 as much as for v1.2.6.
     expect(confirm).not.toHaveBeenCalled()
     expect(removeWorktrees).not.toHaveBeenCalled()

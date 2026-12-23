@@ -159,9 +159,11 @@ export const startGate = (command: string, args: string[], env: NodeJS.ProcessEn
   child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
     stdout += chunk
   })
+
   child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
     stderr += chunk
   })
+
   child.stdin.end(input)
 
   const done = new Promise<RunResult>((resolveRun) => {

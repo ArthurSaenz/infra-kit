@@ -120,6 +120,7 @@ describe('createSingleRelease — Jira fix version reuse', () => {
     const result = await run('first cut')
 
     expect(mocks.createJiraVersion).toHaveBeenCalledOnce()
+
     expect(result.jiraVersionUrl).toBe(
       'https://jira.example.com/projects/10001/versions/42/tab/release-report-all-issues',
     )
@@ -167,6 +168,7 @@ describe('createSingleRelease — Jira fix version reuse', () => {
         expect.objectContaining({ releaseDate: '2026-10-28' }),
         jiraConfig,
       )
+
       expect(result.releaseDate).toBe('2026-10-28')
     })
 
@@ -200,6 +202,7 @@ describe('createSingleRelease — Jira fix version reuse', () => {
       await run('current', '2026-10-28')
 
       expect(mocks.updateJiraVersion).toHaveBeenCalledOnce()
+
       expect(mocks.updateJiraVersion).toHaveBeenCalledWith(
         { versionId: '42', description: 'current', releaseDate: '2026-10-28' },
         jiraConfig,

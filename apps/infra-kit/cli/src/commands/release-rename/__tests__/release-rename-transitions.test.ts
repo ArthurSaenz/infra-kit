@@ -37,11 +37,13 @@ const expectRenamed = (fixture: ReleaseRenameFixture, oldSuffix: string, newRef:
 
   expect(extra).toStrictEqual([])
   expect(newPr?.title).toBe(formatPrTitle(newId, fixture.type))
+
   expect(
     fixture.jiraVersions().find((version) => {
       return version.id === fixture.jiraVersionId
     })?.name,
   ).toBe(formatJiraName(newId))
+
   expect(existsSync(fixture.worktreePathFor(newSuffix))).toBe(true)
   expect(existsSync(fixture.worktreePathFor(oldSuffix))).toBe(false)
   expect(git(fixture, fixture.worktreePathFor(newSuffix), ['branch', '--show-current']).trim()).toBe(newBranch)

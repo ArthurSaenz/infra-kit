@@ -136,6 +136,7 @@ export const callerGuardGlobs = (callerRel: string, contentRel: string): string[
         return `!${glob}/**`
       }),
     )
+
     dir = `${dir}/${segment}`
   }
 

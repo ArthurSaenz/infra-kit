@@ -9,9 +9,11 @@ describe('buildShellBody', () => {
     expect(body).toContain(
       'env-load() { local f; f=$(pnpm exec infra-kit env-load "$@") || return; source "$f"; pnpm exec infra-kit env-status; }',
     )
+
     expect(body).toContain(
       'env-clear() { local f; f=$(pnpm exec infra-kit env-clear "$@") || return; source "$f"; pnpm exec infra-kit env-status; }',
     )
+
     expect(body).toContain('env-status() { pnpm exec infra-kit env-status; }')
   })
 

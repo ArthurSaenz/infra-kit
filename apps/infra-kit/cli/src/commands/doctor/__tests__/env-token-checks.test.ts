@@ -222,6 +222,7 @@ describe('checkTokenStorePerms — the credential file is 0600 behind 0700 dirs'
     )
 
     expect(result.status).toBe('pass')
+
     expect(chmods).toEqual([
       [PROJECTS_DIR, 0o700],
       [STORE, 0o600],

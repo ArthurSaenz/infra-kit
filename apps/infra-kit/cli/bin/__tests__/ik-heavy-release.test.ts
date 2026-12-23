@@ -28,6 +28,7 @@ describe('aC3: the kernel frees a slot when its holder dies', () => {
       await waitFor(() => {
         return readLog(pool).length === 1
       })
+
       const status = JSON.parse(
         execFileSync(process.execPath, fixtureArgv(pool, 1, ['--status', '--json']), {
           env: cleanEnv(process.env),
@@ -42,6 +43,7 @@ describe('aC3: the kernel frees a slot when its holder dies', () => {
       await waitFor(() => {
         return waiter.stderr().includes('waiting')
       })
+
       const killTime = Date.now()
 
       process.kill(holder.pid, 'SIGKILL')

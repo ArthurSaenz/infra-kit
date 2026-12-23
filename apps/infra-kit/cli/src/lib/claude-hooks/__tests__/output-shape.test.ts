@@ -45,6 +45,7 @@ beforeAll(async () => {
   const project = tempDir('shape-project')
 
   env = { PATH: '/usr/bin:/bin', HOME: tempDir('shape-home'), CLAUDE_PROJECT_DIR: project }
+
   events = [
     ...CORPUS_ROWS.map((row) => {
       return JSON.stringify({ tool_name: row.tool, tool_input: row.input }).replaceAll('<project>', project)

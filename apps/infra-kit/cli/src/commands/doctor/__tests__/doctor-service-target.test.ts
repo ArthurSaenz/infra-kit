@@ -192,9 +192,11 @@ describe('portless service target', () => {
     const row = await serviceTargetRow(machine)
 
     expect(row.status).toBe('fail')
+
     expect(row.message).toContain(
       `The service runs \`${OLD_NODE}\`, which no longer exists (Node was upgraded, or its package dir was re-created). Re-install the service`,
     )
+
     expect(row.run).toEqual([INSTALL_THROUGH_LINK])
     expect(row.message).not.toContain('sudo')
   })
@@ -208,9 +210,11 @@ describe('portless service target', () => {
     const row = await serviceTargetRow(machine)
 
     expect(row.status).toBe('warn')
+
     expect(row.message).toBe(
       `The service runs \`${OLD_NODE}\`; infra-kit runs \`${EXEC_PATH}\`. Works until the old Node is removed. Re-install when convenient`,
     )
+
     expect(row.run).toEqual([INSTALL_THROUGH_LINK])
   })
 
@@ -244,9 +248,11 @@ describe('portless service target', () => {
     const row = await serviceTargetRow(converged({ linkTarget: '/Users/x/Library/pnpm/global/v11/gone-0/portless' }))
 
     expect(row.status).toBe('fail')
+
     expect(row.message).toBe(
       '~/.infra-kit/portless is broken. Any infra-kit command from the global install repairs it',
     )
+
     expect(row.run).toEqual(['infra-kit setup'])
   })
 
@@ -319,9 +325,11 @@ describe('portless service target', () => {
     const row = await serviceTargetRow(machine)
 
     expect(row.status).toBe('warn')
+
     expect(row.message).toBe(
       'The running daemon predates portless 1.2.3 that `dev` will talk to. Restart it (or reboot)',
     )
+
     expect(row.run).toEqual(['sudo launchctl kickstart -k system/sh.portless.proxy'])
   })
 
@@ -482,9 +490,11 @@ describe('portless service target — stable node', () => {
     const row = await serviceTargetRow(converged({ nodeFs: stableNodeFs() }))
 
     expect(row.status).toBe('warn')
+
     expect(row.message).toBe(
       `The service runs \`${EXEC_PATH}\`, a path its package manager will remove. Re-install once to switch it to the stable node`,
     )
+
     expect(row.run).toEqual([INSTALL_THROUGH_STABLE_NODE])
   })
 
@@ -497,9 +507,11 @@ describe('portless service target — stable node', () => {
     const row = await serviceTargetRow(machine)
 
     expect(row.status).toBe('warn')
+
     expect(row.message).toBe(
       `The service runs \`${OLD_NODE}\`; infra-kit runs \`${EXEC_PATH}\`. Works until the old Node is removed. Re-install when convenient`,
     )
+
     expect(row.run).toEqual([INSTALL_THROUGH_LINK])
   })
 
@@ -514,9 +526,11 @@ describe('portless service target — stable node', () => {
     const row = await serviceTargetRow(machine)
 
     expect(row.status).toBe('warn')
+
     expect(row.message).toBe(
       `The running daemon predates Node ${process.version} that \`dev\` will talk to. Restart it (or reboot)`,
     )
+
     expect(row.run).toEqual(['sudo launchctl kickstart -k system/sh.portless.proxy'])
   })
 
@@ -640,6 +654,7 @@ describe('installDaemonCmd', () => {
     const row = await servingRow(failingServing(converged()))
 
     expect(row.message).toBe('No portless daemon is serving HTTPS on :443. Install it once (needs root)')
+
     expect(row.run).toEqual([
       'sudo /opt/node/24.21.0/bin/node /Users/x/.infra-kit/portless/dist/cli.js service install',
     ])
@@ -649,6 +664,7 @@ describe('installDaemonCmd', () => {
     const row = await servingRow(failingServing(converged({ linkTarget: null })))
 
     expect(row.message).toBe('No portless daemon is serving HTTPS on :443. Install it once (needs root)')
+
     expect(row.run).toEqual([
       'sudo /opt/node/24.21.0/bin/node /Users/x/work/api/node_modules/portless/dist/cli.js service install',
     ])

@@ -239,6 +239,7 @@ const expectGitConverged = (fixture: ReleaseRenameFixture, baseline: RenameBasel
   if (baseline.localSha === null) return
 
   expect(fixture.cloneSha(`refs/heads/${NEW_BRANCH}`)).toBe(baseline.localSha)
+
   expect(git(fixture, fixture.repoDir, ['rev-parse', '--abbrev-ref', `${NEW_BRANCH}@{upstream}`]).trim()).toBe(
     `origin/${NEW_BRANCH}`,
   )
@@ -316,10 +317,12 @@ export const expectAlreadyRenamed = async (fixture: ReleaseRenameFixture): Promi
 
   expect(run.code, output(run)).toBe(0)
   expect(run.json, output(run)).toMatchObject({ outcome: 'already-renamed', renamedSteps: [] })
+
   expect(run.json?.followUps).toContainEqual({
     label: `teammates with a local ${OLD_BRANCH}`,
     command: `git fetch --prune && git branch -m ${OLD_BRANCH} ${NEW_BRANCH}`,
   })
+
   expectNothingMutated(fixture, before)
   expect(jiraPuts(fixture, before.jiraCalls)).toBe(0)
 

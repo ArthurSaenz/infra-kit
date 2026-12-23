@@ -57,6 +57,7 @@ const tryListen = (port: number): Promise<net.Server | null> => {
     server.once('error', () => {
       return resolve(null)
     })
+
     server.listen({ host: '127.0.0.1', port, exclusive: true }, () => {
       return resolve(server)
     })
@@ -86,6 +87,7 @@ export const probePortBase = async (attemptsLeft = 20): Promise<number> => {
       )
     }),
   )
+
   if (servers.every(Boolean)) return base
   if (attemptsLeft <= 1) throw new Error('no free block of 8 loopback ports')
 
@@ -123,9 +125,11 @@ export const startWrapper = (
 
   child.stderr.setEncoding('utf8')
   child.stdout.setEncoding('utf8')
+
   child.stderr.on('data', (chunk: string) => {
     stderr += chunk
   })
+
   child.stdout.on('data', (chunk: string) => {
     stdout += chunk
   })

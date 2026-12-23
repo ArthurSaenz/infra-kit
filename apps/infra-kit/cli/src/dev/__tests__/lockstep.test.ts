@@ -39,6 +39,7 @@ describe('infra-kit / @slip-stream-kit/config lockstep', () => {
 
   it('keeps the floor at or below the version actually shipped', () => {
     expect(configFloor, `no floor registered for ${CONFIG_PACKAGE}`).toBeDefined()
+
     expect(
       hasVersionBelow(configPackageJson.version, configFloor ?? '0.0.0'),
       `the floor (${configFloor}) is ABOVE the ${CONFIG_PACKAGE} version being shipped (${configPackageJson.version}), so every consumer that installs this release would be refused at startup by the very guard meant to protect them`,

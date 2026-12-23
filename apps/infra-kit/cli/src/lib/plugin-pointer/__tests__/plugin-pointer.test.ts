@@ -192,6 +192,7 @@ describe('ensurePluginPointer — the fixture merge (I7)', () => {
     const after = JSON.parse(read()) as Record<string, Record<string, unknown>>
 
     expect(after.enabledPlugins?.[PLUGIN_KEY]).toBe(true)
+
     expect(after.extraKnownMarketplaces?.[MARKETPLACE_NAME]).toEqual({
       source: { source: 'github', repo: 'ArthurSaenz/infra-kit' },
     })
@@ -234,6 +235,7 @@ describe('ensurePluginPointer — the fixture merge (I7)', () => {
     const parsed = JSON.parse(read()) as { permissions: { deny: string[] }; hooks: Record<string, unknown> }
 
     expect(parsed.permissions.deny).toHaveLength(6)
+
     expect(Object.keys(parsed.hooks)).toEqual([
       'PreToolUse',
       'PostToolUse',
@@ -324,6 +326,7 @@ describe('ensurePluginPointer — file creation and formatting', () => {
     const result = ensurePluginPointer(settingsPath)
 
     expect(result.status).toBe('created')
+
     expect(read()).toBe(
       [
         '{',

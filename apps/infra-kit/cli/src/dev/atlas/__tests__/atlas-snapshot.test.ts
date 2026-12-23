@@ -74,6 +74,7 @@ describe('atlas snapshot — the routes', () => {
         return { path: p, packageName, source }
       }),
     )
+
     expect(routes).toHaveLength(Object.keys(ROUTES).length)
   })
 
@@ -181,13 +182,16 @@ describe('atlas snapshot — health, owner, logs', () => {
     })
 
     expect(snapshot.run).toEqual({ pid: process.pid, logDir: repo.logDir, logDirHref: vscodeHref(repo.logDir) })
+
     expect(snapshot.sites[0]!.log).toEqual({
       service: 'shop/ui',
       path: path.join(repo.logDir, logFileName('shop/ui')),
       href: `vscode://file${encodeURI(path.join(repo.logDir, logFileName('shop/ui')))}`,
       exists: false,
     })
+
     expect(failed?.log?.path).toBe(path.join(repo.logDir, logFileName('failed/api')))
+
     expect(
       snapshot.logs.map(({ service, exists }) => {
         return { service, exists }
@@ -305,10 +309,12 @@ describe('atlas snapshot — pure helpers', () => {
     expect(deriveReason(d, spec, facts({ failed: new Set(['p']), booting: new Set(['p']) }), new Set(['p']))).toBe(
       'launched-failed',
     )
+
     // Booting and already running is not starting.
     expect(deriveReason(d, spec, facts({ booting: new Set(['p']), running: new Set(['p']) }), new Set(['p']))).toBe(
       'local',
     )
+
     expect(deriveReason(d, { ...spec, from: ['cloud'] }, facts({ failed: new Set(['p']) }), new Set())).toBe(
       'cloud-only',
     )

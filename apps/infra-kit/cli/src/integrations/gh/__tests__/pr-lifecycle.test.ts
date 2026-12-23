@@ -230,6 +230,7 @@ describe('fetchRenamePermissions', () => {
         return '{"push":false}'
       },
     })
+
     zx.responders.push({ prefix: 'gh api repos/{owner}/{repo}/branches', reply: notFound })
     zx.responders.push({ prefix: 'gh api repos/{owner}/{repo}/rules', reply: notFound })
 

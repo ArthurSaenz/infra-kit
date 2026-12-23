@@ -40,6 +40,7 @@ describe('assertManagementContext', () => {
     mocks.getCurrentBranch.mockResolvedValue('feature/x')
     mocks.getWorkingTreeStatus.mockResolvedValue([])
     mocks.getProjectRoot.mockResolvedValue('/repo')
+
     mocks.listWorktrees.mockResolvedValue([
       { path: '/repo', branch: 'feature/x', detached: false, bare: false, prunable: false, locked: false },
     ])

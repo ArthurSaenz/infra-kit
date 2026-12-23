@@ -97,6 +97,7 @@ describe('portlessLinkPath / portlessLinkCliPath', () => {
         return target === cli
       }),
     ).toBe(cli)
+
     expect(
       portlessLinkCliPath(HOME, () => {
         return false
@@ -115,7 +116,9 @@ describe('ensurePortlessLink', () => {
       target: TARGET,
       link: LINK,
     })
+
     expect(fs.tree.get(LINK)).toEqual(symlinkTo(TARGET))
+
     expect(fs.calls).toEqual([
       `mkdir ${HOME}/.infra-kit`,
       `unlink ${TMP}`,
@@ -137,6 +140,7 @@ describe('ensurePortlessLink', () => {
     const fs = fakeLinkFs({ [LINK]: symlinkTo(TARGET) })
 
     expect(ensurePortlessLink(deps(fs)).outcome).toBe('unchanged')
+
     expect(
       fs.calls.filter((call) => {
         return !call.startsWith('mkdir')
@@ -150,12 +154,14 @@ describe('ensurePortlessLink', () => {
 
     expect(ensurePortlessLink(deps(fs)).outcome).toBe('repointed')
     expect(fs.tree.get(LINK)).toEqual(symlinkTo(TARGET))
+
     // The only unlink names the tmp sibling (clearing a possible leftover) — never the link itself.
     expect(
       fs.calls.filter((call) => {
         return call.startsWith('unlink')
       }),
     ).toEqual([`unlink ${TMP}`])
+
     expect(fs.calls.slice(-2)).toEqual([`symlink ${TMP} -> ${TARGET}`, `rename ${TMP} -> ${LINK}`])
   })
 
@@ -179,6 +185,7 @@ describe('ensurePortlessLink', () => {
         }),
       ),
     ).toEqual<PortlessLinkResult>({ kind: 'link', outcome: 'skipped-local', target: TARGET, link: LINK })
+
     expect(fs.calls).toEqual([])
     expect(fs.tree.size).toBe(0)
   })
@@ -200,6 +207,7 @@ describe('ensurePortlessLink', () => {
         }),
       ),
     ).toEqual<PortlessLinkResult>({ kind: 'link', outcome: 'skipped-unresolved', target: null, link: LINK })
+
     expect(hasGlobalBinary).not.toHaveBeenCalled()
     expect(fs.calls).toEqual([])
   })
@@ -217,7 +225,9 @@ describe('ensurePortlessLink', () => {
     expect(() => {
       return ensurePortlessLink(deps(fs))
     }).not.toThrow()
+
     expect(ensurePortlessLink(deps(fs)).outcome).toBe('failed')
+
     // Every unlink ever issued names the tmp sibling — never the link itself: one clearing pass before
     // each symlink, one cleanup after each failed rename.
     expect(
@@ -225,6 +235,7 @@ describe('ensurePortlessLink', () => {
         return call.startsWith('unlink')
       }),
     ).toEqual([`unlink ${TMP}`, `unlink ${TMP}`, `unlink ${TMP}`, `unlink ${TMP}`])
+
     expect(fs.tree.has(LINK)).toBe(false)
     expect(fs.tree.has(TMP)).toBe(false)
   })
@@ -246,6 +257,7 @@ describe('ensurePortlessLink', () => {
 
     expect(ensurePortlessLink(deps(fs)).outcome).toBe('repointed')
     expect(fs.tree.get(LINK)).toEqual(symlinkTo(TARGET))
+
     expect(
       fs.calls.filter((call) => {
         return call.startsWith('unlink')
@@ -289,7 +301,9 @@ describe('ensurePortlessLink', () => {
       target: TARGET,
       link: LINK,
     })
+
     expect(fs.tree.get(LINK)).toEqual({ kind: 'dir' })
+
     expect(
       fs.calls.filter((call) => {
         return !call.startsWith('mkdir')
@@ -305,11 +319,13 @@ describe('bootPortlessLink', () => {
     bootPortlessLink(log, convergedStable())
 
     expect(log).toHaveBeenCalledTimes(2)
+
     expect(log).toHaveBeenNthCalledWith(
       1,
       { kind: 'link', outcome: 'unchanged', target: TARGET, link: LINK },
       'portless link',
     )
+
     expect(log).toHaveBeenNthCalledWith(
       2,
       { kind: 'node', outcome: 'unchanged', node: NODE, source: EXEC, version: 'v24.21.0', method: 'hardlink' },
@@ -367,6 +383,7 @@ describe('bootPortlessLink', () => {
         throw new Error('logger is broken')
       }, convergedStable())
     }).not.toThrow()
+
     expect(() => {
       bootPortlessLink(vi.fn(), {
         ...convergedStable(),
@@ -390,6 +407,7 @@ describe('bootPortlessLink', () => {
         }),
       })
     }).not.toThrow()
+
     // The link step still logged; the node step's throw was contained.
     expect(log).toHaveBeenCalledTimes(1)
   })
@@ -414,6 +432,7 @@ describe('bootPortlessLink', () => {
     bootPortlessLink(log)
 
     expect(log).toHaveBeenCalledTimes(2)
+
     expect(
       log.mock.calls.map(([result]) => {
         return [result.kind, result.outcome]

@@ -57,12 +57,15 @@ const readBanner = (port: number): Promise<string> => {
     let data = ''
 
     socket.setEncoding('utf8')
+
     socket.on('data', (chunk: string) => {
       data += chunk
     })
+
     socket.on('end', () => {
       return resolve(data)
     })
+
     socket.on('error', reject)
   })
 }
@@ -87,6 +90,7 @@ describe('frozen protocol', () => {
     await waitFor(() => {
       return startsOf('slot').length === 1
     })
+
     const banner = JSON.parse(await readBanner(pool.portBase))
 
     expect(banner).toMatchObject({ [BANNER_FIELD]: BANNER_VERSION, slot: 0, pid: holder.pid, cmd: 'sleep 30' })
@@ -160,6 +164,7 @@ describe('aC1 + AC2: at most N holders', () => {
         }),
       ),
     ).toEqual([0, 0, 0])
+
     const records = readLog(pool)
 
     const thirdStart = records.filter((record) => {
@@ -167,13 +172,16 @@ describe('aC1 + AC2: at most N holders', () => {
     })[2]!
 
     expect(maxConcurrentHolders(records)).toBe(2)
+
     // The third holder bound only after an earlier holder logged its end and closed its slot.
     expect(records.indexOf(thirdStart)).toBeGreaterThan(
       records.findIndex((record) => {
         return record.event === 'end'
       }),
     )
+
     expect(thirdStart.waitedMs).toBeGreaterThan(500)
+
     expect(
       wrappers.filter((wrapper) => {
         return wrapper.stderr().includes('all 2 slots busy, waiting')
@@ -227,12 +235,14 @@ describe('aC4: nested calls', () => {
     await waitFor(() => {
       return startsOf('slot').length === 1
     })
+
     const sibling = startWrapper(pool, 1, ['--', 'true'], { env: { [SLOT_ENV]: `${pool.portBase}:${holder.pid}` } })
     const bogus = startWrapper(pool, 1, ['--', 'true'], { env: { [SLOT_ENV]: `${pool.portBase}:1` } })
 
     await waitFor(() => {
       return sibling.stderr().includes('waiting') && bogus.stderr().includes('waiting')
     })
+
     expect(startsOf()).toHaveLength(1)
     expect(await Promise.all([holder.exited, sibling.exited, bogus.exited])).toEqual([0, 0, 0])
     expect(startsOf('slot')).toHaveLength(3)
@@ -266,6 +276,7 @@ describe('aC5: exit codes and signals', () => {
     await waitFor(() => {
       return fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').trim() !== ''
     })
+
     const sleepPid = Number(fs.readFileSync(pidFile, 'utf8'))
     const sentAt = Date.now()
 
@@ -288,6 +299,7 @@ describe('aC5: exit codes and signals', () => {
     await waitFor(() => {
       return fs.existsSync(pidFile) && fs.readFileSync(pidFile, 'utf8').trim() !== ''
     })
+
     const grandchildPid = Number(fs.readFileSync(pidFile, 'utf8'))
 
     process.kill(-wrapper.pid, 'SIGINT')
@@ -312,6 +324,7 @@ describe('aC5: exit codes and signals', () => {
         return fs.existsSync(file) && fs.readFileSync(file, 'utf8').trim() !== ''
       })
     })
+
     const grandchildPid = Number(fs.readFileSync(pidFile, 'utf8'))
 
     // Only `sh` gets the signal: the child's `exit` event is the sole path, the losing order of a
@@ -360,9 +373,11 @@ describe('refusals and bypasses', () => {
     const wrapper = startWrapper(badPool, 1, ['--', 'true'])
 
     expect(await wrapper.exited).toBe(70)
+
     expect(wrapper.stderr().trim().split('\n')).toEqual([
       expect.stringMatching(/ERR_SOCKET_BAD_PORT.*allowLocalBinding/),
     ])
+
     expect(readLog(pool)).toEqual([])
   })
 
@@ -372,6 +387,7 @@ describe('refusals and bypasses', () => {
     await waitFor(() => {
       return startsOf('slot').length === 1
     })
+
     const ciRun = execFileSync(process.execPath, fixtureArgv(pool, 1, ['--', 'sh', '-c', 'echo "[$IK_HEAVY_SLOT]"']), {
       env: { ...cleanEnv(process.env), CI: 'true' },
       encoding: 'utf8',
@@ -404,6 +420,7 @@ describe('slot log', () => {
     expect(fs.readFileSync(`${file}.1`, 'utf8')).toHaveLength(1024 * 1024)
     expect(fs.readFileSync(`${file}.4`, 'utf8')).toBe('gen3\n')
     expect(fs.existsSync(`${file}.5`)).toBe(false)
+
     expect(
       readLog(pool).map((record) => {
         return record.event

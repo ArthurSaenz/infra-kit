@@ -99,6 +99,7 @@ const runCli = (args: string[], opts: { cwd: string; env?: NodeJS.ProcessEnv }):
     child.stdout.on('data', (chunk) => {
       stdout += String(chunk)
     })
+
     child.stderr.on('data', (chunk) => {
       stderr += String(chunk)
     })
@@ -283,6 +284,7 @@ describe('audit stays soft', () => {
       join(cwd, 'package.json'),
       JSON.stringify({ name: 'standalone-pkg', type: 'module', version: '0.0.0', scripts: { build: 'true' } }),
     )
+
     writeFileSync(
       join(cwd, 'infra-kit.config.ts'),
       "export default { requiredScripts: ['build'], requiredFiles: ['package.json'] }\n",

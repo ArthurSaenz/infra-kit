@@ -174,6 +174,7 @@ export const infraKit = (options: InfraKitPluginOptions = {}): Plugin => {
           // otherwise warn on every start and restart.
           onBindError: (err) => {
             if (err.code !== 'EADDRINUSE') return
+
             logger.warn(
               '[infra-kit] [::1] is taken on the dev-server port, so portless’s IPv6 fallback reaches that ' +
                 'process instead — the alias may 502 under heavy parallel load (e.g. e2e workers).',

@@ -111,6 +111,7 @@ export const readSlotCount = (options = {}) => {
 
   if (value === undefined) return fallback
   if (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_SLOTS) return Number(value)
+
   warn(
     `ik-heavy: ignoring heavySlots ${JSON.stringify(value)} in ${configPath} (expected 1-${MAX_SLOTS}); using ${fallback}.`,
   )
@@ -207,14 +208,18 @@ const probePort = (port) => {
     socket.setTimeout(CONNECT_TIMEOUT_MS, () => {
       return done({ state: 'foreign' })
     })
+
     socket.setEncoding('utf8')
+
     socket.on('data', (chunk) => {
       data += chunk
       if (data.length > 4096) done({ state: 'foreign' })
     })
+
     socket.on('end', () => {
       return done(parseBanner(data))
     })
+
     socket.on('error', (err) => {
       return done(errorCode(err) === 'ECONNREFUSED' ? { state: 'free' } : { state: 'foreign' })
     })
@@ -648,6 +653,7 @@ const execute = (context, grant, onSignal) => {
       process.stderr.write(`ik-heavy: ${file}: ${code === 'ENOENT' ? 'command not found' : err.message}\n`)
       finish(code === 'ENOENT' ? 127 : 126)
     })
+
     child.on('exit', (code, signal) => {
       if (stopping) return
       exitCode = code ?? signalExitCode(signal ?? 'SIGTERM')
@@ -657,6 +663,7 @@ const execute = (context, grant, onSignal) => {
       if (interrupt) stopOnce(interrupt)
       else finish(exitCode)
     })
+
     // The wrapper's own signal is the one the tree really got; it replaces a forward guessed from an
     // exit code, as long as it arrives before the forward delay ends.
     onSignal((signal) => {

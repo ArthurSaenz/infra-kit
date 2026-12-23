@@ -168,6 +168,7 @@ const getFreePort = (): Promise<number> => {
 
     srv.unref()
     srv.on('error', reject)
+
     srv.listen(0, '127.0.0.1', () => {
       const address = srv.address()
       const port = typeof address === 'object' && address !== null ? address.port : 0
@@ -400,6 +401,7 @@ export class DevServerRunner {
   ) {
     this.options = options
     this.runBuild = runBuild
+
     this.builds = new DistBuildTracker({
       runBuild,
       log: (message, level) => {
@@ -409,6 +411,7 @@ export class DevServerRunner {
         return this.shuttingDown
       },
     })
+
     this.turboWatchFactory = turboWatchFactory
     this.uiDevFactory = uiDevFactory
     this.dryRunner = dryRunner
@@ -432,6 +435,7 @@ export class DevServerRunner {
     this.intercept = ownsTty
       ? installOutputIntercept({ sink: this.sink, fallbackService: RUNNER_SERVICE, currentService })
       : null
+
     // The renderer owns all terminal output + the log tee; construct it before the first narrate below.
     //
     // `isTTY` is passed EXPLICITLY rather than left to DevRenderer's `process.stdout.isTTY` default. The
@@ -443,6 +447,7 @@ export class DevServerRunner {
     this.renderer =
       renderer ??
       new DevRenderer({ appendLog: appendRunnerLog, verbose: this.options.verbose ?? false, isTTY: ownsTty })
+
     this.healthProbe = healthProbe
     this.devContext = new DevContextStore(path.join(process.cwd(), '.infra-kit', 'dev-context'))
 
@@ -512,11 +517,13 @@ export class DevServerRunner {
     if (apps.length > 0) {
       this.renderer.bootStep('starting servers')
       await this.startAllApps(apps)
+
       this.renderer.narrate(
         this.failedApps.length === 0
           ? '🎉 All servers started!'
           : `⚠️  ${this.appServers.length}/${planned} servers started — ${this.failedApps.length} failed`,
       )
+
       this.renderer.narrate(`📝 Logs → ${homeShorten(this.sink.dir)} (one file per service)`)
       this.assertNoBootFailuresWhenReusing(planned)
     }
@@ -838,6 +845,7 @@ export class DevServerRunner {
         `pnpm exec turbo run build ${filters} --env-mode=loose --output-logs=errors-only --no-update-notifier`,
         this.renderer.logFn,
       )
+
       this.renderer.narrate('✅ UI deps built')
     } catch (error) {
       this.renderer.log(
@@ -1365,6 +1373,7 @@ export class DevServerRunner {
 
     if (budget === 'stop') {
       this.reportGenerationBudgetStop(resolveStopBudget(process.env.INFRA_KIT_DEV_STOP_BYTES).stopBytes)
+
       // The runner cannot exit itself: `doShutdown` stops every child and unmounts Ink but contains no
       // `process.exit`, and this path reaches neither the signal handler nor the fatal one. Without the
       // request the user is left at a live terminal with nothing running. `.finally` so a REJECTING
@@ -1390,6 +1399,7 @@ export class DevServerRunner {
     if (reloadsHere) this.moduleGeneration?.bump()
 
     this.renderer.log(`🔄 Restarting ${label}...`)
+
     await Promise.all(
       targets.map(async ({ idx }) => {
         // A boot-failed target (`idx === -1`) has no server to close — it never bound one. Only a running
@@ -1697,6 +1707,7 @@ export class DevServerRunner {
         this.reportEngineDeath('Watch engine (`turbo watch build`)', 'file saves no longer rebuild', detail)
       },
     })
+
     this.renderer.narrate('👀 Watch mode: started `turbo watch build` engine; watching dist output')
 
     const appDistDirs = getAppDistDirs(apps)
@@ -1748,6 +1759,7 @@ export class DevServerRunner {
     this.renderer.narrate(
       `👀 Watching ${appDistDirs.length} app dist + ${packageDistDirs.length} package dist dir(s) for changes...`,
     )
+
     // State the reload contract up front rather than letting each restart imply one. Which contract is
     // in force depends on whether whole-graph invalidation is installed, so the banner reports what this
     // session can actually do — and either way a restart that misses a change says so explicitly.
@@ -1980,6 +1992,7 @@ export class DevServerRunner {
         })
         .catch(() => {})
     }, intervalMs)
+
     this.livenessTimer.unref()
   }
 
@@ -2651,11 +2664,13 @@ export class DevServerRunner {
     // which awaits `hasAvailability()`, and `ensureProxy` awaits it during `start()`. Register an alias
     // without a prior availability check and this silently becomes two subprocesses per alias.
     this.stage = 'removeAlias'
+
     await Promise.all(
       [...this.registeredAliases].map((name) => {
         return this.proxy.removeAlias(name)
       }),
     )
+
     this.registeredAliases.clear()
 
     // Reap the long-lived engines (group SIGTERM→SIGKILL) so neither writes fresh dist nor

@@ -67,12 +67,15 @@ describe('assertNotSymlink', () => {
     fs.symlinkSync(path.join(dir, 'does-not-exist.md'), linkPath)
 
     expect(fs.existsSync(linkPath)).toBe(false)
+
     expect(() => {
       return assertNotSymlink(linkPath)
     }).toThrow(/symlink/)
+
     expect(() => {
       return writeManaged(linkPath, 'body\n')
     }).toThrow(/symlink/)
+
     // The write never went through the link.
     expect(fs.existsSync(path.join(dir, 'does-not-exist.md'))).toBe(false)
   })
@@ -110,6 +113,7 @@ describe('marker-boundary integrity', () => {
     expect(() => {
       assertOutsideMarkersUnchanged(withProse, second, PACKAGE_MARKER_START, PACKAGE_MARKER_END)
     }).not.toThrow()
+
     expect(second).toContain('# Notes')
     expect(second).toContain('below the block')
     expect(second).toContain('REGENERATED BODY')
@@ -142,6 +146,7 @@ describe('marker-boundary integrity', () => {
     // The blank-line run collapsed and the file ends in exactly one newline.
     expect(written).not.toContain('keep me\n\n\n')
     expect(written.endsWith(`${PACKAGE_MARKER_END}\n`)).toBe(true)
+
     // First insertion is exempt from the assert; running it anyway must not throw,
     // because `original` carries no block for the comparison to anchor on.
     expect(() => {

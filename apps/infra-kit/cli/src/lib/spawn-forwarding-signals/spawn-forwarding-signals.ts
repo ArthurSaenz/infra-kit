@@ -28,6 +28,7 @@ export const spawnForwardingSignals = (command: string, args: string[], options:
       stopForwarding()
       reject(error)
     })
+
     child.once('close', (code, signal) => {
       stopForwarding()
       resolve(code ?? (signal ? 128 + os.constants.signals[signal] : 1))

@@ -73,6 +73,7 @@ describe('readHandlerEntries', () => {
       path.join(app, 'serverless.yml'),
       'service: t\nfunctions:\n  a:\n    handler: dist/handler.ping\n  b:\n    handler: dist/extra.run\n',
     )
+
     const future = new Date(Date.now() + 2000)
 
     fs.utimesSync(path.join(app, 'serverless.yml'), future, future)

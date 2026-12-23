@@ -20,6 +20,7 @@ describe('selectDevUi', () => {
     await expect(selectDevUi({ tty: true, json: false, verbose: true }, createDevUi)).resolves.toBe(fakeUi)
 
     expect(createDevUi).toHaveBeenCalledOnce()
+
     expect(createDevUi.mock.calls[0]![0]).toMatchObject({
       verbose: true,
       appendLog: expect.any(Function),

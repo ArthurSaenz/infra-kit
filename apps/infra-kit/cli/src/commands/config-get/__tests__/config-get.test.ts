@@ -33,12 +33,14 @@ vi.mock('src/lib/infra-kit-config', async (importOriginal) => {
 describe('configGet', () => {
   beforeEach(() => {
     seed.configThrows = null
+
     seed.paths = {
       main: '/repo/infra-kit.json',
       userGlobal: '/home/.infra-kit/infra-kit.json',
       userProject: '/home/.infra-kit/projects/repo/infra-kit.json',
       projectName: 'repo',
     }
+
     seed.config = {
       envManagement: { provider: 'doppler', config: { name: 'my-proj' } },
       worktrees: { openInOrca: true },

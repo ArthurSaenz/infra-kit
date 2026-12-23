@@ -69,6 +69,7 @@ class FakeStdio extends EventEmitter {
 
   write(): boolean {
     this.writes += 1
+
     queueMicrotask(() => {
       const error: NodeJS.ErrnoException = Object.assign(new Error(`write ${this.code}`), { code: this.code })
 
@@ -309,11 +310,13 @@ describe('devServerRunner.shutdown — idempotent (L0)', () => {
         kills.push('turboWatch.kill')
       },
     }
+
     privates.uiDev = {
       kill: async () => {
         kills.push('uiDev.kill')
       },
     }
+
     privates.appServers = [
       {
         app: { name: 'alpha' },

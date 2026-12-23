@@ -200,6 +200,7 @@ describe('probeAll', () => {
         return s.id
       }),
     ).toEqual(['gh', 'brew', 'doppler'])
+
     expect(
       states.every((s) => {
         return s.present

@@ -158,26 +158,31 @@ describe('the MCP payload reports what the init half did', () => {
     // All ten: a step that did not run this time still reports (`skipped`), and one that ran and
     // changed nothing reports `unchanged` — "nothing happened" is an answer an agent needs, silence is not.
     expect(new Set(steps)).toEqual(new Set(Object.keys(EVERY_STEP)))
+
     expect(structuredContent.init).toContainEqual({
       step: 'zshrc',
       outcome: 'written',
       message: `Added infra-kit shell functions to ${path.join(home, '.zshrc')}`,
     })
+
     expect(structuredContent.init).toContainEqual({
       step: 'zshenv',
       outcome: 'written',
       message: `Added infra-kit session-env block to ${path.join(home, '.zshenv')}`,
     })
+
     expect(structuredContent.init).toContainEqual({
       step: 'user-config',
       outcome: 'written',
       message: expect.stringContaining(path.join(home, '.infra-kit', 'infra-kit.json')) as unknown as string,
     })
+
     // The steps really ran — the report is a record of writes, not a description of intended ones.
     expect(fs.readFileSync(path.join(home, '.zshrc'), 'utf-8')).toContain('# -- infra-kit:begin --')
     expect(fs.readFileSync(path.join(home, '.zshenv'), 'utf-8')).toContain('# -- infra-kit:begin --')
     // The `mcp-server` step is a read now — the plugin is skills-only — so nothing lands here.
     expect(fs.existsSync(path.join(repo, '.mcp.json'))).toBe(false)
+
     expect(structuredContent.init).toContainEqual({
       step: 'mcp-server',
       outcome: 'unchanged',
@@ -216,6 +221,7 @@ describe('the MCP payload reports what the init half did', () => {
       outcome: 'manual',
       message: expect.stringContaining('Enabled by default') as unknown as string,
     })
+
     expect(fs.existsSync(path.join(home, '.claude.json'))).toBe(false)
   })
 
@@ -228,6 +234,7 @@ describe('the MCP payload reports what the init half did', () => {
       outcome: 'manual',
       message: MARKETPLACE_ADD_COMMAND,
     })
+
     expect(structuredContent.init).toContainEqual({
       step: 'plugin-pointer',
       outcome: 'manual',
@@ -246,6 +253,7 @@ describe('the MCP payload reports what the init half did', () => {
       outcome: 'failed',
       message: 'The migrations step failed: EACCES: read-only file system',
     })
+
     expect(process.exitCode).toBe(1)
   })
 
@@ -265,11 +273,13 @@ describe('the MCP payload reports what the init half did', () => {
       outcome: 'warned',
       message: expect.stringContaining('could not be checked') as unknown as string,
     })
+
     expect(
       structuredContent.init.some((entry) => {
         return entry.outcome === 'failed'
       }),
     ).toBe(false)
+
     expect(process.exitCode ?? 0).toBe(0)
   })
 
@@ -302,6 +312,7 @@ describe('the MCP payload reports what the init half did', () => {
     expect(zshrc).toBeGreaterThanOrEqual(0)
     expect(zshrc).toBeLessThan(tools)
     expect(lines.at(-1)).toBe('Run `source ~/.zshrc` or open a new terminal to activate.')
+
     expect(
       lines.filter((line) => {
         return line.includes('Run `source ~/.zshrc`')
@@ -338,6 +349,7 @@ describe('commands a human has to run reach the report as manual rows, and never
       status: 'manual',
       notes: expect.arrayContaining([MARKETPLACE_ADD_COMMAND, PLUGIN_INSTALL_COMMAND]) as unknown as string[],
     })
+
     for (const command of [MARKETPLACE_ADD_COMMAND, PLUGIN_INSTALL_COMMAND]) {
       expect(
         lines.some((line) => {
@@ -368,11 +380,13 @@ describe('commands a human has to run reach the report as manual rows, and never
     // `warn` outranks `manual`: the row shows the sentence and the bare command as two notes.
     expect(row?.status).toBe('warn')
     expect(row?.notes).toContain(formatUpdateCommand(updateCommand))
+
     expect(
       row?.notes?.find((note) => {
         return note.startsWith('Claude Code plugin not updated')
       }),
     ).not.toContain(formatUpdateCommand(updateCommand))
+
     expect(stderrLines().join('\n')).toContain(formatUpdateCommand(updateCommand))
     expect(process.exitCode ?? 0).toBe(0)
   })
@@ -389,6 +403,7 @@ describe('setup --unattended writes no file the project tracks', () => {
       })}\n`,
       'utf-8',
     )
+
     resetInfraKitConfigCache()
 
     const { structuredContent } = await setup({ probeDeps: nothingInstalled(), unattended: true })
@@ -400,16 +415,19 @@ describe('setup --unattended writes no file the project tracks', () => {
     expect(fs.existsSync(path.join(repo, '.claude', 'settings.json'))).toBe(false)
     expect(fs.existsSync(path.join(repo, '.mcp.json'))).toBe(false)
     expect(vi.mocked(installPluginForProject)).not.toHaveBeenCalled()
+
     expect(manual).toContainEqual({
       step: 'plugin-pointer',
       outcome: 'manual',
       message: expect.stringContaining(`cd ${repo} && infra-kit setup --skip-tools`) as unknown as string,
     })
+
     expect(manual).toContainEqual({
       step: 'mcp-proxies',
       outcome: 'manual',
       message: expect.stringContaining('ik-mcp "grafana"') as unknown as string,
     })
+
     // The machine half is not tracked by any project, so it still converges.
     expect(fs.readFileSync(path.join(home, '.zshrc'), 'utf-8')).toContain('# -- infra-kit:begin --')
   })
@@ -440,6 +458,7 @@ describe('setup --unattended against a real git checkout', () => {
       })}\n`,
       'utf-8',
     )
+
     git('init', '-q')
     git('add', '-A')
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init')
@@ -448,6 +467,7 @@ describe('setup --unattended against a real git checkout', () => {
     const { structuredContent } = await setup({ probeDeps: nothingInstalled(), unattended: true })
 
     expect(git('status', '--porcelain', '--untracked-files=all')).toBe('')
+
     expect(
       structuredContent.init.some((entry) => {
         return entry.outcome === 'manual' && entry.step === 'mcp-proxies'
@@ -466,6 +486,7 @@ describe('setup --unattended against a real git checkout', () => {
       const { structuredContent } = await setup({ probeDeps: nothingInstalled(), unattended: true })
 
       expect(fs.readFileSync(path.join(dotfiles, 'zshrc'), 'utf-8')).toBe('# mine\n')
+
       expect(structuredContent.init).toContainEqual({
         step: 'zshrc',
         outcome: 'manual',

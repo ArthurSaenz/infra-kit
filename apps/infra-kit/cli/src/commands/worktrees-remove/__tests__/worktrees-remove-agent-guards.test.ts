@@ -68,9 +68,11 @@ beforeEach(async () => {
   commandEcho.reset()
 
   vi.mocked(assertManagementContext).mockResolvedValue(undefined)
+
   vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
     return type === 'release' ? CURRENT_WORKTREES : []
   })
+
   vi.mocked(getProjectRoot).mockResolvedValue('/workspace/project-root')
   vi.mocked(getRepoName).mockResolvedValue('repo')
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([])
@@ -95,6 +97,7 @@ describe('worktrees-remove agent guards', () => {
 
   it('allows an explicit feature target under --agent and resolves it to its feature/ branch', async () => {
     agentMode.source = 'flag'
+
     vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
       return type === 'release' ? CURRENT_WORKTREES : ['feature/checkout-v2']
     })

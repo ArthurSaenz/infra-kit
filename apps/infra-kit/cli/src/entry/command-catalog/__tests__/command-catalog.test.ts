@@ -381,6 +381,7 @@ describe('command catalog — destructive-op confirm gate (default-deny)', () =>
 
       expect(entry, `${cliName} on the allowlist must exist in the catalog`).toBeDefined()
       expect(entry?.mutating, `${cliName} must be mutating to warrant allowlisting`).toBe(true)
+
       expect(
         entry?.mcpTool?.requiresHumanConfirm ?? false,
         `${cliName} is gated, so it should not be allowlisted`,
@@ -478,6 +479,7 @@ describe('command catalog — menu grouping', () => {
       'env-token-list',
       'env-token-set',
     ])
+
     expect(groupPaths('configuration')).toEqual(['config-get', 'config path', 'config edit'])
     expect(groupPaths('vendor')).toEqual(['vendor check', 'vendor config', 'vendor sync'])
     // `setup` LEADS the group: it is the command that acts on what `doctor` and `audit` report, and the
@@ -640,9 +642,11 @@ describe('command catalog — the registered argument-form providers', () => {
     expect(providerFor('local-deploy-all')?.canRenderForm({ env: 'dev' })).toBe(false)
     expect(providerFor('local-deploy-selected')?.canRenderForm({ env: 'dev', service: ['client-be'] })).toBe(false)
     expect(providerFor('release-create')?.canRenderForm({})).toBe(true)
+
     expect(providerFor('release-create')?.canRenderForm({ releases: [{ version: 'next', type: 'regular' }] })).toBe(
       false,
     )
+
     expect(providerFor('release-remove')?.canRenderForm({})).toBe(true)
     expect(providerFor('release-remove')?.canRenderForm({ version: '1.2.5' })).toBe(false)
     expect(providerFor('release-rename')?.canRenderForm({})).toBe(true)

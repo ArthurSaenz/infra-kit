@@ -208,6 +208,7 @@ describe('portless link across the updater invocation', () => {
 
     expectVersionPayload(second)
     expect(readLink(home)).toBe(stagedPortlessDir(secondGlobal))
+
     expect(fs.existsSync(path.join(readLink(home), 'dist/cli.js')), 'the link must resolve to a live portless').toBe(
       true,
     )
@@ -286,9 +287,11 @@ describe('portless link across the updater invocation', () => {
       const relinked = readNode(home)
 
       expect([relinked.ino, relinked.dev]).toEqual([exec.ino, exec.dev])
+
       expect(relinked.sidecar.refreshedAt > created.sidecar.refreshedAt, 'refreshedAt must advance on a relink').toBe(
         true,
       )
+
       expect(relinked.sidecar.versionChangedAt, 'a same-version relink carries the Node clock over').toBe(
         created.sidecar.versionChangedAt,
       )

@@ -43,6 +43,7 @@ describe('assertDopplerOutputSize', () => {
     const multiByte = '💥'.repeat(chars)
 
     expect(multiByte.length).toBeLessThan(DOPPLER_MAX_OUTPUT_BYTES)
+
     expect(() => {
       return assertDopplerOutputSize(multiByte)
     }).toThrow(/unexpectedly large output/)

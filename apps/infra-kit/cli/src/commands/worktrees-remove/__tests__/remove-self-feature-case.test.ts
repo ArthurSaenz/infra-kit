@@ -80,11 +80,14 @@ beforeEach(() => {
       return Promise.resolve({ stdout: '' })
     }
   }) as unknown as typeof $)
+
   vi.mocked(getMainRepoRoot).mockResolvedValue(MAIN)
   vi.mocked(listWorktrees).mockResolvedValue([entry(MAIN, 'main'), entry(FEATURE_PATH, BRANCH)])
+
   vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
     return type === 'feature' ? [BRANCH] : []
   })
+
   vi.mocked(probeOrca).mockResolvedValue('ready')
   vi.mocked(runOrca).mockResolvedValue({ terminal: { handle: 'term_1' } })
   vi.mocked(orcaCallerInsideTargets).mockResolvedValue(null)

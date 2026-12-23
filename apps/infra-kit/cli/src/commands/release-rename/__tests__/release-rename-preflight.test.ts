@@ -50,6 +50,7 @@ const listenOnLoopback = async (): Promise<number> => {
   const server = createServer()
 
   listeners.push(server)
+
   await new Promise<void>((resolvePromise) => {
     server.listen(0, '127.0.0.1', resolvePromise)
   })

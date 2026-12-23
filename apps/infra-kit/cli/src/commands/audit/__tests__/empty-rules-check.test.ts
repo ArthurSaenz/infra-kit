@@ -39,6 +39,7 @@ describe('findEmptyRules', () => {
         return check.status
       }),
     ).toEqual(['fail', 'fail'])
+
     expect(checks[0]!.message).toContain('requiredScripts: []')
     expect(checks[0]!.message).toContain(DEFAULT_RULES.requiredScripts.join(', '))
     expect(checks[1]!.message).toContain('requiredFiles: []')

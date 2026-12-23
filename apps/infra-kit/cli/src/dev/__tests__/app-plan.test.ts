@@ -11,6 +11,7 @@ const uiWithRoutes = (app: string, routes: Record<string, unknown>) => {
   const dir = path.join(root, 'apps', app, 'ui')
 
   fs.mkdirSync(dir, { recursive: true })
+
   fs.writeFileSync(
     path.join(dir, 'infra-kit.config.ts'),
     `export default ${JSON.stringify({
@@ -70,6 +71,7 @@ describe('planAppRun', () => {
       'backoffice/api': {},
       'client/ui': { proxy: { '/api': 'local' } },
     })
+
     expect(plan?.unprovided).toEqual(['/sdk (sdk-handler)'])
   })
 

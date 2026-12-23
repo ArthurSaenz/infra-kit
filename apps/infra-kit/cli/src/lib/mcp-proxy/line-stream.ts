@@ -11,6 +11,7 @@ export const onEachLine = (stream: NodeJS.ReadableStream, visit: (line: string) 
   let buffer = ''
 
   stream.setEncoding('utf8')
+
   stream.on('data', (chunk: string) => {
     buffer += chunk
 

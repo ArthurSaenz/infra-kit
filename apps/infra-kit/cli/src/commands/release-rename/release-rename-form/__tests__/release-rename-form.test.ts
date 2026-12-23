@@ -18,6 +18,7 @@ describe('createReleaseRenameFormProvider', () => {
       old: '1.2.3',
       new: '1.3.0',
     })
+
     expect(provider.toArgs({ old: '1.2.3', new: '' }, { new: 'kept' })).toEqual({ old: '1.2.3', new: 'kept' })
     expect(provider.toArgs({}, {})).toBeNull()
   })

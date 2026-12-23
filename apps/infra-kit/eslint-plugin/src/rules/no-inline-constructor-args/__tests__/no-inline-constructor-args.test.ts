@@ -305,6 +305,7 @@ describe('no-inline-constructor-args', () => {
       const code = "import { URL } from 'node:url'\nnew URL(base())"
 
       expect(idsOf(code, { options: { ignoreClasses: ['^URL$'] } })).toEqual([])
+
       expect(idsOf("import * as ns from './ns'\nnew ns.Foo(f())", { options: { ignoreClasses: ['^ns$'] } })).toEqual([
         'inlineCall',
       ])
@@ -326,6 +327,7 @@ describe('no-inline-constructor-args', () => {
       const code = 'new AlpConnector(instrumentHttpClient(httpClientManager, m, SUPPLIER.alp))'
 
       expect(idsOf(code, { options: { allowCalls: ['Number', 'instrumentHttpClient'] } })).toEqual([])
+
       expect(
         idsOf('new AlpConnector(instrumentHttpClient(make()))', { options: { allowCalls: ['instrumentHttpClient'] } }),
       ).toEqual(['inlineCall'])
@@ -350,6 +352,7 @@ describe('no-inline-constructor-args', () => {
           options,
         }),
       ).toEqual([])
+
       expect(idsOf('new X({ a: { b: f() } })', { options })).toEqual([])
     })
 
@@ -359,6 +362,7 @@ describe('no-inline-constructor-args', () => {
       expect(messagesOf('new X({ a: f(), ...makeDeps() })', { options })).toEqual([
         'Property `...` of argument 1 of `new X(…)` is built inline. Assign it to a named `const` and pass the name.',
       ])
+
       expect(idsOf('new X({ [key()]: dep })', { options })).toEqual(['inlineProperty'])
       expect(idsOf('new X({ [key]: f() })', { options })).toEqual([])
     })

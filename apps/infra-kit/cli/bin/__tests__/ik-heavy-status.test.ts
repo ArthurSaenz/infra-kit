@@ -17,6 +17,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.restoreAllMocks()
   for (const socket of sockets.splice(0)) socket.destroy()
+
   await Promise.all(
     servers.splice(0).map((server) => {
       return new Promise((resolve) => {
@@ -24,6 +25,7 @@ afterEach(async () => {
       })
     }),
   )
+
   removePool(pool)
 })
 
@@ -101,6 +103,7 @@ const statusWithHolder = async (
   const status = await statusOf(slotCount)
 
   if (hasHolder(status) || attemptsLeft <= 1) return status
+
   await new Promise((resolve) => {
     setTimeout(resolve, 50)
   })
@@ -124,11 +127,13 @@ describe('aC13: status', () => {
     expect(held).toMatchObject({ slot: expect.any(Number), pid: holder.pid, cwd: process.cwd() })
     expect(held!.cmd).toContain('setTimeout')
     expect(typeof held!.startedAt).toBe('number')
+
     expect(
       status.slots.find((slot) => {
         return slot.port === pool.portBase + 1
       })?.state,
     ).toBe('foreign')
+
     process.kill(holder.pid, 'SIGTERM')
     await holder.exited
   })
@@ -155,6 +160,7 @@ describe('aC13: the wait line', () => {
     await waitFor(() => {
       return holder.pid > 0
     })
+
     await new Promise((resolve) => {
       setTimeout(resolve, 700)
     })
@@ -176,7 +182,9 @@ describe('aC13: the wait line', () => {
     await waitFor(() => {
       return lines.length >= 1
     })
+
     clock += 61_000
+
     await new Promise((resolve) => {
       setTimeout(resolve, 800)
     })
@@ -213,13 +221,16 @@ describe('aC13: the wait line', () => {
     await waitFor(() => {
       return lines.length >= 1
     })
+
     expect(lines).toHaveLength(1)
     expect(lines[0]).toContain(lsof)
 
     clock += 61_000
+
     await waitFor(() => {
       return lines.length >= 2
     })
+
     expect(lines[1]).toContain(lsof)
 
     await Promise.all(
@@ -229,6 +240,7 @@ describe('aC13: the wait line', () => {
         })
       }),
     )
+
     for (const socket of sockets.splice(0)) socket.destroy()
     await expect(waiting).resolves.toBe(0)
   })

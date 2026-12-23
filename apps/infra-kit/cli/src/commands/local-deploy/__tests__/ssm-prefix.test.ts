@@ -96,6 +96,7 @@ describe('resolveProject without infra-kit.deploy.ts', () => {
     const silent = await repoWith({ 'deploy-a.sh': 'echo a\n' })
 
     expect(await resolveProject(agreeing, await discoverServices(agreeing))).toBe('hulyo')
+
     await expect(resolveProject(silent, await discoverServices(silent))).rejects.toThrow(
       /none of 1 deploy scripts reads/,
     )

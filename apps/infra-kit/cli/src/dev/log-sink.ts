@@ -411,6 +411,7 @@ export class DevLogSink {
 
     if (written + size > this.maxBytes) {
       this.capped.add(service)
+
       // One loud final line, naming the likely cause, into the service's OWN file (and counted against its
       // own budget). Per-service, so a chatty `client-ui.log` can never silence `runner.log`.
       this.writeRaw(

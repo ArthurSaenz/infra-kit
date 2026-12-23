@@ -144,6 +144,7 @@ describe('getInfraKitConfig', () => {
       const userGlobalDir = path.join(tmp, '.infra-kit')
 
       fs.mkdirSync(userGlobalDir, { recursive: true })
+
       fs.writeFileSync(
         path.join(userGlobalDir, 'infra-kit.json'),
         JSON.stringify({ worktrees: { openInGithubDesktop: false, openInOrca: true } }),
@@ -215,6 +216,7 @@ describe('getInfraKitConfig', () => {
       const userGlobalDir = path.join(tmp, '.infra-kit')
 
       fs.mkdirSync(userGlobalDir, { recursive: true })
+
       // Schema-failing content that must never be merged.
       fs.writeFileSync(
         path.join(userGlobalDir, 'infra-kit.example.jsonc'),
@@ -561,6 +563,7 @@ describe('schema validation', () => {
             protectedEnvs: 'allow',
           }),
         )
+
         writeLayerThree(tmp, '{}\n')
 
         expect((await getInfraKitConfig()).protectedEnvs).toBe('allow')
@@ -611,7 +614,9 @@ describe('schema validation', () => {
           path.join(tmp, 'infra-kit.json'),
           JSON.stringify({ envManagement: { provider: 'doppler', config: { name: 'p' } }, defaultEnv: 'dev' }),
         )
+
         writeLayer(path.join(tmp, '.infra-kit'), JSON.stringify({ defaultEnv: 'global' }))
+
         writeLayer(
           path.join(tmp, '.infra-kit', 'projects', path.basename(tmp)),
           JSON.stringify({ defaultEnv: 'roman' }),
@@ -627,6 +632,7 @@ describe('schema validation', () => {
           path.join(tmp, 'infra-kit.json'),
           JSON.stringify({ envManagement: { provider: 'doppler', config: { name: 'p' } }, defaultEnv: 'dev' }),
         )
+
         writeLayer(path.join(tmp, '.infra-kit', 'projects', path.basename(tmp)), '{}\n')
 
         expect((await getInfraKitConfig()).defaultEnv).toBe('dev')
@@ -804,6 +810,7 @@ describe('vendorSource', () => {
     const result = vendorSourceSchema.safeParse(copyWithPath(value))
 
     expect(result.success).toBe(false)
+
     expect(
       result.error?.issues.map((issue) => {
         return issue.message
@@ -853,6 +860,7 @@ describe('vendorSource', () => {
       await expect(getInfraKitConfig()).rejects.toThrow(
         /"vendorSource" is not allowed in .*\.infra-kit\/infra-kit\.json/,
       )
+
       await expect(getInfraKitConfig()).rejects.toThrow(/every repository on this machine a source/)
     })
   })
@@ -1034,6 +1042,7 @@ describe('$schema and configVersion', () => {
 
       expect(err).toBeInstanceOf(StructuredRefusalError)
       expect((err as StructuredRefusalError).exitCode).toBe(2)
+
       expect((err as StructuredRefusalError).structuredContent).toMatchObject({
         status: 'refused',
         reason: 'config-version-unsupported',

@@ -657,6 +657,7 @@ const runSideEffect = (config: FakeGhConfig, joined: string): void => {
     state.onCall = state.onCall?.filter((candidate) => {
       return candidate !== rule
     })
+
     writeJsonAtomic(config.statePath, state)
   }
 

@@ -21,6 +21,7 @@ beforeAll(async () => {
   // A child process cannot import the .ts source, so it imports the same module bundled.
   bundleDir = mkdtempSync(join(tmpdir(), 'ik-waitlog-bundle-'))
   bundledWaitLog = join(bundleDir, 'wait-log.mjs')
+
   await esbuild.build({
     entryPoints: [join(import.meta.dirname, '..', 'wait-log.ts')],
     bundle: true,
@@ -71,6 +72,7 @@ describe('appendWaitRecord', () => {
         return event
       }),
     ).toEqual(['start', 'end'])
+
     expect(
       records.every(({ ts }) => {
         return Number.isInteger(ts)
@@ -172,6 +174,7 @@ describe('appendWaitRecord', () => {
         { cliVersion: CLI_VERSION, env: { CLAUDE_HOOK_LOG_DIR: join(blocker, 'nested') } },
       )
     }).not.toThrow()
+
     expect(reported).toBe('claude-hooks: wait log not written (ENOTDIR)\n')
   })
 })
@@ -337,11 +340,14 @@ describe('the README wait-log query', () => {
       { event: 'start', id: 'new-1', repo: 'infra-kit', waitedMs: 5, lock: true },
       { cliVersion: CLI_VERSION, env },
     )
+
     appendWaitRecord({ event: 'end', id: 'new-1', outcome: 'blocked' }, { cliVersion: CLI_VERSION, env })
+
     appendWaitRecord(
       { event: 'start', id: 'new-2', repo: 'hulyo', waitedMs: 0, lock: false },
       { cliVersion: CLI_VERSION, env },
     )
+
     appendWaitRecord({ event: 'end', id: 'new-2', outcome: 'skipped' }, { cliVersion: CLI_VERSION, env })
 
     const oldRows = runQuery(oldOnly)
@@ -351,11 +357,13 @@ describe('the README wait-log query', () => {
       { repo: 'infra-kit', total: 1, outcomes: { ran: 1 } },
       { repo: 'starter', total: 1, outcomes: { killed: 1 } },
     ])
+
     expect(mixedRows).toEqual([
       { repo: 'hulyo', total: 1, outcomes: { skipped: 1 } },
       { repo: 'infra-kit', total: 2, outcomes: { blocked: 1, ran: 1 } },
       { repo: 'starter', total: 1, outcomes: { killed: 1 } },
     ])
+
     expect(new Set(shapeOf(mixedRows).map(String))).toEqual(new Set(shapeOf(oldRows).map(String)))
   })
 })

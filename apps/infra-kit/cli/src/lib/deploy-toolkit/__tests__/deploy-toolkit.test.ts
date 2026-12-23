@@ -99,6 +99,7 @@ describe('retry', () => {
         { attempts: 4, initialDelaySeconds: 20, maxDelaySeconds: 30 },
       ),
     ).rejects.toThrow('always failed after 4 attempts: nope')
+
     expect(sleeps).toEqual([10000, 15000, 15000])
   })
 })
@@ -182,6 +183,7 @@ describe('invokeLambdas', () => {
     expect(line(calls[0])).toMatch(
       /^aws lambda invoke --function-name a --region eu-west-1 --cli-binary-format raw-in-base64-out --payload \{"source":"aws.events"\} --cli-read-timeout 960 --cli-connect-timeout 60 \S+response\.json$/,
     )
+
     // No adaptive retries: a retried invoke would run a non-idempotent handler twice.
     expect(calls[0]?.env).not.toHaveProperty('AWS_MAX_ATTEMPTS')
   })
@@ -199,6 +201,7 @@ describe('invokeLambdas', () => {
     ).rejects.toThrow(
       /Lambda migrate \(\d+\.\ds\) failed: FunctionError=Unhandled; response: \{"errorMessage":"boom"\}/,
     )
+
     expect(invoked).toEqual(['migrate'])
   })
 
@@ -229,6 +232,7 @@ describe('invokeLambdas', () => {
     expect(invoked.slice(0, 2)).toEqual(['migrate', 'auth'])
     expect(invoked.slice(2, 4).sort()).toEqual(['flights', 'shows'])
     expect(invoked[4]).toBe('publish')
+
     expect(
       lines.filter((text) => {
         return text.startsWith('Warning:')
@@ -279,6 +283,7 @@ describe('deployLambdas', () => {
       'serverless deploy --stage arthur --force',
       'aws apigateway create-deployment --rest-api-id yiejco1cn6 --stage-name api',
     ])
+
     expect(calls[6]?.cwd).toBe(path.join(root, 'out', 'apps', 'api'))
     expect(seen).toEqual(['pre arthur true', 'post true'])
     await expect(fs.readdir(path.join(root, 'out', 'apps', 'api', 'node_modules'))).rejects.toThrow()
@@ -305,6 +310,7 @@ describe('deployLambdas', () => {
         return call.args[0] === 'apigateway'
       }),
     ).toHaveLength(3)
+
     expect(calls).toEqual([])
   })
 
@@ -318,6 +324,7 @@ describe('deployLambdas', () => {
         return call.args[0] === 'apigateway'
       }),
     ).toBe(false)
+
     await expect(
       toolkit.deployLambdas({
         stage: 'dev',
@@ -349,10 +356,12 @@ describe('deployStaticSite', () => {
 
     expect(line(calls[0])).toBe('pnpm add -g turbo@2.11.7')
     expect(line(calls[1])).toBe('turbo prune website-ui')
+
     expect(calls.slice(-2).map(line)).toEqual([
       'aws s3 sync ./dist/client s3://site-bucket/mfe --delete --only-show-errors',
       'aws cloudfront create-invalidation --distribution-id E123 --paths /*',
     ])
+
     expect(calls.at(-2)?.cwd).toBe(path.join(root, 'out', 'apps', 'api'))
   })
 
@@ -375,6 +384,7 @@ describe('deployStaticSite', () => {
       'aws s3 sync ./.output/public s3://docs-bucket --delete --only-show-errors',
       'aws cloudfront create-invalidation --distribution-id E123 --paths /*',
     ])
+
     expect(calls[0]?.cwd).toBe(root)
     expect(calls[1]?.cwd).toBe(root)
     expect(calls[2]?.cwd).toBe(path.join(root, 'packages', 'docs'))
@@ -474,10 +484,12 @@ describe('resolveApp', () => {
     await fs.writeFile(path.join(root, 'apps', 'api', 'package.json'), JSON.stringify({ name: 'backend-api' }))
 
     expect(await resolveApp(root, 'apps/api', {})).toEqual({ app: 'backend-api', appPath: 'apps/api' })
+
     expect(await resolveApp(root, 'apps/api', { app: 'mobile-app' })).toEqual({
       app: 'mobile-app',
       appPath: 'apps/api',
     })
+
     expect(await resolveApp(root, undefined, { app: 'x', appPath: 'apps/x' })).toEqual({ app: 'x', appPath: 'apps/x' })
   })
 

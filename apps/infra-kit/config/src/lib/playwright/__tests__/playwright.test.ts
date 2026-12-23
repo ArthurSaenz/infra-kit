@@ -62,6 +62,7 @@ describe('infraKitE2e — local', () => {
         gracefulShutdown: { signal: 'SIGTERM' },
       },
     })
+
     expect(setup.webServer?.wait.stdout.test(`${DEV_SERVING_MARKER} client`)).toBe(true)
   })
 
@@ -95,6 +96,7 @@ describe('infraKitE2e — cloud', () => {
       ignoreHTTPSErrors: false,
       webServer: undefined,
     })
+
     expect(env).toEqual({ INFRA_KIT_E2E: 'cloud', CLIENT_URL: 'https://www.hulyo.co.il' })
   })
 
@@ -142,6 +144,7 @@ describe('infraKitE2e — config errors', () => {
     const setup = await infraKitE2e({ dir: testsDir, env: {} })
 
     expect(setup).toMatchObject({ mode: 'local', deployedUrlEnv: undefined })
+
     await expect(
       infraKitE2e({ dir: testsDir, env: { INFRA_KIT_E2E: 'cloud', CLIENT_URL: 'https://dev.hulyo.co.il' } }),
     ).rejects.toThrow(/a cloud run needs .*client\/ui\/infra-kit\.config\.ts to declare `deployedUrlEnv`/)
@@ -151,6 +154,7 @@ describe('infraKitE2e — config errors', () => {
     fs.rmSync(path.join(root, 'apps/client/ui/infra-kit.config.ts'))
 
     expect((await infraKitE2e({ dir: testsDir, env: {} })).mode).toBe('local')
+
     await expect(infraKitE2e({ dir: testsDir, env: { INFRA_KIT_E2E: 'cloud' } })).rejects.toThrow(
       /to declare `deployedUrlEnv`/,
     )

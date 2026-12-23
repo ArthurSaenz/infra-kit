@@ -47,6 +47,7 @@ describe('buildOrcaSplitPlan', () => {
     const steps = buildOrcaSplitPlan(commands)
 
     expect(steps).toHaveLength(commands.length - 1)
+
     expect(
       steps.map((s) => {
         return s.command

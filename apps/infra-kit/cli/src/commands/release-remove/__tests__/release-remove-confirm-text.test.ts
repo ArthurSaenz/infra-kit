@@ -229,6 +229,7 @@ describe('release remove — the confirm site propagates its refusal with the pl
     expect(exitCode).toBe(2)
     expect(structuredContent.status).toBe('confirmation_required')
     expect(structuredContent.message).toContain(`#${String(PR_NUMBER)} (OPEN)`)
+
     expect(structuredContent.plan).toMatchObject({
       label: LABEL,
       pr: expect.objectContaining({ number: PR_NUMBER }),
@@ -236,6 +237,7 @@ describe('release remove — the confirm site propagates its refusal with the pl
       jiraAffectsCount: 3,
       skipJira: false,
     })
+
     // The plan is emitted to stdout under --json: no credential may ride along.
     expect(JSON.stringify(structuredContent.plan)).not.toContain('token')
     expect(Array.isArray(structuredContent.rerun)).toBe(true)

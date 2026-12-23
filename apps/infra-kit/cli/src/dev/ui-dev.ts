@@ -217,6 +217,7 @@ export const pumpLines = (
   }
 
   stream.setEncoding('utf-8')
+
   stream.on('data', (chunk: string) => {
     pending += chunk
 
@@ -234,12 +235,14 @@ export const pumpLines = (
       pending = ''
     }
   })
+
   stream.on('end', () => {
     if (pending === '') return
     opts.appendLog?.(`${pending}\n`)
     emit(pending)
     pending = ''
   })
+
   // A readable that emits `error` with no listener THROWS, taking the whole dev session down. The child's
   // lifecycle is already owned by `superviseChild`, so a read error (pty EIO, a pipe torn down mid-SIGKILL)
   // only needs recording, never escalation.

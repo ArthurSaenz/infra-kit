@@ -70,6 +70,7 @@ describe('migrateConfigFile', () => {
       notes: [expect.stringContaining('"ide"'), expect.any(String)],
       path: configPath,
     })
+
     expect(await fs.readFile(configPath, 'utf8')).toBe(`${JSON.stringify(CLEAN_AFTER, null, 2)}\n`)
   })
 
@@ -130,6 +131,7 @@ describe('migrateConfigFile', () => {
         expectedMtimeMs: mtimeMs,
       }),
     ).rejects.toBeInstanceOf(ConfigTextEditError)
+
     expect(await fs.readFile(configPath, 'utf8')).toBe(raw)
   })
 
@@ -244,6 +246,7 @@ describe('migrateConfigFile', () => {
         return outcome.status === 'fulfilled'
       }),
     ).toBe(true)
+
     // The loser (if any) is the stale-read guard, never a torn write.
     for (const outcome of settled) {
       if (outcome.status === 'rejected') expect(outcome.reason).toBeInstanceOf(ConfigFileChangedError)

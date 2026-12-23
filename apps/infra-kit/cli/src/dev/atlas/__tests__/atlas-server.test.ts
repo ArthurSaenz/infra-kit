@@ -64,6 +64,7 @@ const start = async (
         return 'unavailable'
       }),
   })
+
   runtime.setUis([repo.ui])
   await runtime.start()
 
@@ -315,9 +316,11 @@ describe('atlas server — keep-alive', () => {
     try {
       await new Promise<void>((resolve, reject) => {
         client.once('error', reject)
+
         client.on('data', (chunk: Buffer) => {
           if (chunk.toString('utf-8').startsWith('HTTP/1.1 200')) resolve()
         })
+
         client.write(
           `GET /__atlas/state.json HTTP/1.1\r\nHost: ${url.host}\r\n${ATLAS_TOKEN_HEADER}: ${endpoint.token}\r\n` +
             'Connection: keep-alive\r\n\r\n',

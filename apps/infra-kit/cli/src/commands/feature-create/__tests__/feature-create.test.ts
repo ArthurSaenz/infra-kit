@@ -159,6 +159,7 @@ describe('feature create — acting states', () => {
     const result = await featureCreate({ confirmedCommand: true, name: 'Checkout V2' })
 
     expect(writes()).toEqual([`git branch --no-track ${BRANCH} origin/dev`, `git push -u origin ${BRANCH}`])
+
     expect(result.structuredContent).toEqual({
       branch: BRANCH,
       base: 'dev',
@@ -269,11 +270,13 @@ describe('feature create — refusals (exit 2, nothing written)', () => {
     const error = await refusalOf(featureCreate({ confirmedCommand: true, name: 'abc-12 case' }))
 
     expect(error.exitCode).toBe(2)
+
     expect(error.structuredContent).toMatchObject({
       status: 'refused',
       reason: 'case_collision',
       conflicts: ['feature/ABC-12-case', 'origin/feature/Abc-12-Case'],
     })
+
     expect(writes()).toEqual([])
   })
 
@@ -283,9 +286,11 @@ describe('feature create — refusals (exit 2, nothing written)', () => {
 
     expect(pushed.exitCode).toBe(2)
     expect(pushed.structuredContent.status).toBe('confirmation_required')
+
     expect(pushed.structuredContent.message).toContain(
       `${BRANCH}: new branch from origin/dev, then pushed to origin (git push -u origin ${BRANCH})`,
     )
+
     expect(local.structuredContent.message).toContain(`${BRANCH}: new branch from origin/dev, local only (--no-push)`)
     expect(writes()).toEqual([])
   })
@@ -321,6 +326,7 @@ describe('feature create — refusals (exit 2, nothing written)', () => {
     await expect(featureCreate({ confirmedCommand: true, name: 'checkout v2', base: '9.9.9' })).rejects.toThrow(
       /origin\/release\/v9\.9\.9 not found/,
     )
+
     expect(writes()).toEqual([])
   })
 })

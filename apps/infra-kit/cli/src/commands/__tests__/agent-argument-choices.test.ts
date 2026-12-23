@@ -140,6 +140,7 @@ beforeEach(() => {
   commandEcho.reset()
   agentMode.source = 'flag'
   vi.mocked(getProjectRoot).mockResolvedValue(repo)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
     {
       branch: 'release/v1.2.5',
@@ -152,11 +153,14 @@ beforeEach(() => {
       dualBase: false,
     },
   ])
+
   vi.mocked(getJiraDescriptions).mockResolvedValue(new Map([['v1.2.5', 'checkout']]))
+
   vi.mocked(listProjectEnvs).mockResolvedValue([
     { env: 'dev', source: 'gh-workflow' },
     { env: 'arthur', source: 'token-only' },
   ])
+
   vi.mocked(readTokenStore).mockResolvedValue({ version: 1, envs: { dev: 'dp.st.dev.xxxx' } })
   vi.mocked(loadExistingVersions).mockResolvedValue([[1, 2, 4]])
 })
@@ -199,6 +203,7 @@ describe('argument_required + choices at the form-backed guards', () => {
       choices: await expectedChoices(envLoadMcpTool.formProvider, {}),
       agentMode: 'flag',
     })
+
     expect(error.exitCode).toBe(2)
   })
 
@@ -222,6 +227,7 @@ describe('argument_required + choices at the form-backed guards', () => {
       choices: await expectedChoices(releaseRemoveMcpTool.formProvider, {}),
       agentMode: 'flag',
     })
+
     expect(JSON.stringify(error.structuredContent.choices)).toContain('1.2.5 [regular] — checkout')
   })
 
@@ -234,6 +240,7 @@ describe('argument_required + choices at the form-backed guards', () => {
       choices: await expectedChoices(releaseRenameMcpTool.formProvider, {}),
       agentMode: 'flag',
     })
+
     expect(JSON.stringify(error.structuredContent.choices)).toContain('1.2.5 [regular] — checkout')
   })
 
@@ -258,6 +265,7 @@ describe('argument_required + choices at the form-backed guards', () => {
 
     // The form re-offers `version` (editable) — the named argument must still be the one omitted.
     expect(Object.keys(choices.properties)).toEqual(['version', 'env', 'services'])
+
     expect(error.structuredContent).toEqual({
       status: 'argument_required',
       argument: 'env',

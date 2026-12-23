@@ -223,6 +223,7 @@ describe('validatePackage', () => {
     const result = await validatePackage(dir)
 
     expect(result.passed).toBe(false)
+
     // The rules are unknown, so scripts/files/turbo are skipped — but `agent-guidance` reads
     // CLAUDE.md rather than the rules, so it sits outside that branch and still reports.
     expect(
@@ -230,6 +231,7 @@ describe('validatePackage', () => {
         return check.name
       }),
     ).toEqual(['infra-kit.config.ts', 'agent-guidance'])
+
     expect(result.checks[0]).toMatchObject({ name: 'infra-kit.config.ts', status: 'fail' })
   })
 })
@@ -250,6 +252,7 @@ describe('validatePackage — agent-guidance wiring', () => {
     const result = await validatePackage(dir)
 
     expect(result.passed).toBe(true)
+
     expect(result.checks).toContainEqual(
       expect.objectContaining({
         name: 'agent-guidance',
@@ -308,6 +311,7 @@ describe('validatePackage — agent-guidance wiring', () => {
     })
 
     expect(result.passed).toBe(true)
+
     expect(result.checks).toContainEqual(
       expect.objectContaining({
         name: 'agent-guidance',
@@ -343,6 +347,7 @@ export default defineConfig({
     const dir = path.join(root, 'apps/client/tests')
 
     fs.mkdirSync(dir, { recursive: true })
+
     writePackage(dir, {
       packageJson: { name: 'e2e-client', type: 'module', scripts: { ...E2E_SCRIPTS } },
       config: 'export default { requiredScripts: [], requiredFiles: [] }',
@@ -360,6 +365,7 @@ export default defineConfig({
     const dir = path.join(root, 'apps/client/ui')
 
     fs.mkdirSync(dir, { recursive: true })
+
     writePackage(dir, {
       packageJson: { name: 'website-ui', private: true, type: 'module' },
       config: 'export default { requiredScripts: [], requiredFiles: [] }',
@@ -381,6 +387,7 @@ export default defineConfig({
     const dir = path.join(root, 'apps/client/tests')
 
     fs.mkdirSync(dir, { recursive: true })
+
     writePackage(dir, {
       packageJson: {
         name: 'e2e-client',
@@ -398,6 +405,7 @@ export default defineConfig({
     })
 
     expect(result.passed).toBe(false)
+
     expect(
       failed.map((check) => {
         return check.name
@@ -418,6 +426,7 @@ export default defineConfig({
     const staticConfig = E2E_CONFIG.replace('const e2e = await infraKitE2e({ dir: import.meta.dirname })\n', '')
 
     fs.mkdirSync(dir, { recursive: true })
+
     writePackage(dir, {
       packageJson: { name: 'e2e-client', type: 'module', scripts: { ...E2E_SCRIPTS } },
       config: "export default { requiredScripts: [], requiredFiles: [], e2e: { server: 'static' } }",

@@ -33,8 +33,10 @@ const writeFixture = async () => {
     'node_modules/cjs-dep/package.json',
     JSON.stringify({ name: 'cjs-dep', version: '1.0.0', main: 'index.js' }),
   )
+
   await write('node_modules/cjs-dep/index.js', "const os = require('node:os')\nmodule.exports = { eol: os.EOL }\n")
   await write('src/controllers_server/greet.ts', "export const greet = (): string => 'hello'\n")
+
   await write(
     'src/controllers_server/server.ts',
     [

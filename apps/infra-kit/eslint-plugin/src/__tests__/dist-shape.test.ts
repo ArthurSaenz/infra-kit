@@ -24,6 +24,7 @@ let metafile: esbuild.Metafile | undefined
 
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'eslint-plugin-dist-shape-'))
+
   ;({ metafile } = await esbuild.build({ ...buildOptions, outdir: outDir, metafile: true }))
   emitDeclarations(outDir)
 }, 120_000)
@@ -60,6 +61,7 @@ describe('dist/index.js shape', () => {
     const bundle = readFileSync(join(outDir, 'index.js'), 'utf8')
 
     expect(bundle).toContain('detectPackageType')
+
     // The workspace link is realpath'd by esbuild, so the input is keyed by the config package's
     // dist path (`../config/dist/package-type.js`), not by its package name.
     expect(

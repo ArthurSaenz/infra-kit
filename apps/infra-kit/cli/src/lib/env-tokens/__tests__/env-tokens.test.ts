@@ -266,6 +266,7 @@ describe('setToken / removeToken', () => {
     await expect(readTokenStore()).resolves.toEqual(
       storeFor({ arthur: 'dp.st.arthur.handwritten', dev: 'dp.st.dev.xxxx' }),
     )
+
     expect(modeOf(storePath)).toBe('600')
   })
 })

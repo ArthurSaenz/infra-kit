@@ -144,6 +144,7 @@ beforeEach(() => {
   vi.mocked(fs.realpath).mockImplementation(((path: string) => {
     return Promise.resolve(path)
   }) as unknown as typeof fs.realpath)
+
   vi.mocked(fs.rm).mockResolvedValue(undefined)
   vi.mocked(fs.readdir).mockRejectedValue(enoent())
   registeredPaths()
@@ -183,6 +184,7 @@ describe('removeWorktrees — happy path and scaffold invariants', () => {
         return command.includes('rm -rf')
       }),
     ).toBe(false)
+
     expect(
       commands.some((command) => {
         return command.includes('rmdir')
@@ -354,6 +356,7 @@ describe('removeWorktrees — a rejected `git worktree remove`', () => {
     registeredPaths(`/private${BRANCH_PATH}`)
     rejectRemoveOf(BRANCH_PATH)
     leftover(['.omc'], ['state'])
+
     vi.mocked(fs.realpath).mockImplementation(((path: string) => {
       return Promise.resolve(path.startsWith('/private') ? path : `/private${path}`)
     }) as unknown as typeof fs.realpath)

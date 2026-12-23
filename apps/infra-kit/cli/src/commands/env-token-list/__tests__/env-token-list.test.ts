@@ -114,6 +114,7 @@ describe('env-token-list — redacted output only', () => {
 
     expect(result.structuredContent.tokens[1]).toMatchObject({ env: 'prod', config: 'prod_observability' })
     expect(printed()).toMatch(/prod\s+store\s+\*{4}2222\s+yes\s+prod_observability/)
+
     expect(
       shellCalls.map((call) => {
         return call.args.at(-1)
@@ -134,6 +135,7 @@ describe('env-token-list — redacted output only', () => {
     expect(JSON.stringify(result.structuredContent)).not.toContain(DEV_TOKEN)
 
     expect(result.structuredContent.tokens).toHaveLength(4)
+
     expect(result.structuredContent.tokens[0]).toMatchObject({
       env: 'dev',
       source: 'store',

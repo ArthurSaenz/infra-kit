@@ -30,6 +30,7 @@ describe('buildFeatureBranchName', () => {
     expect(() => {
       return buildFeatureBranchName({ name: 'Привіт' })
     }).toThrow(OperationError)
+
     expect(() => {
       return buildFeatureBranchName({ name: 'Привіт' })
     }).toThrow(/no Latin letters or digits/)

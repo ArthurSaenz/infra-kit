@@ -232,9 +232,11 @@ const discardResolution = async (cwd: string, branch: string, worktreePath: stri
   await git(cwd, ['worktree', 'remove', '--force', worktreePath]).catch(() => {
     return fs.rm(worktreePath, { recursive: true, force: true })
   })
+
   await fs.rm(await recordPath(cwd, branch), { force: true }).catch(() => {
     return undefined
   })
+
   await git(cwd, ['worktree', 'prune']).catch(() => {
     return undefined
   })

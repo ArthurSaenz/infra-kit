@@ -79,9 +79,11 @@ describe('parseBranchName', () => {
     expect(() => {
       return parseBranchName('')
     }).not.toThrow()
+
     expect(() => {
       return parseBranchName('!!!')
     }).not.toThrow()
+
     expect(parseBranchName('')).toBeNull()
   })
 })
@@ -97,9 +99,11 @@ describe('parseReleaseRef', () => {
     expect(() => {
       return parseReleaseRef('release/Bad_Name')
     }).toThrow(InvalidReleaseRefError)
+
     expect(() => {
       return parseReleaseRef('release/v1.2')
     }).toThrow(InvalidReleaseRefError)
+
     expect(() => {
       return parseReleaseRef('release/main')
     }).toThrow(InvalidReleaseRefError)
@@ -122,9 +126,11 @@ describe('parseReleaseRef', () => {
     expect(() => {
       return parseReleaseRef('1.64.0@2026-10-28')
     }).toThrow(InvalidReleaseRefError)
+
     expect(() => {
       return parseReleaseRef('1.64.0@2026-10-28')
     }).toThrow(/`@date` suffix belongs to `release create`.*`--release-date` on `release edit`/)
+
     // The hint is for the spec shape only — an ordinary bad name keeps its plain reason.
     expect(() => {
       return parseReleaseRef('Bad_Name')
@@ -135,6 +141,7 @@ describe('parseReleaseRef', () => {
     expect(() => {
       return parseReleaseRef('next')
     }).toThrow(InvalidReleaseRefError)
+
     expect(() => {
       return parseReleaseRef('next')
     }).toThrow(/computeNextVersion/)
@@ -144,6 +151,7 @@ describe('parseReleaseRef', () => {
     expect(() => {
       return parseReleaseRef('Bad_Name')
     }).toThrow(InvalidReleaseRefError)
+
     expect(() => {
       return parseReleaseRef('main')
     }).toThrow(InvalidReleaseRefError)
@@ -160,12 +168,15 @@ describe('validateName', () => {
     expect(() => {
       return validateName('a')
     }).not.toThrow()
+
     expect(() => {
       return validateName('a-b-c')
     }).not.toThrow()
+
     expect(() => {
       return validateName('1-2-3')
     }).not.toThrow()
+
     expect(() => {
       return validateName('checkout-redesign')
     }).not.toThrow()
@@ -175,15 +186,19 @@ describe('validateName', () => {
     expect(() => {
       return validateName('-a')
     }).toThrow(InvalidReleaseNameError)
+
     expect(() => {
       return validateName('a-')
     }).toThrow(InvalidReleaseNameError)
+
     expect(() => {
       return validateName('a--b')
     }).toThrow(InvalidReleaseNameError)
+
     expect(() => {
       return validateName('A-b')
     }).toThrow(InvalidReleaseNameError)
+
     expect(() => {
       return validateName('a_b')
     }).toThrow(InvalidReleaseNameError)
@@ -207,6 +222,7 @@ describe('validateName', () => {
     expect(() => {
       return validateName('a'.repeat(50))
     }).not.toThrow()
+
     expect(() => {
       return validateName('a'.repeat(51))
     }).toThrow(InvalidReleaseNameError)
@@ -216,6 +232,7 @@ describe('validateName', () => {
     expect(() => {
       return validateName('1.2.3')
     }).toThrow(InvalidReleaseNameError)
+
     expect(() => {
       return validateName('v1.2.3')
     }).toThrow(InvalidReleaseNameError)

@@ -9,6 +9,7 @@ describe('renameTopLevelKey', () => {
     const { changed, result } = migration.apply({ a: 1, old: { x: true }, b: 2 })
 
     expect(changed).toBe(true)
+
     expect(Object.entries(result)).toEqual([
       ['a', 1],
       ['renamed', { x: true }],

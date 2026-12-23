@@ -65,9 +65,11 @@ const printFactoryConfig = async (): Promise<void> => {
   logger.info(
     `workspaceDir:   ${workspaceDir}   (resolved: ${resolvedWorkspace})   ${workspaceExists ? '[✓ exists]' : '[ ] not found'}`,
   )
+
   logger.info(
     `Source:         ${sourceExists ? '[✓]' : '[ ]'} ${source}   ${tildify(sourcePath)}${sourceExists ? '' : '   (not found — clone it)'}`,
   )
+
   logger.info('Targets:')
 
   let allReachable = workspaceExists && sourceExists
@@ -114,6 +116,7 @@ const initFactoryConfig = async (cwd?: string): Promise<void> => {
   }
 
   logger.info(`  Edit \`workspaceDir\` (placeholder: ${PLACEHOLDER_WORKSPACE_DIR}) to point at where your repos live.`)
+
   logger.info(
     `  \`source\` is seeded with ${path.basename(sourceRoot)} (this repo); change it if the source is another repo.`,
   )

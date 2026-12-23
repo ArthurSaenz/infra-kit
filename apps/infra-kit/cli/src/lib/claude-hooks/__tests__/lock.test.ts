@@ -38,6 +38,7 @@ beforeAll(async () => {
   // A child process cannot import the .ts source, so it imports the same module bundled.
   bundleDir = mkdtempSync(join(tmpdir(), 'ik-lock-bundle-'))
   bundledLock = join(bundleDir, 'lock.mjs')
+
   await esbuild.build({
     entryPoints: [join(import.meta.dirname, '..', 'lock.ts')],
     bundle: true,
@@ -125,6 +126,7 @@ describe('basic mutual exclusion', () => {
     const waited = Date.now() - startedAt
 
     expect(contender, 'a healthy holder must not be displaced').toBeNull()
+
     expect(
       waited,
       `asked for 400ms, gave up after ${waited}ms — something is capping the wait again`,
@@ -135,6 +137,7 @@ describe('basic mutual exclusion', () => {
 
   it('staleMs is required — the module refuses to carry a default', () => {
     makeLockDir()
+
     // A shared default lets a 90s value reach a 600s site, declaring a healthy run stale.
     expect(() => {
       return acquireLock(dir, { waitMs: 0, env: NO_ENV } as unknown as AcquireOptions)
@@ -291,6 +294,7 @@ describe('the steal path', () => {
         child.stdout.on('data', (chunk: Buffer) => {
           stdout += chunk.toString('utf8')
         })
+
         child.on('close', () => {
           resolvePromise(stdout)
         })
@@ -414,6 +418,7 @@ describe('the steal path', () => {
     // A FILE where `node_modules` belongs, so the mkdir fails first — ENOTDIR, not ENOENT. Either
     // way acquire THROWS rather than returning null, so a broken path cannot look like a busy lock.
     writeFileSync(join(dir, 'node_modules'), 'not a directory')
+
     expect(() => {
       return acquire(dir, { waitMs: 0, staleMs: 60_000 })
     }).toThrow(expect.objectContaining({ code: 'ENOTDIR' }))
@@ -514,6 +519,7 @@ describe('seam floors', () => {
 
   it('an option value is not floored, and an unset or garbage seam leaves it alone', () => {
     expect(resolveLockTimings({ waitMs: 0, staleMs: 500, env: {} })).toEqual({ waitMs: 0, staleMs: 500, pollMs: 50 })
+
     expect(
       resolveLockTimings({
         waitMs: 0,

@@ -144,6 +144,7 @@ const quitWith = async (key: string): Promise<number | null> => {
       // The footer hint means the palette mounted, so raw mode is armed.
       if (!armed && output.includes('Enter run')) {
         armed = true
+
         // One beat of slack: the frame flushes a tick before Ink finishes arming stdin.
         setTimeout(() => {
           child.stdin.write(key)

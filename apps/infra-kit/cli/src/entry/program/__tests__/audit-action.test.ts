@@ -122,6 +122,7 @@ describe('audit action — --design requires --fix', () => {
 
     expect(auditMock).not.toHaveBeenCalled()
     expect(process.exitCode).toBe(1)
+
     expect(errorSpy).toHaveBeenCalledWith(
       '--design requires --fix (it scaffolds DESIGN.md; there is nothing to scaffold without a fix run)',
     )

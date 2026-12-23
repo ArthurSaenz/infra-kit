@@ -82,6 +82,7 @@ describe('renderDeployWorkflows', () => {
       'mobile',
       'media',
     ])
+
     expect(inputs.environment).toMatchObject({ default: 'arthur', options: ['dev', 'arthur', 'stage'] })
     expect(Object.keys(all.parsed.on.workflow_dispatch.inputs)).toEqual(['environment', 'skip_terraform_deploy'])
   })
@@ -110,6 +111,7 @@ describe('renderDeployWorkflows', () => {
     expect(selected.parsed.jobs['deploy-docs-fe']!.if).toContain(
       `contains(fromJSON('["dev","arthur"]'), inputs.environment)`,
     )
+
     expect(selected.parsed.jobs['deploy-mobile']!.if).toContain(`contains(fromJSON('["dev"]'), inputs.environment)`)
     expect(selected.parsed.jobs['deploy-client-be']!.if).not.toContain('fromJSON')
     expect(selected.parsed.on.workflow_dispatch.inputs.mobile).toMatchObject({ type: 'boolean' })
@@ -131,6 +133,7 @@ describe('renderDeployWorkflows', () => {
     const job = selected.parsed.jobs['deploy-client-fe']!
 
     expect(job.uses).toBe(SHARED_DEPLOY_JOB)
+
     expect(job.with).toEqual({
       environment: '${{ inputs.environment }}',
       ref: '${{ github.ref }}',
@@ -139,10 +142,12 @@ describe('renderDeployWorkflows', () => {
       'infra-kit-version': packageJson.version,
       runner: 'macos-14',
     })
+
     expect(job.secrets).toMatchObject({
       'aws-region': "${{ secrets[format('{0}_AWS_REGION', inputs.environment)] }}",
       'extra-env': 'MONITORING_IP=${{ secrets.MONITORING_IP }}\nTOKEN_FLUX_DB=${{ secrets.TOKEN_FLUX_DB }}\n',
     })
+
     expect(selected.parsed.jobs['deploy-client-be']!.with).not.toHaveProperty('runner')
   })
 
@@ -171,6 +176,7 @@ describe('renderDeployWorkflows', () => {
     const web = selected.parsed.jobs['deploy-tours-be']!
 
     expect(web.uses).toBe(SHARED_DEPLOY_JOB)
+
     expect({ ...web, with: { ...web.with, service: 'client-be' } }).toEqual({
       ...api,
       if: api.if?.replaceAll('client-be', 'tours-be'),
@@ -206,6 +212,7 @@ describe('renderDeployWorkflows', () => {
     const notify = all.parsed.jobs['notify-success']!
 
     expect(notify.needs).toEqual(['deploy-client-be', 'deploy-client-fe', 'deploy-docs-fe', 'deploy-mobile'])
+
     expect(notify.if).toBe(
       "${{ !cancelled() && contains(needs.*.result, 'success') && !contains(needs.*.result, 'failure') }}",
     )
@@ -216,9 +223,11 @@ describe('renderDeployWorkflows', () => {
 
     expect(Object.keys(selected.parsed.on.workflow_dispatch.inputs)).toEqual(['environment', 'client-be'])
     expect(selected.parsed.jobs['deploy-client-be']!.needs).toEqual(['install-deps'])
+
     expect(selected.parsed.jobs['deploy-client-be']!.if).toBe(
       "${{ inputs.client-be && !cancelled() && needs.install-deps.result == 'success' }}",
     )
+
     expect(selected.content).not.toContain('skip TF')
   })
 
@@ -231,12 +240,14 @@ describe('renderDeployWorkflows', () => {
     expect(publish.if).toContain(`needs.terraform-apply-initUser.result == 'skipped'`)
     expect(publish.if).not.toContain('skip_terraform_deploy')
     expect(publish).toMatchObject({ uses: './.github/workflows/_publish-layer-jobs.yml', secrets: 'inherit' })
+
     expect(service.needs).toEqual([
       'install-deps',
       'terraform-apply-initUser',
       'terraform-apply-infrastructure',
       'publish-layer',
     ])
+
     expect(service.if).toContain(`needs.publish-layer.result == 'success'`)
     expect(all.parsed.jobs['deploy-client-be']!.needs).toContain('publish-layer')
     expect(all.parsed.jobs['notify-success']!.needs).not.toContain('publish-layer')
@@ -252,6 +263,7 @@ describe('renderDeployWorkflows', () => {
     expect(selected.parsed.jobs['publish-layer']).not.toHaveProperty('needs')
     expect(selected.parsed.jobs['publish-layer']).not.toHaveProperty('if')
     expect(selected.parsed.jobs['deploy-client-be']!.needs).toEqual(['install-deps', 'publish-layer'])
+
     expect(selected.parsed.jobs['deploy-client-be']!.if).toBe(
       "${{ inputs.client-be && !cancelled() && needs.install-deps.result == 'success' && needs.publish-layer.result == 'success' }}",
     )
@@ -400,6 +412,7 @@ describe('renderDeployWorkflows', () => {
         'backoffice-be',
         'client-fe',
       ])
+
       expect(step.if).toMatch(/^\$\{\{ \(inputs\.client-be \|\| inputs\.backoffice-be\) && !cancelled\(\)/)
       expect(selected.parsed['run-name']).not.toContain('db-migrate')
       expect(all.parsed.jobs['deploy-db-migrate']!.if).not.toContain('inputs.')
@@ -446,10 +459,12 @@ describe('renderDeployWorkflows', () => {
       expect(job.uses).toBe(SHARED_DEPLOY_JOB)
       expect(job.with).toMatchObject({ 'doppler-project': 'nomadream' })
       expect(job.with).not.toHaveProperty('doppler-identity-id')
+
       expect(job.secrets).toMatchObject({
         ...AWS_SECRETS,
         'doppler-token': "${{ secrets[format('{0}_DOPPLER_TOKEN', inputs.environment)] }}",
       })
+
       expect(job.permissions).toBeUndefined()
       expect(render().selected.parsed.jobs['deploy-client-be']!.with).not.toHaveProperty('doppler-project')
     })
@@ -479,10 +494,12 @@ describe('renderDeployWorkflows', () => {
             const job = workflow.parsed.jobs[name]!
 
             expect(job.uses).toBe(SHARED_DEPLOY_OIDC_JOB)
+
             expect(job.with).toMatchObject({
               'doppler-project': 'hulyo',
               'doppler-identity-id': '${{ fromJSON(\'{"dev":"id-nonprod","prod":"id-prod"}\')[inputs.environment] }}',
             })
+
             expect(job.secrets).toMatchObject(AWS_SECRETS)
             expect(job.secrets).not.toHaveProperty('doppler-token')
           }
@@ -512,6 +529,7 @@ describe('renderDeployWorkflows', () => {
               'notify-success',
             ]),
           )
+
           expect(workflow.parsed.permissions).toEqual({ contents: 'read' })
         }
       })

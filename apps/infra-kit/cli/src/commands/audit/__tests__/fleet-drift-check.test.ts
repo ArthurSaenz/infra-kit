@@ -116,11 +116,14 @@ describe('checkFleetDrift --fix', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-drift-'))
 
     tmpDirs.push(root)
+
     fs.writeFileSync(
       path.join(root, 'pnpm-workspace.yaml'),
       "packages:\n  - apps/*\ncatalog:\n  '@slip-stream-kit/config': ^0.34.0\n",
     )
+
     writeJson(path.join(root, 'package.json'), { name: 'root', devDependencies: { 'infra-kit': '0.13.0' } })
+
     writeJson(path.join(root, 'apps/a/package.json'), {
       name: 'a',
       dependencies: { '@slip-stream-kit/config': '^0.34.0', zod: '^4.0.0' },
@@ -149,10 +152,12 @@ describe('checkFleetDrift --fix', () => {
     expect(rewritten).toEqual([path.join('apps', 'a', 'package.json')])
     expect(unpinned).toEqual(['package.json'])
     expect(names(checks)).toEqual(['dependency-drift'])
+
     expect(JSON.parse(fs.readFileSync(path.join(root, 'apps/a/package.json'), 'utf-8'))).toEqual({
       name: 'a',
       dependencies: { '@slip-stream-kit/config': 'catalog:', zod: '^4.0.0' },
     })
+
     expect(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf-8'))).toEqual({ name: 'root' })
   })
 

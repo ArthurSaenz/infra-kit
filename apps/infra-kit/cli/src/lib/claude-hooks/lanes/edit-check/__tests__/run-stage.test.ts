@@ -54,6 +54,7 @@ describe('runStage', () => {
 
     try {
       expect(resolveBin(pkg.pkgDir, 'no-such-tool-for-fixture')).toBeNull()
+
       expect(runStage('no-such-tool-for-fixture', [], { cwd: pkg.pkgDir, timeout: 1000 })).toMatchObject({
         missing: true,
         timedOut: false,
@@ -70,6 +71,7 @@ describe('runStage', () => {
 
     try {
       writeFileSync(join(pkg.pkgDir, 'node_modules', '.bin', 'probe'), '#!/bin/sh\n', { mode: 0o644 })
+
       expect(runStage('probe', [], { cwd: pkg.pkgDir, timeout: 1000 })).toMatchObject({
         missing: false,
         timedOut: false,
@@ -95,6 +97,7 @@ describe('process containment', () => {
         sleeper,
         `require('node:fs').appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n');\nsetTimeout(() => {}, 120000);\n`,
       )
+
       // A TWO-PROCESS SHIM, because real `.bin` entries are `/bin/sh` cmd-shims: a bare node fake
       // would pass whether or not the shim `exec`s, which is the mechanism under test.
       writeFileSync(
@@ -150,6 +153,7 @@ describe('process containment', () => {
         await waitFor(() => {
           return project.pids().length > 0
         }, 10_000)
+
         expect(project.pids(), 'precondition: qa is running').toHaveLength(1)
         // Precondition for the shim shape: after `exec`, the pid we signal IS the node process.
         // eslint-disable-next-line sonarjs/no-os-command-from-path -- `ps` is /bin on macOS, /usr/bin on Linux
@@ -163,6 +167,7 @@ describe('process containment', () => {
 
         expect(res.status).toBe(0)
         expect(hasLiveProcess(qaPid!), 'qa must not outlive the gate').toBe(false)
+
         // The whole group: kill(-pgid, 0) is ESRCH once no member is left.
         expect(() => {
           return process.kill(-qaPid!, 0)
@@ -175,6 +180,7 @@ describe('process containment', () => {
             return event === 'end'
           }),
         ).toMatchObject({ outcome: 'interrupted', impl: 'cli' })
+
         expect(
           records.find(({ event }) => {
             return event === 'start'

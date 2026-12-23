@@ -18,6 +18,7 @@ const collect = (chunks: readonly string[]): Promise<string[]> => {
     stream.on('end', () => {
       resolve(lines)
     })
+
     stream.resume()
   })
 }

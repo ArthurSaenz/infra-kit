@@ -90,6 +90,7 @@ describe('pickReleaseBranches for feature branches', () => {
     await expect(pickReleaseBranches(items, { argument: 'feature' })).rejects.toMatchObject({
       structuredContent: { status: 'argument_required', argument: 'feature' },
     })
+
     expect(runBranchMultiPicker).not.toHaveBeenCalled()
   })
 })
@@ -150,16 +151,19 @@ describe('release-picker — argument_required for an agent, with NO choices', (
 
     expect(single).toBeInstanceOf(StructuredRefusalError)
     expect(multi).toBeInstanceOf(StructuredRefusalError)
+
     expect((single as StructuredRefusalError).structuredContent).toEqual({
       status: 'argument_required',
       argument: 'version',
       agentMode: source,
     })
+
     expect((multi as StructuredRefusalError).structuredContent).toEqual({
       status: 'argument_required',
       argument: 'versions',
       agentMode: source,
     })
+
     expect((single as StructuredRefusalError).exitCode).toBe(2)
     expect(runBranchPicker).not.toHaveBeenCalled()
     expect(runBranchMultiPicker).not.toHaveBeenCalled()

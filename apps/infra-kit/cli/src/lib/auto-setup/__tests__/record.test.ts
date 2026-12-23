@@ -33,6 +33,7 @@ describe('autoSetupDue', () => {
 
   it('is not owed again for a version that finished, attention included', () => {
     expect(autoSetupDue(record(), '0.19.0', LATER)).toBe(false)
+
     expect(autoSetupDue(record({ runs: [{ root: '/p', status: 'attention', notes: ['x'] }] }), '0.19.0', LATER)).toBe(
       false,
     )
@@ -66,11 +67,13 @@ describe('readAutoSetupRecord', () => {
         throw new Error('ENOENT')
       }),
     ).toBeNull()
+
     expect(
       readAutoSetupRecord(() => {
         return '{not json'
       }),
     ).toBeNull()
+
     expect(
       readAutoSetupRecord(() => {
         return JSON.stringify({ ...record(), runs: [{ root: null, status: 'exploded', notes: [] }] })
@@ -84,6 +87,7 @@ describe('readAutoSetupRecord', () => {
         return JSON.stringify(record())
       }),
     ).toEqual(record())
+
     expect(
       readAutoSetupRecord(() => {
         return JSON.stringify(record({ finishedMs: null, runs: [] }))
@@ -99,11 +103,13 @@ describe('readNotifiedMarker', () => {
         return '1770000001000\n'
       }),
     ).toBe(1_770_000_001_000)
+
     expect(
       readNotifiedMarker(() => {
         throw new Error('ENOENT')
       }),
     ).toBeNull()
+
     expect(
       readNotifiedMarker(() => {
         return 'garbage'

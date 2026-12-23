@@ -96,6 +96,7 @@ describe('listFeatureBranches', () => {
         return row.branch
       }),
     ).toEqual(['feature/new', 'feature/mid', 'feature/old'])
+
     expect(rows[0]?.committedAt.toISOString()).toBe('2026-06-01T00:00:00.000Z')
   })
 

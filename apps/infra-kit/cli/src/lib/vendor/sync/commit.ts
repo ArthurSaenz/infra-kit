@@ -46,6 +46,7 @@ export const commitSyncedPaths = async (
 
   try {
     await runGit(targetRoot, ['--literal-pathspecs', 'add', '-A', ...fromStdin], { input: pathspecs })
+
     await runGit(targetRoot, ['--literal-pathspecs', 'commit', '--only', '-m', message, ...fromStdin], {
       input: pathspecs,
     })

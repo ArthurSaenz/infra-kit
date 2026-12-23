@@ -56,10 +56,12 @@ const makeGraph = (): { appEntry: string; root: string; sharedDir: string; share
 
   fs.mkdirSync(sharedDir, { recursive: true })
   fs.mkdirSync(path.join(app, 'node_modules', '@pkg'), { recursive: true })
+
   fs.writeFileSync(
     path.join(sharedDir, 'package.json'),
     JSON.stringify({ name: '@pkg/shared', type: 'module', main: 'index.js' }),
   )
+
   fs.writeFileSync(path.join(sharedDir, 'index.js'), 'export const v = 1\n')
   fs.symlinkSync(sharedDir, path.join(app, 'node_modules', '@pkg', 'shared'), 'dir')
   fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({ name: 'appx-api', type: 'module' }))
@@ -178,10 +180,12 @@ console.log(JSON.stringify({ bustedSelf: handle.bustedUnder(${JSON.stringify(dir
     const vendorDir = path.join(root, 'apps', 'appx', 'api', 'node_modules', 'left-pad')
 
     fs.mkdirSync(vendorDir, { recursive: true })
+
     fs.writeFileSync(
       path.join(vendorDir, 'package.json'),
       JSON.stringify({ name: 'left-pad', type: 'module', main: 'index.js' }),
     )
+
     fs.writeFileSync(path.join(vendorDir, 'index.js'), 'export const pad = 1\n')
     fs.writeFileSync(appEntry, "export { v } from '@pkg/shared'\nexport { pad } from 'left-pad'\n")
 

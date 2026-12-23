@@ -53,6 +53,7 @@ exit 0
 `,
     0o755,
   )
+
   await writeFile(path.join(bin, 'curl'), `#!/bin/sh\n${record}printf '{"buildId":"${BUILD_ID}"}\\n200'\n`, 0o755)
   await writeFile(path.join(bin, 'pnpm'), `#!/bin/sh\n${record}exit 0\n`, 0o755)
   await writeFile(path.join(bin, 'git'), `#!/bin/sh\n${record}echo ${BUILD_ID}\n`, 0o755)
@@ -63,6 +64,7 @@ const writeApp = async (root: string) => {
 
   await writeFile(path.join(app, 'package.json'), JSON.stringify({ name: 'web-api' }))
   await writeFile(path.join(app, 'src', 'controllers_server', 'routes.ts'), "export const routes = ['/__health']\n")
+
   await writeFile(
     path.join(app, 'src', 'controllers_server', 'server.ts'),
     "import { routes } from './routes'\n\ndeclare const __BUILD_ID__: string\n\nconsole.log(__BUILD_ID__, routes)\n",

@@ -131,10 +131,12 @@ const makeWorkspace = (): { root: string; pkg: string } => {
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n')
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'ws-root', type: 'module' }))
   fs.mkdirSync(pkg, { recursive: true })
+
   fs.writeFileSync(
     path.join(pkg, 'package.json'),
     JSON.stringify({ name: '@ws/a', type: 'module', scripts: { build: 'ik-heavy -- tsc' } }),
   )
+
   fs.writeFileSync(
     path.join(pkg, 'infra-kit.config.ts'),
     "export default { type: 'lib', requiredScripts: ['build'], requiredFiles: ['package.json'] }",

@@ -41,6 +41,7 @@ describe('confirmDeploy — confirmation_required for an agent', () => {
       })
 
       expect(error).toBeInstanceOf(StructuredRefusalError)
+
       expect((error as StructuredRefusalError).structuredContent).toEqual({
         status: 'confirmation_required',
         message: 'Deploy release/v1.2.5 → dev via GitHub Actions?',
@@ -48,6 +49,7 @@ describe('confirmDeploy — confirmation_required for an agent', () => {
         rerun: ['release', 'deploy-all', '--from', 'ci', '--version', '1.2.5', '--env', 'dev', '--yes'],
         agentMode: source,
       })
+
       expect((error as StructuredRefusalError).exitCode).toBe(2)
     },
   )

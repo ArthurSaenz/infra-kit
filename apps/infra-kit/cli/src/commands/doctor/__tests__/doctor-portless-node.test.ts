@@ -132,6 +132,7 @@ describe('portless node', () => {
       status: 'skip',
       message: 'no portless OS service on this platform',
     })
+
     expect(installLine).toBe(THROUGH_EXEC)
   })
 
@@ -144,6 +145,7 @@ describe('portless node', () => {
       status: 'skip',
       message: 'not a global install; the global infra-kit keeps ~/.infra-kit/node current',
     })
+
     expect(installLine).toBe(THROUGH_STABLE)
   })
 
@@ -164,6 +166,7 @@ describe('portless node', () => {
       message: '~/.infra-kit/node is missing and could not be written — re-run setup and read its debug log',
       run: ['infra-kit setup'],
     })
+
     expect(installLine).toBe(THROUGH_EXEC)
   })
 
@@ -182,6 +185,7 @@ describe('portless node', () => {
         '~/.infra-kit/node is not a regular file; infra-kit will not replace it — move it away, then re-run setup',
       run: ['infra-kit setup'],
     })
+
     expect(installLine).toBe(THROUGH_EXEC)
   })
 
@@ -202,6 +206,7 @@ describe('portless node', () => {
       message: '~/.infra-kit/node has no readable node.source.json and it could not be rewritten',
       run: ['infra-kit setup'],
     })
+
     expect(row.message).not.toContain('undefined')
     expect(installLine).toBe(THROUGH_EXEC)
   })
@@ -221,6 +226,7 @@ describe('portless node', () => {
       message: `~/.infra-kit/node is Node ${process.version} (hardlink of /opt/pnpm/global/v11/old-0/node_modules/node/bin/node); infra-kit runs ${process.version} at ${EXEC_PATH}, a different file, and could not relink it`,
       run: ['infra-kit setup'],
     })
+
     expect(installLine).toBe(THROUGH_EXEC)
   })
 
@@ -234,9 +240,11 @@ describe('portless node', () => {
       const { node, installLine } = await run({ nodeFs: hardlinkFs(patch) })
 
       expect(node.status).toBe('fail')
+
       expect(node.message).toContain(
         `~/.infra-kit/node is Node ${patch.version ?? process.version} (hardlink of ${EXEC_PATH})`,
       )
+
       expect(node.message).toContain(`infra-kit runs ${process.version} at ${EXEC_PATH}, a different file`)
       expect(installLine).toBe(THROUGH_EXEC)
     },
@@ -248,9 +256,11 @@ describe('portless node', () => {
     })
 
     expect(node.status).toBe('fail')
+
     expect(node.message).toContain(
       `(copy of ${EXEC_PATH}); infra-kit runs ${process.version} at ${EXEC_PATH}, a different file`,
     )
+
     expect(installLine).toBe(THROUGH_EXEC)
   })
 
@@ -283,12 +293,14 @@ describe('portless node', () => {
     })
 
     expect(spawned).toEqual([NODE])
+
     expect(node).toEqual({
       name: 'portless node',
       status: 'fail',
       message: `~/.infra-kit/node does not run as Node ${process.version} (${reason}). Re-install the service through the current Node, then re-run setup`,
       run: [THROUGH_EXEC, 'infra-kit setup'],
     })
+
     // `stableNode === null`: the remediation and every other row render through execPath.
     expect(installLine).toBe(THROUGH_EXEC)
   })
@@ -301,6 +313,7 @@ describe('portless node', () => {
       status: 'pass',
       message: `~/.infra-kit/node is Node ${process.version} (${process.arch}, hardlink of ${EXEC_PATH})`,
     })
+
     expect(installLine).toBe(THROUGH_STABLE)
   })
 
@@ -317,6 +330,7 @@ describe('portless node', () => {
       status: 'pass',
       message: `~/.infra-kit/node is Node ${process.version} (${process.arch}, copy of ${EXEC_PATH})`,
     })
+
     expect(installLine).toBe(THROUGH_STABLE)
   })
 
@@ -330,6 +344,7 @@ describe('portless node', () => {
           return RUNS_CURRENT
         },
       })
+
       expect(nodeFs.calls).toEqual([])
     }
   })
@@ -348,6 +363,7 @@ describe('portless node', () => {
     const { checks } = await run({ nodeFs, order })
 
     expect(order).toEqual(['lstat', 'hasServingProxy'])
+
     expect(
       checks.slice(0, 3).map((check) => {
         return check.name

@@ -14,6 +14,7 @@ const hasIpv6 = await new Promise<boolean>((resolve) => {
   probe.once('error', () => {
     resolve(false)
   })
+
   probe.listen(0, '::1', () => {
     probe.close(() => {
       resolve(true)
@@ -73,9 +74,11 @@ const get = (host: string, port: number): Promise<string> => {
         let body = ''
 
         res.setEncoding('utf8')
+
         res.on('data', (chunk: string) => {
           body += chunk
         })
+
         res.on('end', () => {
           resolve(body)
         })
@@ -92,6 +95,7 @@ const hasListener = (host: string, port: number): Promise<boolean> => {
       socket.destroy()
       resolve(true)
     })
+
     socket.once('error', () => {
       resolve(false)
     })

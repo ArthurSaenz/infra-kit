@@ -148,6 +148,7 @@ describe('service-public-api', () => {
       const [message] = lint('lib/a.ts', "import { OrderService } from '../services/orders/index.js'")
 
       expect(message?.messageId).toBe('libRuntimeImport')
+
       expect(message?.message).toBe(
         '`../services/orders/index.js` imports domain `orders` at runtime from `src/lib/`, which must stay domain-free. Move the code into the domain, or import only types (`import type`). See /infra-kit:be-architect for the backend import rules.',
       )
@@ -170,6 +171,7 @@ describe('service-public-api', () => {
       expect(
         lint('lib/container/bootstrap.ts', "import { OrderService } from '../../services/orders/index.js'", options),
       ).toEqual([])
+
       expect(messageIdsOf('lib/a.ts', "import { OrderService } from '../services/orders/index.js'", options)).toEqual([
         'libRuntimeImport',
       ])

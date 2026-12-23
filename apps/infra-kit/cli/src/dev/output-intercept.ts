@@ -124,6 +124,7 @@ export const installOutputIntercept = ({
 
   for (const method of Object.keys(CONSOLE_LEVELS) as ConsoleMethod[]) {
     originalConsole[method] = console[method] as (...args: unknown[]) => void
+
     console[method] = (...args: unknown[]): void => {
       if (!live) {
         originalConsole[method](...args)

@@ -235,6 +235,7 @@ describe('formatDoctorReport', () => {
     )
 
     expect(lines.slice(-3)).toEqual(['  To fix, run:', 'gh auth login', 'infra-kit setup --skip-tools'])
+
     expect(
       lines.filter((line) => {
         return line.includes('gh auth login')

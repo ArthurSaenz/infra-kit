@@ -242,9 +242,11 @@ describe('maybeAutoUpdate → background setup notice', () => {
     maybeAutoUpdate('0.1.130', deps)
 
     expect(notify).toHaveBeenCalledTimes(1)
+
     expect(notify.mock.calls[0]?.[0]).toMatch(
       /^infra-kit 0\.1\.130 background setup: 1 failed, 1 need you — see .*auto-setup\.log/,
     )
+
     expect(writeNotified).toHaveBeenCalledWith(FINISHED)
   })
 

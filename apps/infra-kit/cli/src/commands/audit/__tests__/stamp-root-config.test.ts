@@ -35,6 +35,7 @@ describe('stampRootConfig', () => {
     expect(await stampRootConfig(root, '0.42.0')).toEqual([
       { path: path.join(root, 'infra-kit.json'), action: 'updated' },
     ])
+
     expect(Object.entries(JSON.parse(read(root)))).toEqual([
       ['$schema', configSchemaUrl('0.42.0')],
       ['configVersion', SUPPORTED_CONFIG_VERSION],
@@ -67,6 +68,7 @@ describe('stampRootConfig', () => {
       `  "$schema": "${configSchemaUrl('0.42.0')}",`,
       `  "configVersion": ${SUPPORTED_CONFIG_VERSION},`,
     ])
+
     expect([lines[0], ...lines.slice(3)].join('\n')).toBe(original)
   })
 

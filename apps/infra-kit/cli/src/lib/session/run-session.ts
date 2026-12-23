@@ -162,6 +162,7 @@ const waitForExit = (child: ChildProcess): Promise<{ code: number | null; signal
     child.on('exit', (code, signal) => {
       resolve({ code, signal })
     })
+
     child.on('error', () => {
       // A spawn that never launched is a failed run, not a cancel.
       resolve({ code: 1, signal: null })

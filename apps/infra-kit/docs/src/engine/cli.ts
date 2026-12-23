@@ -24,6 +24,7 @@ const writeConfigShim = async (): Promise<string> => {
   const factoryUrl = pathToFileURL(path.join(import.meta.dirname, `vite-config${path.extname(import.meta.filename)}`))
 
   await mkdir(shimDir, { recursive: true })
+
   await writeFile(
     shim,
     `import { createDocsViteConfig } from ${JSON.stringify(factoryUrl.href)}\nexport default () => createDocsViteConfig()\n`,

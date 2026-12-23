@@ -49,6 +49,7 @@ describe('manifest after an uncommitted delete', () => {
     expect(() => {
       writeManifest(vendorRoot, { source: 'starter', commit: 'abc' }, paths)
     }).not.toThrow()
+
     expect(Object.keys(readManifest(vendorRoot).files)).toEqual(paths)
   })
 

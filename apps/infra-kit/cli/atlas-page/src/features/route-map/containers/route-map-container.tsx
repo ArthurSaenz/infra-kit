@@ -59,6 +59,7 @@ const RouteMapCanvas = (props: RouteMapCanvasProps) => {
   // poll that changed it and the redraw land in one commit.
   if (shown !== snapshot) {
     setShown(snapshot)
+
     setNodes((previous) => {
       return carryMeasurements(toFlowGraph(snapshot, dragged).nodes, previous)
     })

@@ -74,6 +74,7 @@ describe('publish lifecycle — a publish must never upload a stale dist', () =>
     expect(scripts.prepack, `${manifest.name} has no prepack — publish would upload the dist on disk`).toBe(
       'pnpm run build',
     )
+
     expect(
       scripts.prepublishOnly,
       `${manifest.name} wires prepublishOnly — publish builds twice, prepack already covers it`,

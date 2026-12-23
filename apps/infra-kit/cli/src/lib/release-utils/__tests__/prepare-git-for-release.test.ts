@@ -51,7 +51,9 @@ describe('prepareGitForRelease', () => {
   beforeEach(() => {
     state.commands = []
     state.overrides = []
+
     state.head = HEAD_SHA
+
     ;($ as unknown as { quiet: boolean }).quiet = false
   })
 

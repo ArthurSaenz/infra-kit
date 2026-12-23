@@ -94,6 +94,7 @@ describe('service-files', () => {
     const [message] = lint('services/seed-validation/seed-validation.service.ts')
 
     expect(message?.messageId).toBe('missingIndex')
+
     expect(message?.message).toBe(
       "Domain `seed-validation` has no `index.ts`. Add `services/seed-validation/index.ts`: it is the domain's public API and the only entry from outside. See /infra-kit:be-architect for the backend service layout.",
     )

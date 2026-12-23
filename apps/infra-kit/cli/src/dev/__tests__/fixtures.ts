@@ -285,6 +285,7 @@ export async function getFreePort(): Promise<number> {
 
     srv.unref()
     srv.on('error', reject)
+
     srv.listen(0, '127.0.0.1', () => {
       const addr = srv.address()
       const port = typeof addr === 'object' && addr != null ? addr.port : 0
@@ -304,6 +305,7 @@ export async function canBind(port: number): Promise<boolean> {
     srv.once('error', () => {
       return resolve(false)
     })
+
     srv.listen(port, '127.0.0.1', () => {
       return srv.close(() => {
         return resolve(true)

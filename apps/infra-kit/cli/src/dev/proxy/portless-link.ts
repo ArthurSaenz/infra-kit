@@ -289,6 +289,7 @@ export const bootPortlessLink = (log: PortlessLinkLog, deps?: PortlessStableDeps
   logStep(log, 'portless link', () => {
     return ensurePortlessLink(stable.link)
   })
+
   logStep(log, 'portless node', () => {
     return ensurePortlessNode(stable.node)
   })

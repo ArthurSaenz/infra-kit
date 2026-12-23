@@ -104,6 +104,7 @@ describe('lane isolation (AC5)', () => {
         return input.includes('lanes/bash-deploy.ts')
       }),
     ).toBe(true)
+
     expect(
       closure.inputs.filter((input) => {
         return FORBIDDEN_IN_DEPLOY.some((forbidden) => {
@@ -111,6 +112,7 @@ describe('lane isolation (AC5)', () => {
         })
       }),
     ).toEqual([])
+
     expect(
       packagesIn(closure).filter((name) => {
         return /^zod(?:\/|$)/.test(name)
@@ -128,6 +130,7 @@ describe('lane isolation (AC5)', () => {
         })
       }),
     ).toEqual([])
+
     expect(
       packagesIn(closure).filter((name) => {
         return FORBIDDEN_PACKAGES.test(name) && !/^zod(?:\/|$)/.test(name)
@@ -163,6 +166,7 @@ describe('lane isolation (AC5)', () => {
     })
 
     expect(inputs).toContain('src/entry/ik-hook.ts')
+
     expect(
       inputs.filter((input) => {
         return ![
@@ -173,6 +177,7 @@ describe('lane isolation (AC5)', () => {
         ].includes(input)
       }),
     ).toEqual([])
+
     expect(
       externals.filter((specifier) => {
         return !specifier.startsWith('node:')

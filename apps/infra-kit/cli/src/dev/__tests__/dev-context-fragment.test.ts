@@ -69,6 +69,7 @@ const readFragment = (appName: string): FragmentShape => {
 /* eslint-disable sonarjs/no-os-command-from-path -- hermetic test fixture drives the real `git` CLI */
 const gitInit = (dir: string, branch: string): void => {
   execFileSync('git', ['init', '-q', '-b', branch], { cwd: dir })
+
   execFileSync(
     'git',
     ['-c', 'user.email=test@example.com', '-c', 'user.name=test', 'commit', '-q', '--allow-empty', '-m', 'init'],
@@ -138,6 +139,7 @@ describe('dev-context fragment — T1: records the ACTUAL bound ephemeral port',
 
       // End-to-end: the read side agrees with what the writer recorded.
       expect(readLocalSet(process.cwd()).has('solo-api')).toBe(true)
+
       expect(readLocalContext(process.cwd()).info.get('solo-api')).toMatchObject({
         port: fragment.port,
         release: 'story-two',
@@ -299,10 +301,12 @@ describe('dev-context fragment — a dead writer never keeps a package pinned lo
     const dir = contextDir()
 
     fs.mkdirSync(dir, { recursive: true })
+
     fs.writeFileSync(
       path.join(dir, 'crashed.json'),
       JSON.stringify({ package: 'crashed-api', port: 9998, pid: deadPid }),
     )
+
     fs.writeFileSync(path.join(dir, 'live.json'), JSON.stringify({ package: 'live-api', port: 9999, pid: process.pid }))
 
     const localSet = readLocalSet(root)

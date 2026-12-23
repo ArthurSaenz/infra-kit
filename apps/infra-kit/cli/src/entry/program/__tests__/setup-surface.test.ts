@@ -141,6 +141,7 @@ describe('setup --skip-tools is the additive path, and init is gone', () => {
   // cannot be satisfied by hiding one.
   it('resolves no init command at all', () => {
     expect(resolveLeaf(buildProgram().commands, ['init'])).toBeUndefined()
+
     expect(
       buildProgram().commands.filter((command) => {
         return command.name() === 'init'

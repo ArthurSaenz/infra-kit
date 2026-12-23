@@ -110,9 +110,11 @@ describe('vendor sync — vendorTarget modules', () => {
       const { plan } = await preview(fx.source, fx.targetA, MODULE_SPEC, CORE_ONLY)
 
       expect(plan.status).toBe('fail')
+
       expect(plan.notes.join('\n')).toContain(
         'apps/web/package.json depends on @wl/docs-ui: add "docs" to vendorTarget.modules',
       )
+
       expect(git(fx.targetA, ['status', '--porcelain'])).toBe('')
     },
     TIMEOUT_MS,
@@ -133,6 +135,7 @@ describe('vendor sync — vendorTarget modules', () => {
       const { plan } = await preview(fx.source, fx.targetA, MODULE_SPEC, CORE_ONLY)
 
       expect(plan.status).toBe('fail')
+
       expect(plan.notes).toStrictEqual([
         'devops/deploy-docs.sh uses @wl/docs-ui: add "docs" to vendorTarget.modules or stop using it',
         'package.json script "docs" runs @wl/docs-ui: add "docs" to vendorTarget.modules or stop using it',
@@ -147,6 +150,7 @@ describe('vendor sync — vendorTarget modules', () => {
       const { plan } = await preview(fx.source, fx.targetA, MODULE_SPEC, { kind: 'modules', modules: ['dcos'] })
 
       expect(plan.status).toBe('fail')
+
       expect(plan.message).toBe(
         'vendorTarget: unknown module(s) dcos in vendorTarget.modules; the source offers: docs, skills',
       )

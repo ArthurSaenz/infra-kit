@@ -41,11 +41,13 @@ describe('createDevLogger', () => {
         return l.level
       }),
     ).toEqual(['DEBUG'])
+
     expect(
       lines.warn.map((l) => {
         return l.level
       }),
     ).toEqual(['WARN'])
+
     expect(
       lines.error.map((l) => {
         return l.level

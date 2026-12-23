@@ -176,6 +176,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
           'remote-delete',
           'local-branch',
         ])
+
         expectConverged(fixture, baseline, teammateSha)
         await expectAlreadyRenamed(fixture)
       })
@@ -235,6 +236,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
           // The fragment the `infra-kit dev` runner writes, plus a socket really listening on its port.
           onceOnJira(fixture, matchesJiraRename, () => {
             mkdirSync(join(stateDir, 'dev-context'), { recursive: true })
+
             writeFileSync(
               join(stateDir, 'dev-context', 'api.json'),
               JSON.stringify({ package: 'api', port, pid: process.pid }),
@@ -247,6 +249,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
           expect(text).toMatch(
             new RegExp(`dev servers are listening from .*release/v1\\.2\\.0 on port\\(s\\) ${port}`, 'u'),
           )
+
           expect(text).not.toContain(HALF_RENAMED_WARNING)
           expect(existsSync(fixture.worktreeDir)).toBe(true)
           expect(existsSync(fixture.worktreePathFor(NEW_SUFFIX))).toBe(false)
@@ -374,6 +377,7 @@ describe('release rename: mid-run guards (plan §2 principle 4)', () => {
           'remote-delete',
           'local-branch',
         ])
+
         expectConverged(fixture, baseline, mergedTip)
         await expectAlreadyRenamed(fixture)
       })

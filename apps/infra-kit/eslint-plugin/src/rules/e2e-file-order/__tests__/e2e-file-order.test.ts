@@ -274,6 +274,7 @@ describe('e2e-file-order', () => {
       ).toEqual([
         '`CART` sits between the imports and mock `mockCart`. Move it below mock `mockCart`: a mock file opens with its imports, then the exported mock function. The autofix moves it to the end of the file.',
       ])
+
       expect(fix(source, 'mocks/cart.mock.ts').trimEnd()).toBe(dedent`
         import type { Page } from '@playwright/test'
 

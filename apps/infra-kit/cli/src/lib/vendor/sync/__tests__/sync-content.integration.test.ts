@@ -92,6 +92,7 @@ describe('vendor sync over real git repos: content', () => {
           return entry.deletes
         }),
       ).toEqual([OBSOLETE_FILE])
+
       expect(exists(fx.targetA, OBSOLETE_FILE)).toBe(false)
       // The delete left `.claude/obsolete/` empty, so it is pruned too.
       expect(exists(fx.targetA, path.dirname(OBSOLETE_FILE))).toBe(false)
@@ -125,6 +126,7 @@ describe('vendor sync over real git repos: content', () => {
 
       // The consumer's tracked file is in the manifest; its ignored files are not.
       expect(Object.keys(manifest.files)).toContain('configs/serverless-config/serverless.yml')
+
       expect(
         Object.keys(manifest.files).some((rel) => {
           return rel.includes('coverage/')
@@ -163,6 +165,7 @@ describe('vendor sync over real git repos: content', () => {
       const again = await preview(fx.source, fx.targetB)
 
       expect(again.plan.status).toBe('ok')
+
       expect(
         again.plan.entries.flatMap((entry) => {
           return entry.writes
@@ -176,11 +179,13 @@ describe('vendor sync over real git repos: content', () => {
       const rebuilt = await sync(fx.source, fx.targetB)
 
       expect(rebuilt.plan.status).toBe('changed')
+
       expect(
         rebuilt.plan.entries.flatMap((entry) => {
           return entry.writes
         }),
       ).toEqual([])
+
       expect(rebuilt.result.manifestWritten).toBe(true)
 
       for (const rel of copied) {

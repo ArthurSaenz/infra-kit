@@ -43,6 +43,7 @@ describe('readTargetSelection', () => {
     expect(readTargetSelection(root).kind).toBe('invalid')
 
     writeConfig('{ "vendorTarget": ')
+
     expect(readTargetSelection(root)).toMatchObject({
       kind: 'invalid',
       reason: expect.stringContaining('not valid JSON'),

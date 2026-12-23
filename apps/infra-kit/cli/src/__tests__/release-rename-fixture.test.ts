@@ -46,6 +46,7 @@ describe('fake gh: read helpers', () => {
     const open = fixture.gh(['pr', 'list', '--head', RELEASE, '--state', 'open', '--limit', '5', '--json', PR_FIELDS])
 
     expect(open.code).toBe(0)
+
     expect(parse(open.stdout)).toStrictEqual([
       { number: 1, state: 'OPEN', title: 'Release v1.2.0', baseRefName: 'dev', headRefName: RELEASE },
     ])
@@ -78,8 +79,10 @@ describe('fake gh: read helpers', () => {
       assignees: [{ login: 'fixture-dev' }],
       milestone: null,
     })
+
     expect(metadata.body).toContain(`/versions/${fixture.jiraVersionId}/`)
     expect(parse(fixture.gh(['pr', 'view', '1', '--json', 'comments']).stdout)).toStrictEqual({ comments: [] })
+
     expect(parse(fixture.gh(['pr', 'view', '1', '--json', 'reviewRequests,latestReviews']).stdout)).toStrictEqual({
       reviewRequests: [{ login: 'reviewer-a' }],
       latestReviews: [{ author: { login: 'reviewer-b' }, state: 'APPROVED' }],
@@ -162,6 +165,7 @@ describe('fake gh: read helpers', () => {
     expect(parse(fixture.gh(['api', 'repos/{owner}/{repo}', '--jq', '.permissions']).stdout)).toMatchObject({
       push: true,
     })
+
     expect(fixture.gh(['api', `repos/{owner}/{repo}/branches/${encoded}`, '--jq', '.protected']).stdout.trim()).toBe(
       'false',
     )
@@ -172,6 +176,7 @@ describe('fake gh: read helpers', () => {
     expect(fixture.gh(['api', `repos/{owner}/{repo}/branches/${encoded}`, '--jq', '.protected']).stdout.trim()).toBe(
       'true',
     )
+
     expect(
       parse(fixture.gh(['api', `repos/{owner}/{repo}/rules/branches/${encodeURIComponent('release/v1.3.0')}`]).stdout),
     ).toStrictEqual([{ type: 'creation' }])
@@ -250,6 +255,7 @@ describe('fake gh: writes', () => {
     })!
 
     expect(pr).toMatchObject({ state: 'OPEN', isDraft: true, labels: [{ name: 'a,b' }], headRefName: 'release/v1.3.0' })
+
     expect(Date.parse(pr.createdAt)).toBeGreaterThan(
       Math.max(
         ...fixture
@@ -277,6 +283,7 @@ describe('fake gh: writes', () => {
         return candidate.number === child.number
       })!.baseRefName,
     ).toBe('release/v1.3.0')
+
     expect(
       after.prs.find((candidate) => {
         return candidate.number === 1
@@ -285,6 +292,7 @@ describe('fake gh: writes', () => {
       state: 'CLOSED',
       comments: [{ body: `Superseded by #${number}` }],
     })
+
     expect(
       fixture
         .ghLog()
@@ -323,11 +331,13 @@ describe('fake gh: writes', () => {
     expect(unknown.stderr).toContain('fake gh: unhandled invocation')
     expect(apiWrite.code).not.toBe(0)
     expect(unknownJq.code).not.toBe(0)
+
     expect(fixture.ghUnhandled()).toStrictEqual([
       ['repo', 'view', '--json', 'name'],
       ['api', 'repos/{owner}/{repo}/git/refs', '-X', 'POST'],
       ['api', 'repos/{owner}/{repo}', '--jq', '.full_name'],
     ])
+
     expect(fixture.ghLog()).toContainEqual(['repo', 'view', '--json', 'name'])
   })
 
@@ -338,13 +348,16 @@ describe('fake gh: writes', () => {
 
     expect(first.code).toBe(1)
     expect(first.stderr).toContain('injected failure')
+
     expect(
       fixture.ghState().prs.find((pr) => {
         return pr.number === 1
       })!.title,
     ).toBe('Release v1.2.0')
+
     expect(fixture.ghState().failOn).toStrictEqual([])
     expect(fixture.gh(['pr', 'edit', '1', '--title', 'Renamed']).code).toBe(0)
+
     expect(
       fixture.ghState().prs.find((pr) => {
         return pr.number === 1
@@ -438,6 +451,7 @@ describe('fake jira', () => {
     const put = await call('PUT', `/rest/api/3/version/${id}`, { name: 'v1.3.0' })
 
     expect(put.status).toBe(200)
+
     expect(await put.json()).toMatchObject({
       id,
       name: 'v1.3.0',
@@ -450,7 +464,9 @@ describe('fake jira', () => {
     expect(await permissions.json()).toStrictEqual({
       permissions: { ADMINISTER_PROJECTS: { key: 'ADMINISTER_PROJECTS', havePermission: true } },
     })
+
     expect((await call('GET', '/rest/api/3/issue/X-1')).status).toBe(404)
+
     expect(
       fixture
         .jiraRequests()
@@ -465,6 +481,7 @@ describe('fake jira', () => {
       'GET /rest/api/3/mypermissions?projectId=10000&permissions=ADMINISTER_PROJECTS',
       'GET /rest/api/3/issue/X-1',
     ])
+
     expect(fixture.jiraRequests()[before + 2]!.body).toStrictEqual({ name: 'v1.3.0' })
 
     fixture.patchJiraVersion(id, { name: 'v1.2.0' })
@@ -507,13 +524,17 @@ describe('fake orca', () => {
     const created = orca(['terminal', 'create', '--worktree', `path:${fixture.worktreeDir}`, '--title', 't'])
 
     expect(created.envelope).toStrictEqual({ ok: true, result: { terminal: { handle: 'term-1' } } })
+
     expect(
       orca(['terminal', 'list', '--worktree', `path:${fixture.worktreeDir}`, '--limit', '200']).envelope,
     ).toMatchObject({ ok: true, result: { terminals: [{ handle: 'term-1' }] } })
+
     expect(orca(['terminal', 'close', '--terminal', 'term-1']).envelope).toMatchObject({ ok: true })
+
     expect(
       orca(['terminal', 'create', '--worktree', `path:${fixture.worktreePathFor('gone')}`, '--title', 't']).envelope,
     ).toMatchObject({ ok: false, error: { code: 'selector_not_found' } })
+
     expect(orca(['worktree', 'rm', '--worktree', 'path:/x']).code).not.toBe(0)
     expect(fixture.orcaUnhandled()).toStrictEqual([['worktree', 'rm', '--worktree', 'path:/x', '--json']])
 
@@ -564,6 +585,7 @@ describe('spawned CLI against the fakes', () => {
       const run = await fresh.runCli(['release', 'list', '--agent', '--json'])
 
       expect(run.code, `${run.stdout}\n${run.stderr}`).toBe(0)
+
       expect(run.json).toMatchObject({
         releases: [{ version: '1.2.0', type: 'regular', description: 'Fixture release', releaseDate: '2026-12-01' }],
         count: 1,
@@ -590,6 +612,7 @@ describe('spawned CLI against the fakes', () => {
     }
 
     expect(Object.values(fresh.env)).not.toContain('parent-leak')
+
     // The fake Jira answers 401 to any credential but the fixture's, so a GET reaching it proves the env.
     expect(fresh.jiraRequests().slice(jiraBefore)).toStrictEqual([
       { method: 'GET', path: '/rest/api/3/project/10000/versions', body: null },

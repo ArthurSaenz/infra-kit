@@ -84,9 +84,11 @@ beforeEach(() => {
   commandEcho.reset()
 
   vi.mocked(assertManagementContext).mockResolvedValue(undefined)
+
   vi.mocked(getCurrentWorktrees).mockImplementation(async (type) => {
     return type === 'release' ? CURRENT_WORKTREES : []
   })
+
   vi.mocked(getProjectRoot).mockResolvedValue(PROJECT_ROOT)
   vi.mocked(getRepoName).mockResolvedValue('repo')
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([])
@@ -129,6 +131,7 @@ describe('worktrees-remove failure report — CLI path', () => {
 
     expect(result.structuredContent).toEqual({ removedWorktrees: ['release/v1.2.5'], failedWorktrees: [], count: 1 })
     expect(result.isError).toBeUndefined()
+
     expect(() => {
       return outputSchema.parse(result.structuredContent)
     }).not.toThrow()
@@ -155,12 +158,14 @@ describe('worktrees-remove failure report — agent path', () => {
     const { structuredContent, exitCode } = thrown as StructuredRefusalError
 
     expect(exitCode).toBe(1)
+
     expect(structuredContent).toEqual({
       status: 'partial_failure',
       removedWorktrees: ['release/v1.2.5'],
       failedWorktrees: ['release/v1.2.6'],
       count: 1,
     })
+
     expect(() => {
       return outputSchema.parse(structuredContent)
     }).not.toThrow()

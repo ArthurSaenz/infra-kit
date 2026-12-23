@@ -131,6 +131,7 @@ describe('devLogSink', () => {
     expect(() => {
       sink.write('doomed', 'line')
     }).not.toThrow()
+
     // The counter still moves: the status panel must not go quiet just because the disk did.
     expect(sink.statsFor('doomed').errors).toBe(0)
   })
@@ -270,6 +271,7 @@ describe('devLogSink — the hard byte cap', () => {
     Array.from({ length: 100 }, () => {
       return sink.write('runner', 'x'.repeat(200))
     })
+
     sink.write('client/api', 'a perfectly ordinary line')
 
     expect(fs.readFileSync(sink.pathFor('runner'), 'utf-8')).toContain('[capped]')

@@ -29,6 +29,7 @@ describe('closeOrcaWorktreeTerminals', () => {
     })
 
     await expect(closeOrcaWorktreeTerminals(WORKTREE_CWD, 'ready')).resolves.toEqual({ closed: true, count: 2 })
+
     expect(orcaCli.calls).toEqual([
       LIST_ARGV,
       ['terminal', 'close', '--terminal', 'h0'],

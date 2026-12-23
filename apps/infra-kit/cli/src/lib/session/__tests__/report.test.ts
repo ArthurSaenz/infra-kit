@@ -67,6 +67,7 @@ describe('writeSessionReport', () => {
     )
 
     expect(written['/fake/r.json']).toBeDefined()
+
     expect(JSON.parse(written['/fake/r.json']!)).toEqual({
       equivalent: { line: 'infra-kit vendor check', reproducible: true },
     })
@@ -105,6 +106,7 @@ describe('writeSessionReport', () => {
         },
       )
     }).not.toThrow()
+
     expect(calls).toBe(0)
   })
 })

@@ -37,6 +37,7 @@ const listen = async (handler: http.RequestListener): Promise<number> => {
   const server = http.createServer(handler)
 
   servers.push(server)
+
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve)
   })
@@ -141,6 +142,7 @@ afterEach(async () => {
   vi.unstubAllEnvs()
   agentMode.source = null
   process.exitCode = undefined
+
   await Promise.all(
     servers.splice(0).map((server) => {
       return new Promise((resolve) => {
@@ -148,6 +150,7 @@ afterEach(async () => {
       })
     }),
   )
+
   fs.rmSync(root, { recursive: true, force: true })
   fs.rmSync(stateDir, { recursive: true, force: true })
 })
@@ -185,6 +188,7 @@ describe('e2e — local (the default)', () => {
         { path: '/api', source: 'local', target: API_ORIGIN, live: true },
       ],
     })
+
     expect(runPlaywright.mock.calls[0]?.[1]).toEqual(['--project=chromium'])
   })
 
@@ -234,6 +238,7 @@ describe('e2e — local (the default)', () => {
       devCommand: 'infra-kit dev client --no-watch --reuse',
       routes: [],
     })
+
     expect(runPlaywright.mock.calls[0]?.[0].mode).toBe('local')
   })
 
@@ -245,6 +250,7 @@ describe('e2e — local (the default)', () => {
 
   it('does not call a port that answers plain HTML a served UI', async () => {
     usesHelper()
+
     registerUi(
       await listen((_req, res) => {
         res.statusCode = 200
@@ -278,6 +284,7 @@ describe('e2e — local (the default)', () => {
     expect(error).toBeInstanceOf(StructuredRefusalError)
     expect((error as StructuredRefusalError).message).toMatch(/runs with env "stage", this shell with "dev"/)
     expect((error as StructuredRefusalError).exitCode).toBe(2)
+
     expect((error as StructuredRefusalError).structuredContent).toEqual({
       status: 'refused',
       reason: 'served_env_mismatch',
@@ -339,6 +346,7 @@ describe('e2e — local (the default)', () => {
       reason: 'run_in_progress',
       pid: process.ppid,
     })
+
     expect(runPlaywright).not.toHaveBeenCalled()
   })
 
@@ -361,10 +369,12 @@ describe('e2e — local (the default)', () => {
     await e2e({}, deps({}, { runPlaywright }))
 
     expect(heldDuringRun.split('\n')[0]).toBe(String(process.pid))
+
     expect(JSON.parse(heldDuringRun.split('\n')[1]!)).toEqual({
       startedAt: expect.any(Number),
       command: 'ik e2e --app client',
     })
+
     expect(fs.existsSync(lockPath)).toBe(false)
   })
 
@@ -381,6 +391,7 @@ describe('e2e — local (the default)', () => {
     }
 
     expect(oldHolderOf(lockPath)).toBe(process.pid)
+
     ;(lock as { release: () => void }).release()
   })
 
@@ -420,6 +431,7 @@ describe('e2e — local (the default)', () => {
       startedAt,
       command: 'ik e2e --app client',
     })
+
     expect(error.message).toMatch(new RegExp(`\\(pid ${process.ppid}, 25\\ds, ik e2e --app client\\)`))
   })
 })
@@ -448,20 +460,24 @@ describe('e2e — per-test results for a machine reader', () => {
     const outputDir = result.structuredContent.outputDir ?? ''
 
     expect(outputDir.startsWith(path.join(root, 'apps/client/tests/test-results/ik-e2e-'))).toBe(true)
+
     expect(runPlaywright.mock.calls[0]?.[1]).toEqual([
       '--reporter=line,json',
       'src/tests/checkout',
       `--output=${outputDir}`,
     ])
+
     expect(runPlaywright.mock.calls[0]?.[2]).toEqual({
       PLAYWRIGHT_JSON_OUTPUT_FILE: reportFile,
       PLAYWRIGHT_JSON_OUTPUT_NAME: reportFile,
     })
+
     expect(result.structuredContent).toMatchObject({
       exitCode: 1,
       report: 'collected',
       summary: { expected: 1, unexpected: 1, flaky: 1, skipped: 1 },
     })
+
     expect(
       result.structuredContent.failures.map((failure) => {
         return failure.tracePath
@@ -470,6 +486,7 @@ describe('e2e — per-test results for a machine reader', () => {
       '/repo/apps/client/tests/test-results/coupon/trace.zip',
       '/repo/apps/client/tests/test-results/apply/trace.zip',
     ])
+
     expect(fs.existsSync(reportFile)).toBe(false)
   })
 
@@ -595,6 +612,7 @@ describe('e2e — --cloud', () => {
       baseUrl: 'https://dev.hulyo.co.il',
       deployedUrlEnv: CLIENT_URL,
     })
+
     expect(result.structuredContent.exitCode).toBe(1)
     expect(process.exitCode).toBe(1)
   })
@@ -664,12 +682,14 @@ describe('e2e — the target declares its deployed URL variable', () => {
     writeConfig('apps/client/ui/infra-kit.config.ts', {
       dev: { proxy: { ...CLIENT_PROXY, routes: { '/api': { packageName: 'backend-api', from: ['local'] } } } },
     })
+
     registerUi(await viteServer())
     writeBackendFragment(await backendServer())
 
     const result = await e2e({ dryRun: true }, deps({ INFRA_KIT_ENV: 'dev' }))
 
     expect(result.structuredContent).toMatchObject({ mode: 'local', deployedUrlEnv: null })
+
     await expect(e2e({ cloud: true, dryRun: true }, deps({ INFRA_KIT_ENV: 'dev' }))).rejects.toThrow(
       /client\/ui names no variable holding its deployed URL/,
     )

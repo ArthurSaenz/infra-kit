@@ -328,6 +328,7 @@ describe('serverlessLocalRun — reload picks up a changed handler on a fresh in
         sawV2 = true
         break
       }
+
       await new Promise((r) => {
         return setTimeout(r, 50)
       })
@@ -364,6 +365,7 @@ describe('serverlessLocalRun — route key includes the HTTP method', () => {
         '',
       ].join('\n'),
     )
+
     writeHandler(
       apiDir,
       [
@@ -484,6 +486,7 @@ describe('serverlessLocalRun — getRegisteredRoutes', () => {
       `GET ${PREFIX}/ping`,
       `POST ${PREFIX}/echo`,
     ])
+
     // The internal liveness route is registered outside defineRoute and must not appear.
     expect(
       server.getRegisteredRoutes().some((r) => {
@@ -503,6 +506,7 @@ describe('serverlessLocalRun — opt-in request logging (DEV_SERVER_REQUEST_LOG)
       // The hook is wired in the constructor from the env, so boot AFTER setting it.
       running.push(await boot(apiDir, port))
       await fetch(`http://127.0.0.1:${port}${PREFIX}/ping`)
+
       // onResponse fires just after the response is sent; give it a beat.
       await new Promise((r) => {
         return setTimeout(r, 50)
@@ -534,6 +538,7 @@ describe('serverlessLocalRun — opt-in request logging (DEV_SERVER_REQUEST_LOG)
     try {
       running.push(await boot(apiDir, port))
       await fetch(`http://127.0.0.1:${port}${PREFIX}/ping`)
+
       await new Promise((r) => {
         return setTimeout(r, 50)
       })

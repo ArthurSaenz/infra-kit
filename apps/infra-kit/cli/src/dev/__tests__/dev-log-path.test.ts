@@ -63,6 +63,7 @@ describe('dev-server — homeShorten', () => {
     expect(homeShorten(path.join(home, '.cache/infra-kit/ab12cd34/dev/123'))).toBe(
       '~/.cache/infra-kit/ab12cd34/dev/123',
     )
+
     expect(homeShorten(home)).toBe('~')
   })
 

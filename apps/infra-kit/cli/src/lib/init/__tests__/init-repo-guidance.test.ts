@@ -163,6 +163,7 @@ describe('setup --skip-tools — repo-wide agent-guidance check', () => {
 
     expect(after).toEqual(before)
     expect(loggedMatching('info', CURRENT_SUMMARY)).toBe(true)
+
     expect(
       loggedAt('info').filter((line) => {
         return line.startsWith('infra-kit audit --fix')
@@ -173,6 +174,7 @@ describe('setup --skip-tools — repo-wide agent-guidance check', () => {
   it('reports an uncheckable file as a warning, keeps going, and leaves the exit code untouched', async () => {
     await writeCurrentGuidance()
     fs.rmSync(path.join(repo, 'packages', 'alpha', 'CLAUDE.md'))
+
     // A dangling symlink: `existsSync` follows links and reports false, so only the
     // `lstat` guard catches it — the failure path under test.
     fs.symlinkSync(

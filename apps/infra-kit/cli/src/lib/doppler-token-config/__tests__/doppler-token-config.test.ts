@@ -33,6 +33,7 @@ describe('the retired environment name', () => {
     expect(() => {
       return assertCurrentEnvName('prod_observability')
     }).toThrow(/use "prod"/)
+
     expect(() => {
       return assertCurrentEnvName('prod')
     }).not.toThrow()

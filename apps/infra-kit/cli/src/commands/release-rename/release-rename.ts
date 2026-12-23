@@ -309,6 +309,7 @@ const finish = (input: FinishInput) => {
       ? `✅ Renamed release ${target.oldLabel} → ${target.newLabel}`
       : `✅ Release ${target.oldLabel} is already renamed to ${target.newLabel} — nothing to do`,
   )
+
   logger.info(`Follow-ups:\n${followUps.map(formatFollowUp).join('\n')}`)
 
   const structuredContent: ReleaseRenameStructured = {

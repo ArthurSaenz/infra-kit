@@ -219,12 +219,15 @@ export const startAtlasServer = async (options: AtlasServerOptions): Promise<Atl
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
+
     server.listen(0, LOOPBACK, () => {
       server.off('error', reject)
       resolve()
     })
   })
+
   server.unref()
+
   // `server.unref()` covers the listener only; each accepted socket is its own ref'd handle.
   server.on('connection', (socket) => {
     socket.unref()
@@ -242,6 +245,7 @@ export const startAtlasServer = async (options: AtlasServerOptions): Promise<Atl
         server.close(() => {
           resolve()
         })
+
         server.closeAllConnections()
       })
     },

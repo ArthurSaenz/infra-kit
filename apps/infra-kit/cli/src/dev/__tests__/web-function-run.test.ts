@@ -108,6 +108,7 @@ const harness = (
         const child = new FakeChild()
 
         h.spawns.push({ command, args, options: spawnOptions, child })
+
         setImmediate(() => {
           onSpawn(child, h.spawns.length - 1, (port) => {
             listening.add(port)
@@ -127,6 +128,7 @@ const harness = (
         return {
           kill: () => {
             h.kills += 1
+
             ;(child as unknown as FakeChild).exit(null)
 
             return Promise.resolve()
@@ -202,6 +204,7 @@ describe('webFunctionRun — boot failures', () => {
     const h = harness((child, index, listen) => {
       if (index === 0) {
         child.stderr.write('Error: listen EADDRINUSE: address already in use 127.0.0.1:5101\n')
+
         setImmediate(() => {
           child.exit(1)
         })
@@ -212,6 +215,7 @@ describe('webFunctionRun — boot failures', () => {
     })
 
     expect(await h.run.start()).toBe(5102)
+
     expect(
       h.spawns.map((s) => {
         return endpointOf(s)
@@ -222,6 +226,7 @@ describe('webFunctionRun — boot failures', () => {
   it('does NOT retry an exit with any other output (exit 1 after a DB error) and rejects with code and output', async () => {
     const h = harness((child) => {
       child.stdout.write(`${JSON.stringify({ level: 'ERROR', message: 'connect ECONNREFUSED db:5432' })}\n`)
+
       setImmediate(() => {
         child.exit(1)
       })
@@ -243,6 +248,7 @@ describe('webFunctionRun — boot failures', () => {
     const h = harness(
       (child) => {
         child.stderr.write('Error: listen EADDRINUSE: address already in use\n')
+
         setImmediate(() => {
           child.exit(1)
         })
@@ -261,6 +267,7 @@ describe('webFunctionRun — boot failures', () => {
       })) {
         child.stdout.write(`line-${String(n).padStart(2, '0')}\n`)
       }
+
       setImmediate(() => {
         child.exit(1)
       })
@@ -307,6 +314,7 @@ describe('webFunctionRun — output', () => {
     })
 
     await h.run.start()
+
     await new Promise((r) => {
       setImmediate(r)
     })
@@ -324,6 +332,7 @@ describe('webFunctionRun — output', () => {
     expect(levels['plain ERROR text']).toBe('info')
     expect(levels.hello).toBe('info')
     expect(levels['stack trace']).toBe('error')
+
     expect(
       h.lines.every((l) => {
         return l.service === 'weby/api'
@@ -380,6 +389,7 @@ const allGoneWithin = async (pids: number[], ms: number): Promise<boolean> => {
     })
   ) {
     if (Date.now() >= deadline) return false
+
     await new Promise((r) => {
       setTimeout(r, 50)
     })
@@ -463,6 +473,7 @@ describe('webFunctionRun — a child killed from outside', () => {
       const health = (await (await fetch(`http://127.0.0.1:${port}/__health`)).json()) as { grandchild: number }
 
       pids.push(health.grandchild)
+
       // The supervisor records group members on a 1 s sampler; let it see the grandchild before the crash.
       await new Promise((r) => {
         setTimeout(r, 1500)
@@ -552,6 +563,7 @@ describe('webFunctionRun — close() during boot', () => {
     await vi.waitFor(() => {
       expect(h.spawns).toHaveLength(1)
     })
+
     await h.run.close()
 
     await expect(starting).rejects.toThrow('closed during boot')
@@ -609,6 +621,7 @@ describe('webFunctionRun — close() during boot', () => {
       await new Promise((r) => {
         setTimeout(r, 200)
       })
+
       await run.close()
 
       await expect(starting).rejects.toThrow('closed during boot')

@@ -53,13 +53,17 @@ const runWithLateStdin = (args: readonly string[], input: string | null): Promis
     }
 
     closeSync(reader)
+
     child.stdout!.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk
     })
+
     child.stderr!.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk
     })
+
     child.on('error', reject)
+
     child.on('close', (status, signal) => {
       closeWriter()
       resolvePromise({ status, signal, stdout, stderr, ms: performance.now() - started })

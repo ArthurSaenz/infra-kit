@@ -113,6 +113,7 @@ const planned = (statuses: Record<string, TargetPlan['status']>): void => {
     source: 'starter',
     targets: Object.keys(statuses),
   })
+
   vi.mocked(buildTargetPlan).mockImplementation((_source, facts) => {
     return plan(facts.name, statuses[facts.name]!)
   })
@@ -130,9 +131,11 @@ beforeEach(() => {
   vi.mocked(preflightSource).mockResolvedValue([{ name: 'working tree', status: 'ok', message: 'clean' }])
   sourceConfig({ vendorSource: { copy: [{ path: 'vendor/configs' }] } })
   vi.mocked(probeSource).mockResolvedValue(SOURCE)
+
   vi.mocked(probeTarget).mockImplementation(async (_source, ref) => {
     return { ...ref, kind: 'missing' }
   })
+
   vi.mocked(applyTargetPlan).mockResolvedValue({ touched: ['vendor/a'], manifestWritten: true })
   planned({ hulyo: 'changed', travelist: 'ok' })
 })
@@ -151,6 +154,7 @@ describe('vendorSync — agent mode: preview, then --yes applies', () => {
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
     expect((error as StructuredRefusalError).exitCode).toBe(2)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       agentMode: 'flag',
@@ -160,6 +164,7 @@ describe('vendorSync — agent mode: preview, then --yes applies', () => {
         expect.objectContaining({ name: 'travelist' }),
       ],
     })
+
     expect(confirm).not.toHaveBeenCalled()
     touchedNothing()
   })
@@ -228,11 +233,13 @@ describe('vendorSync — prompted apply prints the full report once', () => {
 
     expect(printed()).toHaveLength(2)
     expect(preview!.hints).toEqual([])
+
     expect(
       result!.sections.flatMap((section) => {
         return section.rows
       }),
     ).toEqual([])
+
     expect(result!.emptyMessage).toBe('synced hulyo')
   })
 
@@ -256,6 +263,7 @@ describe('vendorSync — prompted apply prints the full report once', () => {
     await vendorSync({ confirmedCommand: true })
 
     expect(printed()).toHaveLength(1)
+
     expect(
       printed()[0]!.sections.map((section) => {
         return section.label
@@ -342,11 +350,13 @@ describe('vendorSync — gates', () => {
     const error = await run({ targets: ['hulyo', 'nope'] })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'refused',
       unknown: ['nope'],
       valid: ['hulyo', 'travelist'],
     })
+
     expect((error as StructuredRefusalError).remediation).toContain('hulyo, travelist')
     expect(probeSource).not.toHaveBeenCalled()
   })
@@ -355,6 +365,7 @@ describe('vendorSync — gates', () => {
     await vendorSync({ targets: ['travelist'] })
 
     expect(probeTarget).toHaveBeenCalledTimes(1)
+
     expect(vi.mocked(probeTarget).mock.calls[0]![1]).toEqual({
       name: 'travelist',
       root: '/work/travelist',
@@ -395,6 +406,7 @@ describe('vendorSync — apply failures', () => {
   it('marks a failing target fail with the recovery argv and still applies the next one', async () => {
     setStdinTTY(true)
     planned({ hulyo: 'changed', travelist: 'changed' })
+
     vi.mocked(applyTargetPlan)
       .mockRejectedValueOnce(new Error('EACCES'))
       .mockResolvedValueOnce({ touched: ['vendor/a'], manifestWritten: true })
@@ -433,9 +445,11 @@ describe('vendorSync --manifest-only', () => {
 
   beforeEach(() => {
     setStdinTTY(true)
+
     vi.mocked(probeTarget).mockImplementation(async (_source, ref) => {
       return repoFacts(ref.name)
     })
+
     vi.mocked(writeVendorMetaOnly).mockResolvedValue(['vendor/README.md', 'vendor/.sync-manifest.json'])
   })
 

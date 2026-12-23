@@ -153,6 +153,7 @@ const notifyAutoSetup = (
   notify(
     `infra-kit ${record.version} background setup: ${parts.join(', ')} — see ${tildify(autoSetupLogPath())}, or run: infra-kit setup`,
   )
+
   markNotified(record.finishedMs)
 }
 

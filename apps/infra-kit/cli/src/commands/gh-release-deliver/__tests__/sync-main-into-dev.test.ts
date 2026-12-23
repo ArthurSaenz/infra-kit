@@ -59,6 +59,7 @@ const sync = (): Promise<unknown> => {
   const commands = new Map<string, string>()
 
   recorded = []
+
   $.log = (entry: LogEntry) => {
     if (entry.kind === 'cmd') {
       recorded.push(entry.cmd)
@@ -147,6 +148,7 @@ describe('syncMainIntoDev — incident topology', () => {
       expect(await git(origin, 'rev-list', '--parents', '-n', '1', 'dev')).toBe(
         `${await originSha('dev')} ${before.devSha} ${before.mainSha}`,
       )
+
       expect(await git(work, 'rev-parse', 'dev', 'HEAD')).toBe(localBefore)
       expect(await git(work, 'status', '--porcelain')).toBe(statusBefore)
     },
@@ -158,6 +160,7 @@ describe('syncMainIntoDev — incident topology', () => {
     await expect(sync()).resolves.toBe('merged')
 
     expect(recorded.length).toBeGreaterThan(0)
+
     expect(
       recorded.filter((cmd) => {
         return /^git (?:switch|pull)\b/.test(cmd)

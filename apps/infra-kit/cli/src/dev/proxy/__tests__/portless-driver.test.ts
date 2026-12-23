@@ -88,6 +88,7 @@ describe('portless driver — formatPortlessCommand (the printed fix must RUN)',
 
   it('omits sudo for the commands that do not need root', () => {
     expect(formatPortlessCommand(['trust'], { bin: BIN, execPath: NODE })).toBe(`${NODE} ${BIN} trust`)
+
     expect(formatPortlessCommand(['alias', '--remove', 'x.localhost'], { bin: BIN, execPath: NODE })).toBe(
       `${NODE} ${BIN} alias --remove x.localhost`,
     )
@@ -413,6 +414,7 @@ describe('portless driver — default TCP liveness probe (real seam)', () => {
 
     const port = await new Promise<number>((resolve, reject) => {
       server.once('error', reject)
+
       server.listen(0, '127.0.0.1', () => {
         const addr = server.address()
 
@@ -454,6 +456,7 @@ describe('defaultIsProxyServing — wire-probe identity (real seam)', () => {
 
     const port = await new Promise<number>((resolve, reject) => {
       server.once('error', reject)
+
       server.listen(0, '127.0.0.1', () => {
         const addr = server.address()
 

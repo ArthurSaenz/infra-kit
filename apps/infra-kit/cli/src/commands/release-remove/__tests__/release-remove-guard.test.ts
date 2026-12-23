@@ -193,6 +193,7 @@ describe('release remove — guard prologue ordering', () => {
 
   it('refuses an unswitchable base branch before asking the operator to confirm', async () => {
     writeProjectConfig()
+
     // The REAL guard throws an `OperationError`, which the command passes through un-rewrapped; a
     // plain `Error` here would be testing the generic catch instead of the ordering.
     vi.mocked(assertBaseBranchSwitchable).mockRejectedValue(
@@ -226,10 +227,12 @@ describe('release remove — the caller sits inside the release worktree in Orca
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'refused',
       reason: 'orca_caller_inside_target',
     })
+
     expect((error as StructuredRefusalError).exitCode).toBe(2)
     expect((error as Error).message).toContain(`re-run from a terminal that is not an Orca pane of ${worktreePath}`)
     // `cd` / `-C` cannot clear a per-terminal env, so the remediation never suggests them.

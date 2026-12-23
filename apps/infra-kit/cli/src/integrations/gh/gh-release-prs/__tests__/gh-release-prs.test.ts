@@ -157,6 +157,7 @@ describe('getReleasePRs (discovery + sort)', () => {
 
   it('merges hotfix (base main) and release (base dev) sets', async () => {
     responses.release = [pr({ headRefName: 'release/v2.0.0', createdAt: '2026-01-01T00:00:00Z' })]
+
     responses.hotfix = [
       pr({
         headRefName: 'release/v1.9.9',
@@ -276,6 +277,7 @@ describe('getReleasePRsWithInfo (classification by base branch)', () => {
 
     if (titleMismatch) {
       expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1)
+
       expect(vi.mocked(logger.warn).mock.calls[0]?.[0]).toEqual({
         branch: 'release/v1.0.0',
         title,
@@ -293,6 +295,7 @@ describe('getReleasePRsWithInfo (classification by base branch)', () => {
     responses.release = [
       pr({ headRefName: 'release/v2.0.0', createdAt: '2026-01-01T00:00:00Z', title: 'Release v2.0.0', number: 10 }),
     ]
+
     responses.hotfix = [
       pr({
         headRefName: 'release/v2.0.0',
@@ -315,7 +318,9 @@ describe('getReleasePRsWithInfo (classification by base branch)', () => {
       titleMismatch: false,
       dualBase: true,
     })
+
     expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1)
+
     expect(vi.mocked(logger.warn).mock.calls[0]?.[0]).toEqual({
       branch: 'release/v2.0.0',
       title: 'Hotfix v2.0.0',
@@ -325,6 +330,7 @@ describe('getReleasePRsWithInfo (classification by base branch)', () => {
 
   it('does not flag dualBase when the two lists hold different heads', async () => {
     responses.release = [pr({ headRefName: 'release/v2.0.0', createdAt: '2026-01-01T00:00:00Z' })]
+
     responses.hotfix = [
       pr({
         headRefName: 'release/v1.9.9',
@@ -344,6 +350,7 @@ describe('getReleasePRsWithInfo (classification by base branch)', () => {
       ['release/v1.9.9', 'hotfix', false],
       ['release/v2.0.0', 'regular', false],
     ])
+
     expect(vi.mocked(logger.warn)).not.toHaveBeenCalled()
   })
 
@@ -491,6 +498,7 @@ describe('discovery concurrency', () => {
     responses.listGate = new Promise<void>((resolve) => {
       open = resolve
     })
+
     responses.release = [pr({ headRefName: 'release/v1.0.0', createdAt: '2026-01-01T00:00:00Z' })]
 
     const pending = getReleasePRs()
@@ -514,6 +522,7 @@ describe('discovery in the main git flow', () => {
 
   it('lists only PRs to main, as regular releases, ignoring a leftover dev', async () => {
     vi.mocked(resolveGitFlow).mockResolvedValueOnce('main')
+
     responses.hotfix = [
       pr({
         headRefName: 'release/v2.0.0',
@@ -522,6 +531,7 @@ describe('discovery in the main git flow', () => {
         title: 'Release v2.0.0',
       }),
     ]
+
     responses.release = [pr({ headRefName: 'release/v1.0.0', createdAt: '2026-01-01T00:00:00Z' })]
 
     const infos = await getReleasePRsWithInfo()
@@ -531,6 +541,7 @@ describe('discovery in the main git flow', () => {
         return call.strings.join('').includes('gh pr list')
       }),
     ).toHaveLength(1)
+
     expect(
       infos.map((info) => {
         return [info.branch, info.type, info.dualBase]

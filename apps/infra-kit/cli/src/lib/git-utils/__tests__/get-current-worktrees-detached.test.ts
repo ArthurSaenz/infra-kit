@@ -111,6 +111,7 @@ beforeEach(async () => {
     path.join(repo, 'infra-kit.json'),
     JSON.stringify({ envManagement: { provider: 'doppler', config: { name: 'wt-detached' } } }),
   )
+
   // `assertManagementContext` refuses a dirty checkout, so this has to be committed, not just present.
   await git(repo)`git add infra-kit.json`
   await git(repo)`git -c user.email=t@t -c user.name=t commit -qm config`

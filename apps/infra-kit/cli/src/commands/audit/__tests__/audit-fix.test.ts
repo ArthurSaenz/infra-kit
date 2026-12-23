@@ -57,6 +57,7 @@ export default defineConfig({
 const gitInit = (dir: string): void => {
   execFileSync('git', ['init', '--quiet'], { cwd: dir, stdio: 'ignore' })
   execFileSync('git', ['add', '-A'], { cwd: dir, stdio: 'ignore' })
+
   execFileSync('git', ['-c', 'user.email=t@t.t', '-c', 'user.name=t', 'commit', '--quiet', '-m', 'fixture'], {
     cwd: dir,
     stdio: 'ignore',
@@ -74,10 +75,12 @@ const makeWorkspace = (): string => {
 
   tmpDirs.push(root)
   fs.writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*/*\n  - packages/*\n')
+
   fs.writeFileSync(
     path.join(root, 'package.json'),
     JSON.stringify({ name: 'ws-root', type: 'module', scripts: { build: 'true' } }),
   )
+
   // Minimal rule lists the fixture satisfies — never `[]`, which audit fails as a disabled check.
   fs.writeFileSync(
     path.join(root, 'infra-kit.json'),
@@ -86,6 +89,7 @@ const makeWorkspace = (): string => {
       audit: { requiredScripts: ['build'], requiredFiles: ['package.json'], turbo: { requiredTasks: [] } },
     }),
   )
+
   fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# root notes\n')
 
   for (const relDir of FIXTURE_PACKAGES) {
@@ -93,6 +97,7 @@ const makeWorkspace = (): string => {
     const isE2e = EXPECTED_TYPES[relDir] === 'e2e'
 
     fs.mkdirSync(dir, { recursive: true })
+
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({
@@ -100,6 +105,7 @@ const makeWorkspace = (): string => {
         scripts: { build: 'true', ...(isE2e ? E2E_SCRIPTS : {}) },
       }),
     )
+
     fs.writeFileSync(
       path.join(dir, 'infra-kit.config.ts'),
       "export default { requiredScripts: ['build'], requiredFiles: ['package.json'] }",
@@ -428,11 +434,13 @@ describe('audit --fix — heavy-script wraps (AC 6)', () => {
     const red = await audit({ all: true })
 
     expect(red.structuredContent.allPassed).toBe(false)
+
     expect(heavyRows(red)).toEqual([
       expect.objectContaining({ name: 'heavy-wrap:test', status: 'fail' }),
       expect.objectContaining({ name: 'heavy-wrap:ts-check', status: 'fail' }),
       expect.objectContaining({ name: 'heavy-wrap:build', status: 'fail' }),
     ])
+
     expect(heavyRows(red)[0]?.message).toBe(
       '@ws/lib-a "test" runs outside a heavy slot; expected "ik-heavy -- vitest run" — run: infra-kit audit --fix --all',
     )
@@ -449,6 +457,7 @@ describe('audit --fix — heavy-script wraps (AC 6)', () => {
     expect(heavyRows(fixed)).toEqual([])
     expect(lines).toContainEqual(expect.stringMatching(/^ {2}updated {3}packages\/lib-a\/package\.json$/u))
     expect(lines).toContainEqual(expect.stringMatching(/^Heavy scripts wrapped — 3 unchanged, 0 created, 1 updated /u))
+
     expect(readFile(manifest)).toBe(
       UNWRAPPED.replace('"rm -rf dist && tsc -b"', JSON.stringify(`ik-heavy -- sh -c 'rm -rf dist && tsc -b "$@"' sh`))
         .replace('"vitest run"', '"ik-heavy -- vitest run"')

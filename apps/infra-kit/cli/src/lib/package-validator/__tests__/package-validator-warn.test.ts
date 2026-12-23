@@ -18,6 +18,7 @@ const makePackage = (): string => {
 
   tmpDirs.push(dir)
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@x/w', type: 'module' }))
+
   fs.writeFileSync(
     path.join(dir, 'infra-kit.config.ts'),
     "export default { requiredScripts: [], requiredFiles: ['package.json'] }",
@@ -41,6 +42,7 @@ describe('validatePackage passed', () => {
         return check.status === 'warn'
       }),
     ).toBe(true)
+
     expect(result.passed).toBe(true)
   })
 

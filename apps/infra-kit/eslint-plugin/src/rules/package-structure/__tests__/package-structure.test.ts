@@ -112,6 +112,7 @@ describe('message data', () => {
     const [message] = lint('frontend', 'core')
 
     expect(message).toContain('/infra-kit:fe-architect')
+
     expect(message).toBe(
       '`core` is not an allowed `src/` layer for package type `frontend` (allowed: app, features, lib, components, pages, routes, __tests__). See /infra-kit:fe-architect for the frontend layout.',
     )
@@ -165,6 +166,7 @@ describe('message data', () => {
     expect(message).toBe(
       '`hooks` is not an allowed segment of `features/user` for package type `frontend` (allowed: containers, components, services, __stories__, __tests__). See /infra-kit:fe-architect for the frontend layout.',
     )
+
     expect(lint('backend', 'services/orders/fixtures')[0]).toBe(
       '`fixtures` is not an allowed segment of `services/orders` for package type `backend` (allowed: __tests__, lib). See /infra-kit:be-architect for the backend layout.',
     )
@@ -176,6 +178,7 @@ describe('message data', () => {
     expect(lint('backend', 'services/fixtures', options)[0]).toBe(
       '`fixtures` is not an allowed segment of `services` for package type `backend` (allowed: __tests__).',
     )
+
     expect(lint('backend', 'services/__tests__', options)).toEqual([])
   })
 

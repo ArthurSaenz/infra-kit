@@ -64,9 +64,11 @@ describe.runIf(present(REPOS.hulyo))('hulyo', () => {
     )
 
     expect(byName.get('mobile')?.allowedEnvs).toStrictEqual(['dev', 'prod'])
+
     expect(byName.get('docs-fe')?.allowedEnvs).toStrictEqual(
       expect.arrayContaining(['dev', 'arthur', 'eliran', 'renana', 'roman', 'oriana']),
     )
+
     expect(byName.get('client-be')?.allowedEnvs).toBeNull()
   })
 
@@ -99,6 +101,7 @@ describe.runIf(present(REPOS.hulyo))('hulyo', () => {
     // Reads no `/…/environment` at all; it must be null, not a refusal.
     expect(byName.get('media')?.ssmPrefix).toBeNull()
   })
+
   it.runIf(hasManifest(REPOS.hulyo))('runs manifest deploy.ts services through deploy-run', async () => {
     await expectManifestRunners(REPOS.hulyo)
   })

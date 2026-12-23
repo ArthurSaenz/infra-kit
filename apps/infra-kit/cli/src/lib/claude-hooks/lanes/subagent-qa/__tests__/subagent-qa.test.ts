@@ -448,14 +448,17 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
   // Seams, not switches: neither can turn the gate into an instant allow.
   it('floors the deadline and grace seams', () => {
     expect(resolveQaTimings({})).toEqual({ deadlineMs: QA_DEADLINE_MS, graceMs: GRACE_MS })
+
     expect(resolveQaTimings({ CLAUDE_HOOK_QA_DEADLINE_MS: '0', CLAUDE_HOOK_QA_GRACE_MS: '0' })).toEqual({
       deadlineMs: 1000,
       graceMs: 100,
     })
+
     expect(resolveQaTimings({ CLAUDE_HOOK_QA_DEADLINE_MS: '-5', CLAUDE_HOOK_QA_GRACE_MS: '50' })).toEqual({
       deadlineMs: 1000,
       graceMs: 100,
     })
+
     expect(resolveQaTimings({ CLAUDE_HOOK_QA_DEADLINE_MS: '4000', CLAUDE_HOOK_QA_GRACE_MS: '500' })).toEqual({
       deadlineMs: 4000,
       graceMs: 500,
@@ -512,6 +515,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
       await waitFor(() => {
         return project.pids().length > 0
       }, 10_000)
+
       expect(project.pids(), 'precondition: qa is running').toHaveLength(1)
 
       pending.kill(signal)
@@ -519,6 +523,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
 
       expect(res.status).toBe(0)
       expect(project.pids().filter(hasLiveProcess), 'qa must not outlive the gate').toEqual([])
+
       expect(
         readWaits(logDir).find(({ event }) => {
           return event === 'end'
@@ -560,6 +565,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
       expect(res.status, 'slow or waiting is never a block').toBe(0)
       expect(res.stderr).not.toMatch(/QA failed/)
       expect(res.stderr).toMatch(/qa was stopped \(timeout\)/)
+
       expect(
         readWaits(logDir).find(({ event }) => {
           return event === 'end'
@@ -611,6 +617,7 @@ describe('subagent-qa deadline', { timeout: 60_000 }, () => {
       await waitFor(() => {
         return existsSync(running)
       }, 3000)
+
       expect(existsSync(running), 'precondition: qa is running well before the deadline').toBe(true)
       // qa exits ~500 ms before the deadline; the sleeping child holds the pipes well past it.
       await sleep(Math.max(0, 3500 - (Date.now() - startedAt)))
@@ -819,6 +826,7 @@ describe('subagent-qa harness budget (mixed-version guard)', { timeout: 60_000 }
       )
 
       expect(res.status, res.stderr).toBe(0)
+
       expect(
         readWaits(logDir).find(({ event }) => {
           return event === 'start'
@@ -843,6 +851,7 @@ describe('subagent-qa harness budget (mixed-version guard)', { timeout: 60_000 }
       )
 
       expect(res.status, res.stderr).toBe(0)
+
       expect(
         readWaits(logDir).find(({ event }) => {
           return event === 'start'

@@ -161,11 +161,13 @@ describe('devStatus', () => {
     })
 
     expect(result.structuredContent.active).toBe(true)
+
     expect(
       result.structuredContent.apps.map((a) => {
         return a.app
       }),
     ).toEqual(['web'])
+
     expect(result.structuredContent.contextDir).toBe(devContextDir())
     expect(result.structuredContent.contextDirExists).toBe(true)
   })
@@ -226,6 +228,7 @@ describe('devStatus', () => {
     })
 
     fs.mkdirSync(path.join(tmpRoot, '.infra-kit'), { recursive: true })
+
     await devStatus({
       cwd: tmpRoot,
       hasListener: async () => {
@@ -241,6 +244,7 @@ describe('devStatus', () => {
 
     info.mockClear()
     writeFragment('web')
+
     await devStatus({
       cwd: tmpRoot,
       hasListener: async () => {
@@ -310,6 +314,7 @@ describe('devStatus', () => {
     const resource = readDevContext(nested)
 
     expect(tool.structuredContent.contextDir).toBe(resource.fragmentDir)
+
     expect(
       tool.structuredContent.apps.map((a) => {
         return a.app
@@ -319,6 +324,7 @@ describe('devStatus', () => {
         return a.app
       }),
     )
+
     expect(tool.structuredContent.active).toBe(resource.session === 'active')
   })
 

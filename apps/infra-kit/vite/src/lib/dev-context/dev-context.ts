@@ -186,6 +186,7 @@ export const watchDevContext = (args: WatchDevContextArgs): { dispose: () => voi
 
   const schedule = (): void => {
     clearTimeout(timer)
+
     timer = setTimeout(() => {
       void recompute()
     }, DEBOUNCE_MS)

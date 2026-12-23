@@ -127,6 +127,7 @@ afterAll(() => {
 /** Point every filesystem read at the fixture repo and give the release enum two real-shaped PRs. */
 const populated = (root: string = repo): void => {
   vi.mocked(getProjectRoot).mockResolvedValue(root)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
     {
       branch: 'release/v1.2.5',

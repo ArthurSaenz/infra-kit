@@ -123,6 +123,7 @@ beforeAll(async () => {
 
   await fs.mkdir(path.join(fixture.root, '.github/workflows'), { recursive: true })
   await fs.writeFile(path.join(fixture.root, '.github/workflows/deploy-all.yml'), DEPLOY_ALL, 'utf-8')
+
   await fs.writeFile(
     path.join(fixture.root, '.github/workflows/deploy-selected-services.yml'),
     DEPLOY_SELECTED,

@@ -119,6 +119,7 @@ export const changeStats = async ({ since = DEFAULT_SINCE_DAYS }: { since?: numb
   logger.info(
     `Change stats for ${structuredContent.repoRoot} — last ${since} days (${structuredContent.from.slice(0, 10)} → ${structuredContent.until.slice(0, 10)}, merges excluded)`,
   )
+
   logger.info(formatClass('agent', classes.agent))
   logger.info(formatClass('human', classes.human))
   logger.info(formatClass('total', classes.total))

@@ -144,6 +144,7 @@ beforeEach(() => {
 describe('release remove — the picker path', () => {
   it('re-throws a non-interactive refusal naming --version, and never --versions or --all', async () => {
     vi.mocked(getReleasePRsWithInfo).mockResolvedValue([{ branch: 'release/v1.2.5', title: 'Release v1.2.5' }] as never)
+
     // What `assertInteractive` really throws on a non-TTY / --json / MCP run: a shared refusal whose
     // remediation advertises the multi-target flags this command does not accept.
     vi.mocked(pickReleaseBranch).mockRejectedValue(

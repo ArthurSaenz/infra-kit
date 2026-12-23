@@ -378,6 +378,7 @@ describe('the Agent allowlist row is gated on the git root', () => {
     // write nothing, so the writer's four-step skip line must not reach someone who only ran the
     // diagnostic — least of all as stderr line 1, above the report header.
     expect(infoLinesMatching(GIT_ROOT_SKIP)).toHaveLength(0)
+
     expect(
       checks
         .map((check) => {

@@ -49,12 +49,14 @@ const input = vi.mocked((await import('@inquirer/input')).default)
 beforeEach(() => {
   vi.clearAllMocks()
   commandEcho.reset()
+
   vi.mocked(loadJiraConfig).mockResolvedValue({
     baseUrl: 'https://jira',
     token: 't',
     email: 'e',
     projectId: 1,
   } as never)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue([
     {
       branch: 'release/v1.2.5',
@@ -67,12 +69,14 @@ beforeEach(() => {
       dualBase: false,
     },
   ])
+
   vi.mocked(findVersionByName).mockResolvedValue({
     id: '1',
     name: 'v1.2.5',
     description: 'old',
     releaseDate: '2026-10-28',
   } as never)
+
   vi.mocked(updateJiraVersion).mockResolvedValue({ success: true } as never)
 })
 
@@ -92,10 +96,12 @@ describe('release-edit — the confirm site propagates its refusal', () => {
     )
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       agentMode: 'flag',
     })
+
     expect((error as StructuredRefusalError).structuredContent.message).toContain('description: "old" → "new"')
     expect((error as StructuredRefusalError).exitCode).toBe(2)
     expect(updateJiraVersion).not.toHaveBeenCalled()
@@ -110,11 +116,13 @@ describe('release-edit — the confirm site propagates its refusal', () => {
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toEqual({
       status: 'argument_required',
       argument: 'description',
       agentMode: 'env',
     })
+
     expect((error as StructuredRefusalError).message).toContain('--description and/or --release-date')
     expect(input).not.toHaveBeenCalled()
     expect(updateJiraVersion).not.toHaveBeenCalled()
@@ -128,11 +136,13 @@ describe('release-edit — the confirm site propagates its refusal', () => {
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'argument_required',
       argument: 'description',
       agentMode: null,
     })
+
     expect(input).not.toHaveBeenCalled()
   })
 })
@@ -148,6 +158,7 @@ describe('release-edit — each flag writes exactly its own field', () => {
     expect(updateJiraVersion).toHaveBeenCalledTimes(1)
     expect(vi.mocked(updateJiraVersion).mock.calls[0]?.[0]).toEqual({ versionId: '1', releaseDate: '2026-11-03' })
     expect(updateReleasePRBody).not.toHaveBeenCalled()
+
     expect(result.structuredContent).toMatchObject({
       changed: true,
       changedFields: ['releaseDate'],
@@ -163,10 +174,12 @@ describe('release-edit — each flag writes exactly its own field', () => {
 
     expect(updateJiraVersion).toHaveBeenCalledTimes(1)
     expect(vi.mocked(updateJiraVersion).mock.calls[0]?.[0]).toEqual({ versionId: '1', description: 'new' })
+
     expect(updateReleasePRBody).toHaveBeenCalledWith({
       branch: 'release/v1.2.5',
       body: expect.stringContaining('new'),
     })
+
     expect(result.structuredContent).toMatchObject({
       changedFields: ['description'],
       previousReleaseDate: '2026-10-28',
@@ -193,11 +206,13 @@ describe('release-edit — each flag writes exactly its own field', () => {
     })
 
     expect(updateJiraVersion).toHaveBeenCalledTimes(1)
+
     expect(vi.mocked(updateJiraVersion).mock.calls[0]?.[0]).toEqual({
       versionId: '1',
       description: 'new',
       releaseDate: '2026-11-03',
     })
+
     expect(updateReleasePRBody).toHaveBeenCalledTimes(1)
     expect(result.structuredContent.changedFields).toEqual(['description', 'releaseDate'])
   })
@@ -232,6 +247,7 @@ describe('release-edit — each flag writes exactly its own field', () => {
       previousReleaseDate: null,
       newReleaseDate: null,
     })
+
     expect(updateJiraVersion).not.toHaveBeenCalled()
   })
 

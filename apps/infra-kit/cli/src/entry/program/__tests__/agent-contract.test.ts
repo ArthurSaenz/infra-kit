@@ -89,6 +89,7 @@ describe('-C <dir>', () => {
         return option.short === '-C'
       }),
     ).toBe(true)
+
     expect(program.helpInformation()).toMatch(/-C <dir>/)
   })
 
@@ -163,6 +164,7 @@ describe('--agent and the environment resolve agentMode.source in preAction', ()
           return cmd.name()
         }),
     ).toEqual([])
+
     expect(program.helpInformation()).toMatch(/--agent/)
   })
 

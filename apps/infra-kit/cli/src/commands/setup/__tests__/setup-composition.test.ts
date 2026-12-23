@@ -127,6 +127,7 @@ describe('setup runs both halves, in order, whatever the first one does', () => 
     const { structuredContent } = await setup({ probeDeps: brewAndGhInstalled(), tools: ['gh'] })
 
     expect(resultFor(structuredContent.tools, 'gh')).toMatchObject({ action: 'updated' })
+
     expect(structuredContent.init).toEqual([
       { step: 'plugin-pointer', outcome: 'warned', message: 'could not install' },
     ])
@@ -140,10 +141,12 @@ describe('setup runs both halves, in order, whatever the first one does', () => 
 
     expect(vi.mocked(runRecipe)).toHaveBeenCalledTimes(1)
     expect(resultFor(structuredContent.tools, 'gh')).toMatchObject({ action: 'updated' })
+
     // `failed`, not `warned`: a throw exits 1, and `warned` is the word for a failure that exits 0.
     expect(structuredContent.init).toEqual([
       { step: 'user-config', outcome: 'failed', message: expect.stringContaining('EACCES') as unknown as string },
     ])
+
     expect(process.exitCode).toBe(1)
   })
 })
@@ -210,6 +213,7 @@ describe('--update updates what is present and never installs what is absent', (
         return tool.id
       }),
     ).toEqual(['doppler'])
+
     expect(structuredContent.changed).toBe(false)
   })
 })
@@ -274,6 +278,7 @@ describe('--skip-tools installs nothing, and cannot be talked into installing so
     await expect(setup({ probeDeps: brewAndGhInstalled(), unattended: true, tools: ['gh'] })).rejects.toThrow(
       /--unattended cannot be combined/,
     )
+
     await expect(setup({ probeDeps: brewAndGhInstalled(), unattended: true, update: true })).rejects.toThrow(
       /--unattended cannot be combined/,
     )
@@ -347,6 +352,7 @@ describe('the report follows every streamed line, and the reminder follows the r
     expect(migrated).toBeLessThan(running)
     expect(running).toBeLessThan(title)
     expect(lines.at(-1)).toBe(REMINDER)
+
     expect(
       lines.filter((line) => {
         return line === REMINDER
@@ -373,6 +379,7 @@ describe('the report follows every streamed line, and the reminder follows the r
       { name: 'gh', status: 'fail', message: expect.stringContaining('spawn exploded') as unknown as string },
       { name: 'doppler', status: 'fail', message: expect.stringContaining('spawn exploded') as unknown as string },
     ])
+
     expect(structuredContent.allSucceeded).toBe(false)
     expect(reportLines().join('\n')).toContain('spawn exploded')
     expect(process.exitCode).toBe(1)
@@ -417,16 +424,19 @@ describe('manual rows never affect the exit code or allSucceeded', () => {
         return tool.action === 'refused'
       }),
     ).toBe(true)
+
     expect(
       rows.filter((row) => {
         return row.status === 'warn'
       }),
     ).toEqual([])
+
     expect(
       rows.filter((row) => {
         return row.status === 'manual'
       }).length,
     ).toBeGreaterThan(0)
+
     expect(structuredContent.allSucceeded).toBe(true)
     expect(process.exitCode ?? 0).toBe(0)
   })

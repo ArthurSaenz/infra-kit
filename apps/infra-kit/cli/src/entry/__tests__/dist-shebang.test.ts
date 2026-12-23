@@ -110,6 +110,7 @@ describe('infra-kit is bin-only', () => {
       bin,
       'routing ik-mcp at dist/cli.js would drag commander, inquirer and cli.ts’s top-level side effects into a long-lived MCP server',
     ).toMatchObject({ 'ik-mcp': 'dist/mcp-proxy.js' })
+
     expect(bin?.['ik-grafana'], 'the Grafana-specific bin was never published and must not linger').toBeUndefined()
   })
 
@@ -132,6 +133,7 @@ describe('update-check worker isolation', () => {
     const worker = read('update-check.js')
 
     expect(worker.includes('commander'), 'update-check.js must not bundle commander — it is not a CLI').toBe(false)
+
     expect(
       worker.includes('Running from a project-local node_modules'),
       'that string lives in cli.ts warnIfLocalInstall; its presence means update-check.js bundled the cli entry, so the detached child would re-spawn itself',
@@ -256,6 +258,7 @@ describe('update-check worker isolation', () => {
         }),
         `${key} was built from a node_modules input — the proxy must stay Node-builtins-only`,
       ).toEqual([])
+
       expect(
         inputs.filter((input) => {
           return input.endsWith('src/entry/cli.ts')

@@ -66,6 +66,7 @@ const spawnWithPipes = (): {
 
   spawnMock.mockClear()
   spawnMock.mockReturnValue({ on: vi.fn(), pid: 123, stdout, stderr })
+
   defaultUiDevFactory({
     packageNames: ['website-ui'],
     cwd: '/repo',
@@ -129,6 +130,7 @@ describe('defaultUiDevFactory — turbo child spawn contract', () => {
   it('spawns the exact detached command line, env layered over the parent’s', () => {
     spawnMock.mockClear()
     spawnMock.mockReturnValue({ on: vi.fn(), pid: 123 })
+
     defaultUiDevFactory({
       packageNames: ['website-ui', 'backoffice-ui'],
       cwd: '/repo',
@@ -137,6 +139,7 @@ describe('defaultUiDevFactory — turbo child spawn contract', () => {
     })
 
     expect(spawnMock).toHaveBeenCalledTimes(1)
+
     expect(spawnMock.mock.calls[0]).toEqual([
       'pnpm',
       [
@@ -186,6 +189,7 @@ describe('a failed task reaches the runner through the real pump', () => {
     await flush()
 
     expect(failed).toEqual(['website-ui'])
+
     // The verdict is turbo speaking, not the framework — it must not also land as a tail line, or the
     // panel would show it twice under two different readings of the same event.
     expect(
@@ -293,6 +297,7 @@ describe('parseTurboDevLine — terminal safety', () => {
   it('collapses a bare-CR redraw to its last state, so no CR reaches the cursor and no redraws glue together', () => {
     expect(parseTurboDevLine('website-ui:dev: building\rdone')?.text).toBe('done')
     expect(parseTurboDevLine('shop-ui:dev: 10%\r50%\r100%')).toEqual({ pkg: 'shop-ui', text: '100%', level: 'info' })
+
     expect(parseTurboDevLine(`shop-ui:dev: 10%\r${ESC}[31merror: boom${ESC}[0m`)).toEqual({
       pkg: 'shop-ui',
       text: 'error: boom',
@@ -373,6 +378,7 @@ describe('defaultUiDevFactory — output pump', () => {
     expect(() => {
       stdout.emit('error', new Error('EIO'))
     }).not.toThrow()
+
     await flush()
 
     expect(raw.join('')).toContain('ui dev stream error: EIO')

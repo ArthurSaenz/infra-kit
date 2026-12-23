@@ -60,6 +60,7 @@ describe('readDevContext', () => {
       alias: 'backend.acme.localhost',
       origin: 'http://127.0.0.1:4001',
     })
+
     writeFragment(repo, 'admin', {
       v: 3,
       package: '@acme/admin',
@@ -71,11 +72,13 @@ describe('readDevContext', () => {
     const snapshot = readDevContext(repo)
 
     expect(snapshot.session).toBe('active')
+
     expect(
       snapshot.apps.map((a) => {
         return a.app
       }),
     ).toEqual(['admin', 'backend'])
+
     const backend = snapshot.apps.find((a) => {
       return a.app === 'backend'
     })!
@@ -97,6 +100,7 @@ describe('readDevContext', () => {
       alias: 'a',
       origin: 'http://127.0.0.1:4001',
     })
+
     const nested = path.join(repo, 'apps', 'admin')
 
     fs.mkdirSync(nested, { recursive: true })

@@ -18,6 +18,7 @@ describe('spawnForwardingSignals', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 200)
     })
+
     process.emit('SIGTERM', 'SIGTERM')
 
     await expect(running).resolves.toBe(SIGTERM_EXIT)

@@ -23,6 +23,7 @@ describe('mainCheckoutOf', () => {
         return null
       }),
     ).toBe('/p/api')
+
     expect(
       mainCheckoutOf('/p/sub', () => {
         return 'gitdir: ../.git/modules/sub\n'

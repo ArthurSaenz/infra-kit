@@ -7,6 +7,7 @@ describe('resolveExistingFeatureBranch', () => {
     expect(resolveExistingFeatureBranch('Checkout V2', ['feature/checkout-v2', 'feature/other'])).toBe(
       'feature/checkout-v2',
     )
+
     expect(resolveExistingFeatureBranch('abc-1-x', ['feature/ABC-1-x'])).toBe('feature/ABC-1-x')
     expect(resolveExistingFeatureBranch('feature/ABC-1-x', ['feature/ABC-1-x'])).toBe('feature/ABC-1-x')
   })

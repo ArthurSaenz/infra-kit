@@ -177,6 +177,7 @@ const relayResponse = (upstream: IncomingMessage, res: ServerResponse, token: st
     upstream.statusCode ?? 502,
     without(upstream.headers, [ATLAS_TOKEN_HEADER, 'access-control-allow-origin']),
   )
+
   upstream.pipe(res)
 
   return true
@@ -221,10 +222,13 @@ const forward = (
   upstreamReq.on('timeout', () => {
     upstreamReq.destroy()
   })
+
   upstreamReq.on('error', fail)
+
   res.on('close', () => {
     upstreamReq.destroy()
   })
+
   if (req.method === 'POST') req.pipe(upstreamReq)
   else upstreamReq.end()
 }

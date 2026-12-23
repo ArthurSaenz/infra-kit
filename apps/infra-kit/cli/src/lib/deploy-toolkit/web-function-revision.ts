@@ -126,6 +126,7 @@ export const routeEndpoint = async (
     '--revision-weights',
     JSON.stringify([{ revisionId, weight: FULL_WEIGHT }]),
   ])
+
   await steps.aws([
     'lambda-web',
     'wait',

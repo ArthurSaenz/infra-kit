@@ -58,6 +58,7 @@ describe('deployWorkflowsGenerate', () => {
         { path: SELECTED, status: 'created' },
       ],
     })
+
     expect(await fs.readFile(path.join(repo, SELECTED), 'utf-8')).toContain('service: docs-fe')
 
     const second = await deployWorkflowsGenerate({ cwd: repo })
@@ -91,6 +92,7 @@ describe('deployWorkflowsGenerate', () => {
       status: 'missing-config',
       ok: false,
     })
+
     expect((await deployWorkflowsGenerate({ cwd: repo, check: true })).structuredContent.ok).toBe(true)
   })
 
@@ -116,6 +118,7 @@ describe('deployWorkflowsGenerate', () => {
       { path: ALL, status: 'removed' },
       { path: SELECTED, status: 'removed' },
     ])
+
     await expect(fs.access(path.join(repo, ALL))).rejects.toThrow()
     expect((await deployWorkflowsGenerate({ cwd: repo, check: true })).structuredContent.ok).toBe(true)
   })
@@ -153,6 +156,7 @@ describe('deployWorkflowsGenerate', () => {
     await expect(deployWorkflowsGenerate({ cwd: repo })).rejects.toThrow(
       /deploy-all\.yml was generated under replaceV1/,
     )
+
     expect(await fs.readFile(path.join(repo, V1_ALL), 'utf-8')).toContain(GENERATED_MARKER)
   })
 

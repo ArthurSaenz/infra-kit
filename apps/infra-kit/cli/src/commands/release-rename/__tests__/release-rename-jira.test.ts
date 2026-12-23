@@ -44,6 +44,7 @@ describe('release rename: Jira fix version (AC 4)', () => {
           released: false,
           archived: false,
         })
+
         expect(fixture.jiraVersions()).toHaveLength(1)
 
         const requests = fixture.jiraRequests()
@@ -53,6 +54,7 @@ describe('release rename: Jira fix version (AC 4)', () => {
             return /\/issue|\/search/u.test(request.path)
           }),
         ).toStrictEqual([])
+
         expect(
           requests.filter((request) => {
             return request.method !== 'GET'

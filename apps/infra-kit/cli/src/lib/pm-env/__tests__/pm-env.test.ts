@@ -25,6 +25,7 @@ describe('packageManagerInstallEnv', () => {
     expect(packageManagerInstallEnv({ npm_config_registry: 'https://lower.example' })).toStrictEqual({
       npm_config_registry: 'https://lower.example',
     })
+
     expect(packageManagerInstallEnv({ NPM_CONFIG_REGISTRY: 'https://upper.example' })).toStrictEqual({
       NPM_CONFIG_REGISTRY: 'https://upper.example',
     })

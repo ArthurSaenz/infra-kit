@@ -96,6 +96,7 @@ describe('restartScheduler', () => {
     scheduler.debounce('shop', async () => {
       throw new Error('listen EADDRINUSE')
     })
+
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS)
 
     expect(errors).toEqual(['shop: Error: listen EADDRINUSE'])

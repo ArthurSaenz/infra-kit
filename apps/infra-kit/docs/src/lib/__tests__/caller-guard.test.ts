@@ -102,11 +102,13 @@ describe('callerGuardGlobs', () => {
     const matches = pick(patterns)
 
     expect(await glob(patterns, { cwd: root, ...VITE_GLOB_OPTIONS })).toEqual(['packages/docs/src/pages/a.md'])
+
     expect(
       files.filter((rel) => {
         return matches(rel)
       }),
     ).toEqual(['packages/docs/src/pages/a.md'])
+
     await rm(root, { recursive: true, force: true })
   })
 
@@ -179,6 +181,7 @@ describe('caller-subtree guard', () => {
 
   it('maps the content root under /docs and resolves the repo root from the caller', async () => {
     expect(aggregation.repoRoot).toBe(root)
+
     expect(await aggregation.getAllDocUrls()).toEqual([
       '/docs',
       '/docs/guide/a',

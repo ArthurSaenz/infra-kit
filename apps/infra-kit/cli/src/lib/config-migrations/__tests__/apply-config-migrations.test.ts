@@ -39,9 +39,11 @@ describe('applyConfigMigrations', () => {
     })
 
     expect(changed).toBe(true)
+
     expect(result).toEqual({
       worktrees: { openInOrca: true },
     })
+
     expect(notes).toEqual([
       'the unused "ide" key (worktrees add/remove no longer edit a Cursor .code-workspace)',
       'the retired "environments" key (deploy targets now come from each workflow\'s workflow_dispatch options, auth from the token store)',

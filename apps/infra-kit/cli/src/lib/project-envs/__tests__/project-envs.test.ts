@@ -62,6 +62,7 @@ describe('listProjectEnvs', () => {
       { env: 'dev', source: 'gh-workflow' },
       { env: 'prod', source: 'gh-workflow' },
     ])
+
     expect(result).toHaveLength(2)
   })
 

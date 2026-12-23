@@ -39,6 +39,7 @@ describe('createAtlasOpener', () => {
     const deps = makeDeps()
 
     expect(await createAtlasOpener(deps)(LOG)).toBe('opened')
+
     expect(deps.openLogTerminal).toHaveBeenCalledWith({
       worktreeId: 'repo::/work/shop',
       title: 'log: shop/ui',

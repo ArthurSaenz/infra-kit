@@ -62,6 +62,7 @@ const advanceOrigin = async (branch: string, file: string, content = `${branch}\
 
 const refresh = (branches: string[]): ReturnType<typeof refreshLocalBranches> => {
   recorded = []
+
   $.log = (entry: LogEntry) => {
     if (entry.kind === 'cmd') recorded.push(entry.cmd)
   }
@@ -144,6 +145,7 @@ describe('refreshLocalBranches — fast-forwards', () => {
     ])
 
     expect(recorded.length).toBeGreaterThan(0)
+
     expect(
       recorded.filter((cmd) => {
         return /^git (?:switch|checkout|pull|push|reset)\b/.test(cmd)
@@ -168,6 +170,7 @@ describe('refreshLocalBranches — leaves the branch as is', () => {
     expect(outcome).toMatchObject({ branch: 'dev', result: 'skipped' })
     expect(await git(work, 'rev-parse', 'dev')).toBe(localDev)
     expect(await git(origin, 'rev-parse', 'dev')).toBe(originDev)
+
     expect(logger.warn).toHaveBeenCalledWith(
       "Local 'dev' was not updated: it has commits that are not on origin/dev. Update it yourself when ready.",
     )
@@ -206,6 +209,7 @@ describe('refreshLocalBranches — leaves the branch as is', () => {
     expect(outcome).toMatchObject({ branch: 'main', result: 'skipped' })
     expect(await git(work, 'rev-parse', 'HEAD')).toBe(before)
     expect(readFileSync(path.join(work, 'a.txt'), 'utf8')).toBe('local edit\n')
+
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ err: expect.any(Object) }),
       expect.stringContaining("Run 'git pull --ff-only' on 'main'"),
@@ -223,7 +227,9 @@ describe('refreshLocalBranches — leaves the branch as is', () => {
       { branch: 'gone', result: 'skipped', reason: 'unexpected error' },
       { branch: 'dev', result: 'updated' },
     ])
+
     expect(await git(work, 'rev-parse', 'dev')).toBe(tip)
+
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ err: expect.any(Object) }),
       "Local 'gone' was not updated: an unexpected error occurred.",

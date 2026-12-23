@@ -151,6 +151,7 @@ describe('plugin scope and MCP registration — the scanner catches an injection
       'lib/a.ts',
       "const argv = ['plugin', 'install', 'x', '--scope', 'user']\n// run: claude plugin install --scope user\n",
     )
+
     plant('lib/deep/b.ts', 'const argv = ["mcp", "add", "infra-kit"]\n')
     plant('commands/c.ts', "spawn('claude', ['mcp', 'add', '--scope', 'project'])\n")
     plant('lib/d.md', 'Run `claude mcp add infra-kit -- infra-kit mcp`\n')

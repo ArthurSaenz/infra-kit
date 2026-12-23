@@ -196,6 +196,7 @@ describe('dispatchProdDeployOnce — a prior run of this delivery', () => {
       reused: true,
       conclusion: conclusion || null,
     })
+
     expect(dispatches()).toEqual([])
   })
 
@@ -212,9 +213,11 @@ describe('dispatchProdDeployOnce — a prior run of this delivery', () => {
     vi.mocked(listDispatchRuns).mockResolvedValue([run({ displayTitle: 'Deploy all' })])
 
     await expect(deliver()).resolves.toMatchObject({ reused: true })
+
     expect(warn).toHaveBeenCalledWith(
       "⚠ deploy-all run #501 has no [env] marker in its title; treated as this delivery's prod deploy.",
     )
+
     expect(dispatches()).toEqual([])
   })
 
@@ -226,9 +229,11 @@ describe('dispatchProdDeployOnce — a prior run of this delivery', () => {
       const error = await failure()
 
       expect(error.operation).toBe(`deliver: prod deploy run #501 ended ${conclusion}`)
+
       expect(error.remediation).toBe(
         `re-run it (gh run rerun 501 --failed) or dispatch anew (gh workflow run deploy-all.yml --ref main -f environment=prod), then resume: ${RESUME}`,
       )
+
       expect(dispatches()).toEqual([])
     },
   )

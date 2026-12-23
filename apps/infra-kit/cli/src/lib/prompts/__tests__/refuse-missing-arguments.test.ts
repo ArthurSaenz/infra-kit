@@ -57,12 +57,14 @@ describe('refuseMissingArguments', () => {
       const error = await refusal({ provider: provider(), params: {}, operation: 'deploy', argument: 'env' })
 
       expect(error.exitCode).toBe(2)
+
       expect(error.structuredContent).toEqual({
         status: 'argument_required',
         argument: 'env',
         choices: z.toJSONSchema(SCHEMA),
         agentMode: source,
       })
+
       expect(error.message).toContain('pass --env')
     },
   )

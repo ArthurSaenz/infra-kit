@@ -33,9 +33,11 @@ let exitSpy: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   vi.clearAllMocks()
   commandEcho.reset()
+
   exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => {
     return undefined
   }) as never)
+
   setParsedArgv(['node', 'infra-kit', 'release', 'remove', '1.2.3', '--agent', '--json'])
 })
 
@@ -63,6 +65,7 @@ describe('confirmOrExit — confirmation_required for an agent', () => {
     const error = await refusalFrom(undefined, { branch: 'release/v1.2.3', pr: 42 })
 
     expect(error.exitCode).toBe(2)
+
     expect(error.structuredContent).toEqual({
       status: 'confirmation_required',
       message: 'Remove release 1.2.3?',
@@ -70,6 +73,7 @@ describe('confirmOrExit — confirmation_required for an agent', () => {
       rerun: ['release', 'remove', '1.2.3', '--agent', '--json', '--yes'],
       agentMode: 'flag',
     })
+
     expect(confirmMock).not.toHaveBeenCalled()
     expect(exitSpy).not.toHaveBeenCalled()
   })
@@ -104,6 +108,7 @@ describe('confirmOrExit — confirmation_required for an agent', () => {
     confirmMock.mockResolvedValue(true)
 
     await expect(confirmOrExit(false, 'Proceed?')).resolves.toBeUndefined()
+
     expect(confirmMock).toHaveBeenCalledWith(
       { message: 'Proceed?' },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),

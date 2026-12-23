@@ -264,6 +264,7 @@ describe('resolveProxyRoutes', () => {
       ['/dynamic', 'cloud'],
       ['/media', 'cloud'],
     ])
+
     expect(routes[0]?.target, 'a held route must not name the cloud origin').not.toContain('hulyo.co.il')
   })
 
@@ -298,6 +299,7 @@ describe('resolveProxyRoutes', () => {
         return r.source === 'local'
       }),
     ).toBe(true)
+
     expect(
       rows.map((r) => {
         return r.target

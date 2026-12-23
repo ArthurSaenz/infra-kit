@@ -36,12 +36,14 @@ describe('aC13: heavy-status', () => {
     expect(lines).toContain('  slot 1 (:29101): free')
     expect(lines).toContain('  slot 5 (:29105): foreign')
     expect(structuredContent.slotCount).toBe(2)
+
     expect(structuredContent.slots[0]).toMatchObject({
       pid: 4242,
       heldSeconds: 90,
       cmd: 'pnpm run build',
       cwd: '/repo/a',
     })
+
     expect(structuredContent.slots[1]!.heldSeconds).toBeNull()
   })
 })

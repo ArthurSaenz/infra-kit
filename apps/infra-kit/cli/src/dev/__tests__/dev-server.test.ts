@@ -107,6 +107,7 @@ describe('devServerRunner — an app that fails to start', () => {
     // `config is missing field: 'connectionURL'` validation error that started this.
     const fakeRunBuild = async (): Promise<void> => {
       fs.writeFileSync(path.join(root, 'apps', 'alpha', 'api', 'dist', 'handler.js'), handlerSource(1))
+
       fs.writeFileSync(
         path.join(root, 'apps', 'beta', 'api', 'dist', 'handler.js'),
         'throw new Error("config is missing field: \'connectionURL\'")\n',
@@ -210,11 +211,13 @@ describe('devServerRunner — a name that is not an app', () => {
     )
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'argument_required',
       argument: 'app',
       choices: { properties: { app: { enum: ['client'] } } },
     })
+
     expect((error as Error).message).toContain('"nope" is not an app')
 
     await runner.shutdown()
@@ -279,6 +282,7 @@ describe('devServerRunner — an app name and --reuse', () => {
 
     expect(health).toMatchObject({ app: 'client' })
     expect(uiSpawns).toEqual([['client-ui']])
+
     expect(
       lines.filter((line) => {
         return line.includes(DEV_SERVING_MARKER)
@@ -295,6 +299,7 @@ describe('devServerRunner — an app name and --reuse', () => {
     const builds: string[] = []
 
     fs.mkdirSync(path.dirname(fragment), { recursive: true })
+
     fs.writeFileSync(
       fragment,
       JSON.stringify({
@@ -308,6 +313,7 @@ describe('devServerRunner — an app name and --reuse', () => {
         origin: 'https://local.client-api.localhost',
       }),
     )
+
     process.env.PORTLESS_STATE_DIR = temp.register(fs.mkdtempSync(path.join(os.tmpdir(), 'ik-portless-')))
     spyStdoutWrite(lines)
     process.chdir(root)
@@ -528,6 +534,7 @@ describe('devServerRunner — a local-pinned route whose backend failed', () => 
 
     expect(painted).toContain('● dead alias (local backend down)')
     expect(painted).toContain('client/ui /api')
+
     expect(painted, 'the panel advertised cloud for a route the user chose to run locally').not.toContain(
       '● cloud (local backend down)',
     )
@@ -636,6 +643,7 @@ describe('devServerRunner — a local-pinned route whose backend failed', () => 
 
       while (Date.now() < deadline && !done()) {
         onTick?.()
+
         await new Promise((resolve) => {
           return setTimeout(resolve, 250)
         })
@@ -800,6 +808,7 @@ describe('devServerRunner — a local-pinned route whose backend failed', () => 
     expect(error?.message, 'a backend dropped by --app must not silently become a cloud proxy').toContain(
       'backoffice-api',
     )
+
     expect(error?.message).toContain('never launched')
     expect(error?.message).toContain('https://dev.hulyo.co.il')
     // …and it must NOT send them off to wait on a --watch retry that can never fire: `runRestart` only
@@ -930,12 +939,14 @@ describe('devServerRunner — the ready header lists each frontend’s resolved 
         { route: '/api', source: 'local' },
         { route: '/media', source: 'cloud' },
       ])
+
       // Where: the local route points at the running backend's own origin, the cloud route at the loaded deployed URL.
       expect(
         ui?.proxies?.find((p) => {
           return p.route === '/api'
         })?.target,
       ).toContain('backend-api')
+
       expect(
         ui?.proxies?.find((p) => {
           return p.route === '/media'
@@ -1318,6 +1329,7 @@ describe('devServerRunner — startup ready header', () => {
       // panes — which all inherit one INFRA_KIT_SESSION — out of each other's files.
       expect(out).toMatch(/logs → .*[/\\]dev[/\\]\d+/)
       expect(out).toContain('─'.repeat(60))
+
       // No box-drawn table lines survive the redesign.
       expect(
         out.split('\n').filter((line) => {
@@ -1428,6 +1440,7 @@ describe('devServerRunner — quiet by default (--verbose)', () => {
 const gitInitOnBranch = (root: string, branch: string): void => {
   execFileSync('git', ['init', '-q'], { cwd: root })
   execFileSync('git', ['checkout', '-q', '-b', branch], { cwd: root })
+
   execFileSync(
     'git',
     ['-c', 'user.email=t@test.dev', '-c', 'user.name=Test', 'commit', '--allow-empty', '-q', '-m', 'init'],
@@ -1892,6 +1905,7 @@ describe('devServerRunner — Layer B portless aliases', () => {
       expect(fragment.alias).toBe(`feat-x.client-api.${repoLabel(root)}.localhost`)
       expect(fragment.origin).toBe(`https://feat-x.client-api.${repoLabel(root)}.localhost`)
       expect(fragment.port).toBeGreaterThan(0)
+
       // The wire version is what lets the helper tell "an old CLI wrote this, legacy mode is correct" apart
       // from "a current CLI wrote a broken fragment, legacy mode proxies plain HTTP into a TLS listener".
       // Drop it and the helper silently falls back to guessing — so assert the writer really stamps it.
@@ -1996,6 +2010,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       fs.writeFileSync(distHandler, handlerSource(2))
 
       const deadline = Date.now() + 8000
@@ -2012,6 +2027,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
         } catch {
           // Server briefly down mid-restart; keep polling.
         }
+
         await new Promise((r) => {
           return setTimeout(r, 100)
         })
@@ -2082,6 +2098,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       fs.writeFileSync(distHandler, handlerSource(2))
 
       const deadline = Date.now() + 8000
@@ -2091,7 +2108,9 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
         summaryLine = logs.find((l) => {
           return l.includes('Restarted omega')
         })
+
         if (summaryLine !== undefined) break
+
         await new Promise((r) => {
           return setTimeout(r, 100)
         })
@@ -2166,6 +2185,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       fs.writeFileSync(path.join(sharedDist, 'index.js'), 'export const v = 2\n')
 
       const deadline = Date.now() + 8000
@@ -2176,6 +2196,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
           restartedX = true
           break
         }
+
         await new Promise((r) => {
           return setTimeout(r, 100)
         })
@@ -2440,6 +2461,7 @@ describe('devServerRunner — watch mode (dist-watch, build-less restart)', () =
       }
 
       expect(restartLines().length, 'deleting a package dist file never reached the restart path').toBeGreaterThan(0)
+
       expect(
         logs.filter((l) => {
           return l.includes('Restart error')
@@ -2518,6 +2540,7 @@ describe('devServerRunner — liveness monitor', () => {
         })
 
         if (down && up) break
+
         await new Promise((r) => {
           return setTimeout(r, 25)
         })
@@ -2839,11 +2862,13 @@ describe('devServerRunner — the UI gets the same port-free HTTPS URL as a back
 
     try {
       expect(summary().uiRefs).toEqual([{ tag: 'shop/ui' }])
+
       expect(
         summary().endpoints.some((e) => {
           return e.tag === 'shop/ui'
         }),
       ).toBe(false)
+
       // No map entry → no assigned port is handed down, so vite falls back to picking (and printing) its
       // own. The child may still receive NODE_EXTRA_CA_CERTS: that is unrelated to port assignment (it is
       // what lets any node client validate portless's private CA), so assert the port env specifically
@@ -2862,6 +2887,7 @@ describe('devServerRunner — the UI gets the same port-free HTTPS URL as a back
       expect(summary().uiRefs).toEqual([{ tag: 'shop/ui' }])
       // The backend still aliases; only the unwired UI is skipped.
       expect(registered).toContainEqual([`feat-x.shop-api.${repoLabel(root)}`, expect.any(Number)])
+
       expect(
         registered.some(([name]) => {
           return name.includes('shop-ui')
@@ -3294,6 +3320,7 @@ describe('devServerRunner — reportFault must never touch a disposed renderer',
     // The late fault was filed for a post-mortem…
     expect(sinkWrites).toHaveLength(2)
     expect(sinkWrites[1]?.detail).toContain('late fault, after shutdown began')
+
     // …but never reached the renderer. `doShutdown` itself still logs its own "shutting down" / "dev
     // stopped" lines through this same renderer — this asserts the FAULT text specifically never joined
     // them, not that the renderer went silent.
@@ -3432,6 +3459,7 @@ describe('devServerRunner — watch must not claim a reload it did not perform',
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       fs.writeFileSync(sharedIndex, 'export const v = 2\n')
 
       const summary = await awaitSummary(logs)
@@ -3460,6 +3488,7 @@ describe('devServerRunner — watch must not claim a reload it did not perform',
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       fs.writeFileSync(appxDistHandler, handlerSource(2))
 
       const summary = await awaitSummary(logs)
@@ -3489,6 +3518,7 @@ describe('devServerRunner — watch must not claim a reload it did not perform',
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       // Exactly the real cascade: package dist first, app dist moments later, inside one debounce window.
       fs.writeFileSync(sharedIndex, 'export const v = 2\n')
       fs.writeFileSync(appxDistHandler, handlerSource(2))
@@ -3597,6 +3627,7 @@ describe('devServerRunner — the reload budget stops the session rather than ha
 
       // Nothing green was claimed over a reload that never happened: the abort precedes `bump()`.
       expect(logs.filter(matchesRestartLine)).toHaveLength(1)
+
       expect(
         logs.filter((line) => {
           return /Restarted/.test(line)
@@ -3830,6 +3861,7 @@ describe('devServerRunner — watch engine and watcher wiring', () => {
 
       // The control: the same watcher is live, so the silence above is the filter, not a deaf watcher.
       fs.writeFileSync(path.join(distDir, 'extra.js'), 'export const extra = 1\n')
+
       expect(
         await waitFor(() => {
           return restartLines().length > 0
@@ -3887,6 +3919,7 @@ describe('devServerRunner — watch engine and watcher wiring', () => {
         message: '⚠️  No app or package dist directories found to watch (were they built?)',
         level: 'warn',
       })
+
       expect((runner as unknown as RunnerTeardownPrivates).watcher).toBeNull()
       // The engine is what would CREATE a dist on the first lib save, so it must not be skipped with the watcher.
       expect(engine()).toBeDefined()
@@ -3988,6 +4021,7 @@ describe('devServerRunner — a shared-package edit without a usable closure map
       await priv.closureBuild
 
       expect(priv.closureMap).toBeNull()
+
       expect(logs).toContainEqual({
         message: expect.stringContaining('Dependency-closure map unavailable (Error: turbo --dry exploded)'),
         level: 'warn',
@@ -4045,6 +4079,7 @@ describe('devServerRunner — a shared-package edit without a usable closure map
       await waitFor(() => {
         return fragmentWrittenAt(root, 'appx') > beforeX
       })
+
       // Past a second debounce window: a stray per-app timer would have fired by now.
       await sleep(1000)
 
@@ -4189,6 +4224,7 @@ describe('devServerRunner — the restart chain', () => {
           return events.includes('start 1')
         }),
       ).toBe(true)
+
       // Well past close + the port-release delay: an overlapping second job would have reached here.
       await sleep(600)
       expect(events, 'the second restart began while the first was still starting').toEqual(['start 1'])
@@ -4262,11 +4298,13 @@ describe('devServerRunner — the restart chain', () => {
       expect(warn?.level).toBe('warn')
       expect(warn?.message).toMatch(/Reload memory \d+ MB after \d+ reload\(s\)/)
       expect(messages().filter(matchesRestartLine)).toEqual(['🔄 Restarting omega...'])
+
       expect(
         messages().some((l) => {
           return l.includes('Restarted omega')
         }),
       ).toBe(true)
+
       expect(exitCodes).toEqual([])
     } finally {
       await runner.shutdown()
@@ -4346,6 +4384,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
           [1, [{ code: 2322, category: 1, messageText: "Type 'number' is not assignable to type 'string'." }]],
         ],
       })
+
       await priv.restart(apps, changed)
 
       expect(restartLines()).toEqual([
@@ -4385,6 +4424,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
       fs.writeFileSync(source, 'save 10')
       fs.utimesSync(source, new Date(1000), new Date(1000))
       writeBuildInfo(appDir, { fileNames: ['./src/handler.ts'], fileInfos: [sha256('save 9')] })
+
       // The forced build compiles the save, as a real `tsc -b` handed a newer input does.
       onBuild = () => {
         writeBuildInfo(appDir, { fileNames: ['./src/handler.ts'], fileInfos: [sha256('save 10')] })
@@ -4397,8 +4437,10 @@ describe('devServerRunner — a build that emitted through errors, or missed the
           return calls.length > bootCalls
         }, 5000),
       ).toBe(true)
+
       expect(calls.slice(bootCalls)).toEqual([FORCED_BUILD])
       expect(fs.statSync(source).mtimeMs, 'the source was not touched for tsc -b').toBeGreaterThan(1000)
+
       expect(logs).toContainEqual({
         message: '👀 omega-api: last build missed a save of src/handler.ts; forcing a rebuild',
         level: 'debug',
@@ -4409,6 +4451,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
       await sleep(1500)
 
       expect(calls.slice(bootCalls)).toEqual([FORCED_BUILD])
+
       expect(
         logs.filter((l) => {
           return l.level === 'warn'
@@ -4434,12 +4477,14 @@ describe('devServerRunner — a build that emitted through errors, or missed the
     try {
       fs.mkdirSync(path.dirname(source), { recursive: true })
       fs.writeFileSync(source, 'save 2')
+
       // Left over from an erroring build of another tree; the cache restore rewrote dist but not this.
       writeBuildInfo(appDir, {
         fileNames: ['./src/handler.ts'],
         fileInfos: [sha256('save 1')],
         semanticDiagnosticsPerFile: [[1, [{ code: 2322, messageText: 'stale' }]]],
       })
+
       fs.utimesSync(path.join(appDir, 'tsconfig.tsbuildinfo'), new Date(1000), new Date(1000))
 
       await priv.restart(apps, changed)
@@ -4450,6 +4495,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
           return l.message.includes('Restarted omega')
         })?.message,
       ).toMatch(/^✅ Restarted omega:\d+ ● up$/)
+
       expect(calls.slice(bootCalls)).toEqual([])
     } finally {
       await runner.shutdown()
@@ -4490,6 +4536,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
           return warnings().length > 0
         }, 5000),
       ).toBe(true)
+
       expect(warnings()).toEqual([
         '⚠️  omega-api: src/handler.ts changed but a forced rebuild still did not compile it — the server may be ' +
           'serving an older save. Save the file again, or re-run `infra-kit dev`.',
@@ -4604,6 +4651,7 @@ describe('devServerRunner — the atlas', () => {
       },
       { timeout: 10_000 },
     )
+
     await expect(atlasRequest(endpoint!)).rejects.toMatchObject({ code: 'ECONNREFUSED' })
   }, 15000)
 
@@ -4647,6 +4695,7 @@ describe('devServerRunner — the atlas', () => {
     const fragment = path.join(root, '.infra-kit', 'dev-context', 'client.json')
 
     fs.mkdirSync(path.dirname(fragment), { recursive: true })
+
     fs.writeFileSync(
       fragment,
       JSON.stringify({
@@ -4657,6 +4706,7 @@ describe('devServerRunner — the atlas', () => {
         origin: 'https://local.client-api.localhost',
       }),
     )
+
     process.env.PORTLESS_STATE_DIR = temp.register(fs.mkdtempSync(path.join(os.tmpdir(), 'ik-portless-')))
     spyStdoutWrite([])
     process.chdir(root)
@@ -4835,6 +4885,7 @@ describe('devServerRunner — Web Function backends', () => {
 
     while (Date.now() < deadline) {
       if (await check()) return true
+
       await new Promise((r) => {
         return setTimeout(r, 100)
       })
@@ -4908,7 +4959,9 @@ describe('devServerRunner — Web Function backends', () => {
       await new Promise((r) => {
         return setTimeout(r, 1500)
       })
+
       process.kill(pids[0]!, 'SIGKILL')
+
       expect(
         await waitFor(() => {
           return logs.some((l) => {
@@ -4916,6 +4969,7 @@ describe('devServerRunner — Web Function backends', () => {
           })
         }),
       ).toBe(true)
+
       expect(
         painted.at(-1)?.endpoints.find((e) => {
           return e.tag === 'weby/api'
@@ -4981,6 +5035,7 @@ describe('devServerRunner — Web Function backends', () => {
       await new Promise((r) => {
         return setTimeout(r, 1200)
       })
+
       writeWebFunction(path.join(root, 'apps', 'weby', 'api'), 'v2')
 
       let latest: WebHealth | undefined
@@ -4997,6 +5052,7 @@ describe('devServerRunner — Web Function backends', () => {
 
       expect(sawV2).toBe(true)
       pids.push(latest!.pid, latest!.grandchild)
+
       expect(
         await waitFor(() => {
           return logs.some((l) => {
@@ -5004,11 +5060,13 @@ describe('devServerRunner — Web Function backends', () => {
           })
         }),
       ).toBe(true)
+
       expect(
         logs.filter((l) => {
           return l.includes('still serving the OLD')
         }),
       ).toEqual([])
+
       // The old process tree is gone the moment the new one serves.
       expect(hasLiveProcess(first.pid)).toBe(false)
       expect(hasLiveProcess(first.grandchild)).toBe(false)
@@ -5076,6 +5134,7 @@ describe('devServerRunner — Web Function backends', () => {
         }),
         logs.join('\n'),
       ).toBeDefined()
+
       expect(
         logs.filter((l) => {
           return l.includes('still serving the OLD')
@@ -5125,6 +5184,7 @@ describe('devServerRunner — Web Function backends', () => {
       path.join(apiDir, 'dist', 'controllers_server', 'server.js'),
       "import fs from 'node:fs'\nfs.writeFileSync('child.pid', String(process.pid))\nsetInterval(() => {}, 1000)\n",
     )
+
     process.chdir(root)
 
     const runner = new DevServerRunner(
@@ -5147,6 +5207,7 @@ describe('devServerRunner — Web Function backends', () => {
           return fs.existsSync(pidFile)
         }),
       ).toBe(true)
+
       pid = Number(fs.readFileSync(pidFile, 'utf-8'))
 
       await runner.shutdown()
@@ -5221,6 +5282,7 @@ describe('devServerRunner — Web Function backends', () => {
 
       // Save one: still broken, so the retry fails again.
       fs.writeFileSync(entry, "console.error('still broken')\nprocess.exit(1)\n")
+
       expect(
         await waitFor(() => {
           return logs.some((l) => {
@@ -5231,6 +5293,7 @@ describe('devServerRunner — Web Function backends', () => {
 
       // Save two: fixed, so the retry recovers it.
       writeWebFunction(apiDir, 'v2')
+
       expect(
         await waitFor(() => {
           return logs.some((l) => {
@@ -5244,6 +5307,7 @@ describe('devServerRunner — Web Function backends', () => {
       pids.push(health.pid, health.grandchild)
       expect(health.buildId).toBe('v2')
       expect(exitCodes).toEqual([])
+
       expect(
         logs.filter((l) => {
           return l.includes('exceeds') || l.includes('INFRA_KIT_DEV_STOP_BYTES')

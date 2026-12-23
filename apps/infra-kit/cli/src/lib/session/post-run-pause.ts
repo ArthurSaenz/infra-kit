@@ -378,6 +378,7 @@ export const awaitPostRunKey = async (ctx: PauseContext, deps: PostRunPauseDeps)
     armPause(state, () => {
       // The drain's listener: every byte aimed at the child that just died is discarded.
     })
+
     ctx.armed()
 
     await drain(deps.drainMs ?? PAUSE_DRAIN_MS)

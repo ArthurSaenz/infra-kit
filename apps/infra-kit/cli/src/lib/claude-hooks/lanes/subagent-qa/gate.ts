@@ -158,6 +158,7 @@ const runQa = (cwd: string, timings: QaTimings, env: Env): Promise<QaResult> => 
     child.on('error', (error) => {
       finish(null, 0, error)
     })
+
     // `exit`, not `close`: turbo's tasks inherit the pipes, and an orphan holding them would keep
     // `close` from ever firing. Give buffered output a moment, then let go of the pipes.
     child.on('exit', async (status) => {
@@ -336,6 +337,7 @@ export const runGate = async (input: EventParse, options: GateOptions): Promise<
 
   if (!lock) {
     log({ event: 'end', id, outcome: 'skipped' })
+
     writeStderr(
       'quality-gates: another gate held the lock for the whole wait; skipping this run. ' +
         'The next subagent that edits files re-runs qa over the whole monorepo.\n',

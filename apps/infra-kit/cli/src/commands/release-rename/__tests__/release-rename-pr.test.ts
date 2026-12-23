@@ -71,11 +71,13 @@ const expectReplacement = (fixture: ReleaseRenameFixture, oldPr: FakePr, newNumb
     assignees: oldPr.assignees,
     milestone: oldPr.milestone,
   })
+
   expect(normaliseBody(newPr.body)).toBe(normaliseBody(oldPr.body))
 
   const closed = prByNumber(fixture, oldPr.number)
 
   expect(closed.state).toBe('CLOSED')
+
   expect(
     closed.comments.some((comment) => {
       return comment.body.includes(`Superseded by #${newNumber}`)

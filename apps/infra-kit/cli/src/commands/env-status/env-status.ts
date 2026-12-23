@@ -43,6 +43,7 @@ export const envStatus = async () => {
 
     if (varNames.length > 0) {
       sessionTotalCount = varNames.length
+
       sessionLoadedCount = varNames.filter((v) => {
         return v in process.env
       }).length

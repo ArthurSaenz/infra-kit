@@ -311,6 +311,7 @@ describe.skipIf(!fs.existsSync('/bin/zsh'))('the ~/.zshenv block, under a real /
       expect(zshIn(path.join(scratch.root, 'travelist-monorepo'), PROBE, inherited)).toEqual(
         clean('cfg=[] FOO=[inherited] dir=[] load=[] clear=[]\n'),
       )
+
       expect(zshIn(`${repo()}-b`, PROBE, inherited)).toEqual(clean('cfg=[] FOO=[inherited] dir=[] load=[] clear=[]\n'))
     })
 

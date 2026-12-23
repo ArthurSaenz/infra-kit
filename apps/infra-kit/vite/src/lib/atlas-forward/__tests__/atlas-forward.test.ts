@@ -28,9 +28,11 @@ const bodyOf = (req: http.IncomingMessage): Promise<string> => {
     let body = ''
 
     req.setEncoding('utf8')
+
     req.on('data', (chunk: string) => {
       body += chunk
     })
+
     req.on('end', () => {
       resolve(body)
     })
@@ -55,6 +57,7 @@ afterEach(async () => {
     servers.splice(0).map((server) => {
       return new Promise<void>((resolve) => {
         if (server instanceof http.Server) server.closeAllConnections()
+
         server.close(() => {
           resolve()
         })
@@ -65,6 +68,7 @@ afterEach(async () => {
 
 const listen = async (server: net.Server): Promise<number> => {
   servers.push(server)
+
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve)
   })
@@ -87,12 +91,14 @@ const startRunner = async (handler?: StubHandler): Promise<Recorded[]> => {
 
       return
     }
+
     res.writeHead(200, {
       'content-type': 'application/json',
       'x-infra-kit-atlas-token': TOKEN,
       'access-control-allow-origin': '*',
       etag: '"v1"',
     })
+
     res.end('{"ok":true}')
   })
 
@@ -134,6 +140,7 @@ const request = async (
       res.setHeader('Access-Control-Allow-Origin', req.headers.origin)
       res.setHeader('Access-Control-Allow-Credentials', 'true')
     }
+
     middleware(req, res, () => {
       nextCalled = true
       res.statusCode = 404
@@ -148,9 +155,11 @@ const request = async (
       let body = ''
 
       res.setEncoding('utf8')
+
       res.on('data', (chunk: string) => {
         body += chunk
       })
+
       res.on('end', () => {
         resolve({ status: res.statusCode ?? 0, headers: res.headers, body, nextCalled })
       })
@@ -196,6 +205,7 @@ describe('createAtlasForward', () => {
         resolve()
       })
     })
+
     servers.splice(servers.indexOf(closed), 1)
     pointAtlasAt(port)
 
@@ -268,6 +278,7 @@ describe('createAtlasForward', () => {
     expect(headers.host).toBe(new URL(url).host)
     expect(headers['x-infra-kit-atlas-token']).toBe(TOKEN)
     expect(headers['x-infra-kit-site']).toBe('client-ui')
+
     expect(JSON.parse(decodeURIComponent(headers['x-infra-kit-served-routes'] as string))).toEqual({
       '/api': { host: 'dev.example.com', user: false },
       '/raw': { host: 'raw.test', user: true },

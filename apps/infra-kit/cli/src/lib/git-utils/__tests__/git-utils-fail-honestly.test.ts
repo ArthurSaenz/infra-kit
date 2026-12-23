@@ -45,9 +45,11 @@ const rejectWith = (value: unknown): void => {
 
 beforeEach(() => {
   zx.state.factoryArgs = []
+
   zx.state.handler = () => {
     return Promise.resolve({ stdout: '' })
   }
+
   agentMode.source = null
 })
 

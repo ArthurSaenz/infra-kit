@@ -43,6 +43,7 @@ export const makeEditFixture = (source: string, options: EditFixtureOptions = {}
     const real = resolveBin(CLI_ROOT, tool)
 
     if (!real) throw new Error(`fixture: no ${tool} installed at or above ${CLI_ROOT}`)
+
     writeFileSync(join(binDir, tool), `#!/bin/sh\nexec "${real}" "$@"\n`, {
       mode: 0o755,
     })

@@ -50,6 +50,7 @@ describe('edit-check gating', () => {
   // The edit already happened; our own parse failure is not the agent's problem.
   it('allows a malformed event and an event without a file path', async () => {
     expect(await run(parseEvent('{bad'), { lane: 'edit-check', projectDir: null })).toEqual({ kind: 'allow' })
+
     expect(await run(parseEvent('{"tool_name":"Write"}'), { lane: 'edit-check', projectDir: null })).toEqual({
       kind: 'allow',
     })

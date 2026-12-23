@@ -101,6 +101,7 @@ const makeRepo = (spec: HelperSpec): string => {
     )
 
     fs.mkdirSync(uiDir, { recursive: true })
+
     fs.writeFileSync(
       path.join(uiDir, 'package.json'),
       JSON.stringify({ name: 'client-ui', devDependencies: nestedDeps }),
@@ -278,6 +279,7 @@ describe('atlas plugin gate', () => {
     expect(resolveAtlasPluginGate(root, uiOf(root))).toEqual({ current: true })
     // The floor guard keeps its old reading of the same tree: not in this repo, so it is checked and refused.
     fs.writeFileSync(path.join(external, 'package.json'), JSON.stringify({ version: '0.0.1' }))
+
     expect(() => {
       return assertHelperVersionFloor(root)
     }).toThrow(/bump @slip-stream-kit\/vite to >=/)

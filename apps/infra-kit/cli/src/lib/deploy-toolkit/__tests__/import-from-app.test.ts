@@ -13,10 +13,12 @@ const layOutPrunedApp = async () => {
   const appDir = path.join(root, 'out', 'apps', 'web')
 
   await fs.mkdir(path.join(packageDir, 'src'), { recursive: true })
+
   await fs.writeFile(
     path.join(packageDir, 'package.json'),
     JSON.stringify({ name: '@wl/site-index', type: 'module', exports: { './deploy': { import: './src/deploy.mjs' } } }),
   )
+
   await fs.writeFile(path.join(packageDir, 'src', 'deploy.mjs'), 'export const publish = () => "published"\n')
   await fs.mkdir(path.join(appDir, 'node_modules', '@wl'), { recursive: true })
   await fs.symlink(packageDir, path.join(appDir, 'node_modules', '@wl', 'site-index'), 'dir')

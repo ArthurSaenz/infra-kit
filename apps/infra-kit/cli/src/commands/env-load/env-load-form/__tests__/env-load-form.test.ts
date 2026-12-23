@@ -30,6 +30,7 @@ const ENVS: ProjectEnv[] = [
 /** Tokens for two of the four: `stage` and `prod` are the token-less ones. */
 const populated = (): void => {
   vi.mocked(listProjectEnvs).mockResolvedValue(ENVS)
+
   vi.mocked(readTokenStore).mockResolvedValue({
     version: 1,
     envs: { dev: 'dp.st.dev.xxxx', arthur: 'dp.st.arthur.xxxx' },
@@ -129,6 +130,7 @@ describe('p4 — the token annotation', () => {
 
   it('says so when every env has a token', async () => {
     vi.mocked(listProjectEnvs).mockResolvedValue(ENVS)
+
     vi.mocked(readTokenStore).mockResolvedValue({
       version: 1,
       envs: { dev: 'x', stage: 'x', prod: 'x', arthur: 'x' },

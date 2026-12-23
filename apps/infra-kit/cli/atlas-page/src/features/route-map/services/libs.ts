@@ -222,6 +222,7 @@ export const toFlowGraph = (
       position: at(id, COLUMN_X.path, y),
       data: { route, isViewer, reasonText: reasonText(route.reason), servedWarning: SERVED_WARNING[route.served] },
     })
+
     edges.push(
       routeEdge(`edge:${siteNodeId(siteId)}->${id}`, siteNodeId(siteId), id, { source: route.source, isViewer }, false),
     )

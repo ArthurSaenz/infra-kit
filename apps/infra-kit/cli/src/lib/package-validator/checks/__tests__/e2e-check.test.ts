@@ -116,6 +116,7 @@ describe('checkE2eConfig', () => {
     const checks = await checkE2eConfig(dir)
 
     expect(failures(checks)).toEqual([])
+
     expect(
       checks.map((check) => {
         return check.name
@@ -308,9 +309,11 @@ describe('checkE2eBasicAuthNaming', () => {
     const check = await checkE2eBasicAuthNaming(dir)
 
     expect(check.status).toBe('fail')
+
     expect(check.message).toContain(
       `E2E_CLIENT_BASIC_AUTH_USERNAME → E2E__BASIC_AUTH_USERNAME (${path.join('src', 'config', 'environment.ts')})`,
     )
+
     expect(check.message).toContain('E2E_CLIENT_BASIC_AUTH_PASSWORD → E2E__BASIC_AUTH_PASSWORD')
   })
 
@@ -325,9 +328,11 @@ describe('checkE2eBasicAuthNaming', () => {
     const check = await checkE2eBasicAuthNaming(dir)
 
     expect(check.status).toBe('fail')
+
     expect(check.message).toContain(
       'E2E_MULTIVENDOR_BASIC_AUTH_USERNAME → E2E__BASIC_AUTH_USERNAME (playwright.config.ts)',
     )
+
     expect(check.message).not.toContain('E2E__BASIC_AUTH_USERNAME →')
   })
 

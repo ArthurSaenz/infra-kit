@@ -340,6 +340,7 @@ describe('detectInstallManager', () => {
         PNPM_HOME: '/Users/x/Library/pnpm',
       }),
     ).toEqual(['pnpm', 'add', '-g', 'infra-kit@0.5.5'])
+
     expect(pinned('/usr/local/lib/node_modules/infra-kit/dist/cli.js', {})).toEqual([
       'npm',
       'install',
@@ -348,7 +349,9 @@ describe('detectInstallManager', () => {
       '/usr/local',
       'infra-kit@0.5.5',
     ])
+
     expect(pinned('/opt/custom/bin/infra-kit', {})).toEqual(['npm', 'install', '-g', 'infra-kit@0.5.5'])
+
     // volta and brew take a bare package name; there is no tag token to pin.
     expect(pinned('/Users/x/.volta/tools/image/packages/infra-kit/bin/infra-kit', {})).toEqual([
       'volta',

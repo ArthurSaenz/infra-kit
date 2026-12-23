@@ -218,6 +218,7 @@ describe('parseReleaseSpec', () => {
       expect(() => {
         return parseReleaseSpec('1.64.0@2026-02-30')
       }).toThrow(InvalidReleaseDateError)
+
       expect(() => {
         return parseReleaseSpec('1.64.0@28-10-2026')
       }).toThrow('Release date "28-10-2026" is not a calendar date in yyyy-mm-dd form.')
@@ -295,9 +296,11 @@ describe('formatReleaseSpec', () => {
     expect(formatReleaseSpec({ id: versionId('1.2.5'), type: 'regular', releaseDate: '2026-10-28' })).toBe(
       '1.2.5@2026-10-28',
     )
+
     expect(formatReleaseSpec({ id: versionId('1.2.5'), type: 'hotfix', releaseDate: '2026-10-28' })).toBe(
       '1.2.5@2026-10-28:hotfix',
     )
+
     expect(
       formatReleaseSpec({
         id: nameId('checkout-redesign'),

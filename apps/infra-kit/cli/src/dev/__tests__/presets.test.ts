@@ -180,12 +180,14 @@ describe('validatePresetProxy', () => {
     const issues = validatePresetProxy(plan, proxyCtx)
 
     expect(issues).toHaveLength(1)
+
     expect(issues[0]).toMatchObject({
       app: 'client',
       route: '/api',
       pkg: 'backend-api',
       kind: 'backend-not-launched',
     })
+
     // Remediation hint points at the app whose api package serves the route.
     expect(issues[0]?.message).toContain('client/api')
   })

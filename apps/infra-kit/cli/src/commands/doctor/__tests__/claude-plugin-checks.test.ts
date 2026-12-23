@@ -81,6 +81,7 @@ const installPlugin = (version = '0.4.0', served: unknown = null, name = 'infra-
 
   writeJson(path.join(installPath, '.claude-plugin', 'plugin.json'), { name, version })
   if (served !== null) writeJson(path.join(installPath, '.mcp.json'), served)
+
   writeJson(path.join(home, '.claude', 'plugins', 'installed_plugins.json'), {
     version: 2,
     plugins: {
@@ -129,6 +130,7 @@ describe('checkEnabledPlugins', () => {
 
   it('warns with a runnable install command for a plugin recorded only for another project', () => {
     enable('settings.json', { [CONTEXT7]: true, [ATLASSIAN]: true, 'infra-kit@infra-kit': true })
+
     record({
       [CONTEXT7]: [{ scope: 'project', projectPath: repo }],
       [ATLASSIAN]: [{ scope: 'project', projectPath: path.join(home, 'other-repo') }],
@@ -190,6 +192,7 @@ describe('checkClaudePlugin', () => {
     writeJson(path.join(home, '.claude', 'plugins', 'known_marketplaces.json'), {
       'infra-kit': { source: { source: 'github', repo: 'ArthurSaenz/infra-kit' } },
     })
+
     installPlugin()
 
     const checks = checkClaudePlugin(repo)
@@ -199,6 +202,7 @@ describe('checkClaudePlugin', () => {
         return check.status === 'pass'
       }),
     ).toBe(true)
+
     expect(messageOf(checks, 'plugin version')).toContain('0.4.0')
     expect(messageOf(checks, 'plugin installed')).toContain('project scope')
   })
@@ -405,6 +409,7 @@ describe('plugin MCP server — flipped: a served .mcp.json is the stale state',
     const checks = checkClaudePlugin(repo)
 
     expect(statusOf(checks, 'plugin MCP server')).toBe('pass')
+
     expect(messageOf(checks, 'plugin MCP server')).toBe(
       'Plugin infra-kit@infra-kit 0.8.0 is skills-only — no .mcp.json, as shipped; the /infra-kit:* skills drive the infra-kit CLI',
     )
@@ -443,6 +448,7 @@ describe('plugin MCP server — flipped: a served .mcp.json is the stale state',
   /** Edit 7: the served copy is the RECORD's path; a clone that is ahead changes nothing. */
   it('reads the install record path, not a marketplace clone that differs from it', () => {
     installPlugin('0.7.7', SERVED_MCP)
+
     writeJson(
       path.join(
         home,
@@ -459,6 +465,7 @@ describe('plugin MCP server — flipped: a served .mcp.json is the stale state',
     )
 
     expect(messageOf(checkClaudePlugin(repo), 'plugin MCP server')).toContain('still carries an MCP server')
+
     expect(inspectServedPluginServer(resolvePluginInstall({ projectPath: repo }))).toEqual({
       kind: 'stale-server',
       version: '0.7.7',
@@ -609,6 +616,7 @@ describe('checkAgentAllowlist', () => {
     const check = checkAgentAllowlist(repo, commandCatalog)
 
     expect(check.status).toBe('warn')
+
     expect(check.message).toMatch(
       /reaches \d+ mutating infra-kit commands \(dev, e2e, heavy, release merge-dev \+\d+ more\)/,
     )
@@ -621,9 +629,11 @@ describe('checkAgentAllowlist', () => {
     const check = checkAgentAllowlist(repo, commandCatalog)
 
     expect(check.status).toBe('warn')
+
     expect(check.message.indexOf('.claude/settings.json allows')).toBeLessThan(
       check.message.indexOf('.claude/settings.local.json allows'),
     )
+
     expect(check.message).toContain('(worktrees add, worktrees remove, worktrees sync)')
     expect(check.message).toContain('(env-load)')
   })
@@ -699,6 +709,7 @@ describe('plugin installed — subdirectory advisory', () => {
     expect(
       messageOf(checkClaudePlugin(repo, { projectDir: null, cwd: '/elsewhere', gitRoot: null }), 'plugin installed'),
     ).not.toContain('launch')
+
     expect(messageOf(checkClaudePlugin(repo), 'plugin installed')).not.toContain('launch')
   })
 })

@@ -60,6 +60,7 @@ describe('verdict parity with the legacy hooks (AC1)', () => {
     })
 
     expect(changed).toHaveLength(2)
+
     expect(
       changed.every((row) => {
         return row.input.file_path?.startsWith('<project>/.claude/hooks/')
@@ -111,6 +112,7 @@ describe('verdict parity with the legacy hooks (AC1)', () => {
         return row.input.command
       }),
     ).toEqual(quotesOldAdvice)
+
     expect(declared).toHaveLength(13)
 
     for (const row of declared) {

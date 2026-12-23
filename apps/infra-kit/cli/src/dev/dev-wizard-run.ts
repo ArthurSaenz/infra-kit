@@ -522,6 +522,7 @@ const runManualBranch = async (
         return { name: e, value: e }
       }),
     })
+
     await applyCloudEnv(selection.env, uiKeys, model, loadEnvVars)
   }
 

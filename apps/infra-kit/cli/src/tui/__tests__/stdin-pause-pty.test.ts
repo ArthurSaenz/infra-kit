@@ -68,6 +68,7 @@ beforeAll(async () => {
   })
 
   runnerPath = join(outDir, 'runner.sh')
+
   writeFileSync(
     runnerPath,
     `#!/bin/sh\n"${process.execPath}" "${join(outDir, 'pause-harness.js')}" "${join(outDir, 'pause-child.js')}"\n`,
@@ -126,6 +127,7 @@ const runOnce = async (): Promise<Outcome> => {
       // The palette drew its only row: select it with a REAL Enter, so Ink tears down from I/O.
       if (!selected && output.includes('alpha-command')) {
         selected = true
+
         setTimeout(() => {
           child.stdin.write('\r')
         }, 250)
@@ -134,6 +136,7 @@ const runOnce = async (): Promise<Outcome> => {
       // The child armed its listener. Now — and only now — is a keystroke meaningful.
       if (!typed && output.includes('CHILD_READY')) {
         typed = true
+
         setTimeout(() => {
           child.stdin.write('AB')
         }, 150)

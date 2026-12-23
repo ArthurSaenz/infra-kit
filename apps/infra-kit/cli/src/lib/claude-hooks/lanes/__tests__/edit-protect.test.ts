@@ -51,6 +51,7 @@ describe('edit-protect: the legacy substring rules (parity)', () => {
       kind: 'block',
       reason: 'Blocked: pnpm-lock.yaml is a protected file',
     })
+
     expect(verdictFor('foo/.git/config').kind).toBe('block')
     expect(verdictFor('src/index.ts').kind).toBe('allow')
     // NOT .git/

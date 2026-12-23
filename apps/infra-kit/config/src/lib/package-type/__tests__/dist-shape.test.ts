@@ -21,6 +21,7 @@ let metafile: esbuild.Metafile | undefined
 
 beforeAll(async () => {
   outDir = mkdtempSync(join(tmpdir(), 'config-package-type-dist-'))
+
   ;({ metafile } = await esbuild.build({ ...buildOptions, outdir: outDir, metafile: true }))
 }, 60_000)
 

@@ -45,6 +45,7 @@ describe('release rename: confirm gate', () => {
         expect(run.code, output(run)).toBe(2)
         expect(run.json?.status, output(run)).toBe('confirmation_required')
         expect(run.json?.rerun).toStrictEqual(['release', 'rename', '1.2.0', '1.3.0', '--agent', '--json', '--yes'])
+
         expect(run.json?.plan).toMatchObject({
           old: '1.2.0',
           new: '1.3.0',
@@ -91,11 +92,13 @@ describe('release rename: confirm gate', () => {
         const run = await runRename(fixture, ['checkout-redesign', 'checkout-v2'])
 
         expect(run.code, output(run)).toBe(2)
+
         expect(run.json).toMatchObject({
           status: 'confirmation_required',
           rerun: ['release', 'rename', 'checkout-redesign', 'checkout-v2', '--agent', '--json', '--yes'],
           plan: { places: { 'pr-retarget': 'absent', 'local-branch': 'absent', worktree: 'absent' } },
         })
+
         expect(String(run.json?.message)).toMatch(/local branch: .*\(absent\)/u)
         expectNothingMutated(fixture, before)
       })

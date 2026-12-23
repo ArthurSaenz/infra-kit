@@ -54,6 +54,7 @@ class Shim {
     onEachLine(this.child.stdout, (line) => {
       this.messages.push(JSON.parse(line) as JsonRpcMessage)
     })
+
     this.child.stderr.on('data', (chunk: Buffer) => {
       this.stderr.push(chunk.toString())
     })
@@ -198,11 +199,13 @@ describe('ik-mcp end to end', () => {
     expect((empty.result as { tools: unknown[] }).tools).toEqual([])
 
     writeCredentials(envFile, 'https://alpha.example', 'token-alpha')
+
     await shim.waitFor((m) => {
       return m.method === 'notifications/tools/list_changed'
     }, 'list_changed')
 
     shim.send({ id: 3, method: 'tools/list' })
+
     expect(
       (
         (
@@ -214,6 +217,7 @@ describe('ik-mcp end to end', () => {
     ).toBe('search_dashboards')
 
     shim.send({ id: 4, method: 'tools/call', params: {} })
+
     expect(
       textOf(
         await shim.waitFor((m) => {
@@ -233,11 +237,13 @@ describe('ik-mcp end to end', () => {
     const shim = startShim(derivedArgv('grafana', GRAFANA_ENV), envFile)
 
     shim.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
+
     await shim.waitFor((m) => {
       return m.id === 1
     }, 'initialize result')
 
     shim.send({ id: 2, method: 'tools/call', params: {} })
+
     expect(
       textOf(
         await shim.waitFor((m) => {
@@ -249,6 +255,7 @@ describe('ik-mcp end to end', () => {
     // The one row that justifies the whole proxy: switching environments without a restart.
     writeCredentials(envFile, 'https://bravo.example', 'token-bravo')
     shim.send({ id: 3, method: 'tools/call', params: {} })
+
     expect(
       textOf(
         await shim.waitFor((m) => {
@@ -259,6 +266,7 @@ describe('ik-mcp end to end', () => {
 
     writeCredentials(envFile, 'https://bravo.example', 'token-rotated')
     shim.send({ id: 4, method: 'tools/call', params: {} })
+
     expect(
       textOf(
         await shim.waitFor((m) => {
@@ -279,13 +287,17 @@ describe('ik-mcp end to end', () => {
     const first = startShim(derivedArgv('grafana', GRAFANA_ENV), envFile, upstreamEnv)
 
     first.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
+
     await first.waitFor((m) => {
       return m.id === 1
     }, 'first initialize')
+
     first.send({ id: 2, method: 'tools/list' })
+
     await first.waitFor((m) => {
       return m.id === 2
     }, 'warming tools/list')
+
     first.kill()
 
     fs.rmSync(envFile)
@@ -306,9 +318,11 @@ describe('ik-mcp end to end', () => {
     expect(result.protocolVersion, 'echoing the client back would claim a revision nothing here speaks').toBe(
       '2099-01-01',
     )
+
     expect(result.capabilities.experimental).toEqual({ fakeUpstream: 'yes' })
 
     second.send({ id: 2, method: 'tools/list' })
+
     expect(
       (
         (
@@ -352,9 +366,11 @@ describe('ik-mcp end to end', () => {
     const shim = startShim(derivedArgv('grafana', GRAFANA_ENV), path.join(dir, 'env-load.sh'))
 
     shim.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
+
     await shim.waitFor((m) => {
       return m.id === 1
     }, 'initialize over a torn cache')
+
     shim.send({ id: 2, method: 'tools/list' })
 
     const listed = await shim.waitFor((m) => {
@@ -377,9 +393,11 @@ describe('ik-mcp end to end', () => {
     const shim = startShim(derivedArgv('grafana', GRAFANA_ENV), envFile, { FAKE_SPAWN_LOG: spawnLog })
 
     shim.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
+
     await shim.waitFor((m) => {
       return m.id === 1
     }, 'initialize result')
+
     shim.send({ method: 'notifications/initialized' })
 
     await new Promise((resolve) => {
@@ -405,6 +423,7 @@ describe('ik-mcp end to end', () => {
     expect(shim.alive).toBe(true)
 
     shim.send({ id: 2, method: 'tools/list' })
+
     expect(
       (
         (
@@ -446,9 +465,11 @@ describe('ik-mcp end to end', () => {
 
     grafana.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
     other.send({ id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05' } })
+
     await grafana.waitFor((m) => {
       return m.id === 1
     }, 'grafana init')
+
     await other.waitFor((m) => {
       return m.id === 1
     }, 'other init')
@@ -463,6 +484,7 @@ describe('ik-mcp end to end', () => {
         }, 'grafana call'),
       ),
     ).toBe('https://alpha.example|token-alpha|')
+
     // The fixture reports GRAFANA_URL|TOKEN|tag; for `other` neither is listed, so both are blank.
     expect(
       textOf(

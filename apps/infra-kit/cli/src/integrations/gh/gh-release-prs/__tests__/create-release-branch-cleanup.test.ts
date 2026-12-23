@@ -88,6 +88,7 @@ describe('createReleaseBranch — ordering, guards and cleanup', () => {
     expect(indexOfCommand('git checkout -b')).toBeLessThan(indexOfCommand('git commit'))
     expect(indexOfCommand('git commit')).toBeLessThan(indexOfCommand('git push'))
     expect(indexOfCommand('git push')).toBeLessThan(indexOfCommand('gh pr create'))
+
     expect(
       state.commands.filter((command) => {
         return command.includes('git push')
@@ -107,6 +108,7 @@ describe('createReleaseBranch — ordering, guards and cleanup', () => {
         return command.includes('git pull')
       }),
     ).toHaveLength(0)
+
     expect(
       beforeCut.filter((command) => {
         return command.startsWith('git switch')

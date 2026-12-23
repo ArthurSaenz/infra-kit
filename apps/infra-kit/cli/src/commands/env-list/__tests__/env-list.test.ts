@@ -113,6 +113,7 @@ describe('envList — token column', () => {
       { env: 'dev', source: 'gh-workflow', hasToken: true, config: 'from-env' },
       { env: 'staging', source: 'gh-workflow', hasToken: true, config: 'from-env' },
     ])
+
     expect(printed()).not.toContain('9999zzzz')
   })
 
@@ -125,6 +126,7 @@ describe('envList — token column', () => {
     expect(result.structuredContent.tokens).toEqual([
       { env: 'analytics_warehouse', source: 'token-only', hasToken: true, config: 'dev' },
     ])
+
     // The token-only provenance shows as its own column value, not an inline parenthetical.
     expect(printed()).toMatch(/analytics_warehouse\s+\|\s+token-only\s+\|\s+set/)
   })
@@ -137,6 +139,7 @@ describe('envList — token column', () => {
       { env: 'dev', source: 'gh-workflow' },
       { env: 'analytics_warehouse', source: 'token-only' },
     ])
+
     await setToken('dev', DEV_TOKEN)
 
     await envList()

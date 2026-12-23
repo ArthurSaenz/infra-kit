@@ -13,6 +13,7 @@ describe('pnpmStoreRoot', () => {
     expect(pnpmStoreRoot('/srv/store/repo/node_modules/.pnpm/store/v10/links/nitro/node_modules/nitro')).toBe(
       '/srv/store/repo/node_modules/.pnpm/store',
     )
+
     expect(pnpmStoreRoot('/home/store/v1-repo/x')).toBe('/home/store/v1-repo')
   })
 

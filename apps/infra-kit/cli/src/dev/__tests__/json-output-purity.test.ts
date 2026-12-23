@@ -74,6 +74,7 @@ describe('--json output carries no terminal escapes', () => {
 
       return true
     }) as typeof process.stdout.write
+
     ;(runner as unknown as RunnerRenderer).renderer.bootStep('resolving apps')
 
     return out.join('')

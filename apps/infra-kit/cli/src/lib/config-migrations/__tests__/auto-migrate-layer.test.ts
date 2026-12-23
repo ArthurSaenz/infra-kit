@@ -82,11 +82,14 @@ describe('tryAutoMigrateLayer', () => {
       kind: 'migrated',
       data: { aliasRepo: 'p', worktrees: { openInOrca: true } },
     })
+
     expect(await readBack()).toBe(`${JSON.stringify(CLEAN_AFTER, null, 2)}\n`)
     expect(warnSpy).toHaveBeenCalledTimes(1)
+
     expect(warnSpy).toHaveBeenCalledWith(
       `Migrated ~/infra-kit.json: removed the unused "ide" key (worktrees add/remove no longer edit a Cursor .code-workspace) and the retired "environments" key (deploy targets now come from each workflow's workflow_dispatch options, auth from the token store) (retired by infra-kit ${packageJson.version})`,
     )
+
     expect(debugSpy).not.toHaveBeenCalled()
   })
 
@@ -227,6 +230,7 @@ describe('tryAutoMigrateLayer', () => {
 
     expect(outcome).toEqual({ kind: 'migrated', data: {} })
     expect(await readBack()).toBe('{}\n')
+
     expect(warnSpy).toHaveBeenCalledWith(
       `Migrated ~/infra-kit.json: removed the unused "ide" key (worktrees add/remove no longer edit a Cursor .code-workspace) (retired by infra-kit ${packageJson.version})`,
     )

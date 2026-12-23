@@ -166,6 +166,7 @@ describe('readListedVars', () => {
         expect(() => {
           return readListedVars(['A'], dir)
         }).not.toThrow()
+
         expect(readUnlistedNames(['A'], dir)).toEqual([])
       } finally {
         fs.rmSync(dir, { recursive: true, force: true })

@@ -142,6 +142,7 @@ describe('parseUnsetNamesFromEnvFile', () => {
       const file = path.join(dir, 'env-clear.sh')
 
       fs.writeFileSync(file, `${buildEnvClearLines(['JIRA_TOKEN', 'JIRA_EMAIL']).join('\n')}\n`)
+
       expect(parseUnsetNamesFromEnvFile(file)).toEqual([
         'JIRA_TOKEN',
         'JIRA_EMAIL',
@@ -151,6 +152,7 @@ describe('parseUnsetNamesFromEnvFile', () => {
         'INFRA_KIT_ENV_PROJECT_ROOT',
         'INFRA_KIT_ENV_LOADED_AT',
       ])
+
       expect(parseVarNamesFromEnvFile(file)).toEqual([])
     })
   })
@@ -231,6 +233,7 @@ describe('getSessionCacheDir', () => {
 
   it('throws with actionable message when INFRA_KIT_SESSION is unset', () => {
     delete process.env[INFRA_KIT_SESSION_VAR]
+
     expect(() => {
       return getSessionCacheDir()
     }).toThrow(/INFRA_KIT_SESSION/)

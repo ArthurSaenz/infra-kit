@@ -90,6 +90,7 @@ beforeEach(() => {
   captureStderr()
   // Pins the unicode marker width, so the note indent below does not depend on the host's locale.
   vi.stubEnv('LC_ALL', 'en_US.UTF-8')
+
   vi.mocked(initCore).mockImplementation(async (onStep?: InitStepSink) => {
     const entry = anEntry()
 
@@ -307,15 +308,19 @@ describe('setup converges the portless link and node and prints the sudo line on
       service: 'absent',
       command: SHORT_COMMAND,
     })
+
     expect(portlessSudoLines()).toEqual([SHORT_LINE])
+
     expect(portlessRow(structuredContent, 'link')).toMatchObject({
       status: 'changed',
       message: expect.stringContaining('linked') as unknown as string,
     })
+
     expect(portlessRow(structuredContent, 'node')).toMatchObject({
       status: 'changed',
       message: `linked Node ${NODE_VERSION} to ~/.infra-kit/node`,
     })
+
     expectRenameOnly(deps.nodeFs.calls, HOME_NODE)
   })
 
@@ -337,12 +342,15 @@ describe('setup converges the portless link and node and prints the sudo line on
       service: 'converged',
       command: null,
     })
+
     expect(portlessSudoLines()).toHaveLength(0)
     expect(portlessRow(structuredContent, 'link')).toMatchObject({ status: 'ok' })
+
     expect(portlessRow(structuredContent, 'node')).toMatchObject({
       status: 'ok',
       message: `~/.infra-kit/node is already Node ${NODE_VERSION}`,
     })
+
     expect(portlessRow(structuredContent, 'service')).toMatchObject({ status: 'ok' })
     expect(mutatingCalls(deps.nodeFs.calls)).toEqual([])
   })
@@ -417,6 +425,7 @@ describe('setup converges the portless link and node and prints the sudo line on
       status: 'fail',
       message: 'could not write ~/.infra-kit/node — see the debug log',
     })
+
     expect(portlessSudoLines()).toEqual([EXEC_PATH_LINE])
     expect(mutatingCalls(deps.nodeFs.calls)).toEqual([])
     // A failed portless row fails the run: the exit code reads the same rows the table prints.
@@ -483,6 +492,7 @@ describe('setup converges the portless link and node and prints the sudo line on
       status: 'ok',
       message: `~/.infra-kit/node is already Node ${NODE_VERSION}`,
     })
+
     expect(portlessSudoLines()).toEqual([SHORT_LINE])
     expect(nodeVersionOf.mock.calls).toEqual([[HOME_NODE]])
   })
@@ -507,6 +517,7 @@ describe('setup converges the portless link and node and prints the sudo line on
       status: 'skipped',
       message: 'skipped — this install is not global',
     })
+
     expect(mutatingCalls(deps.nodeFs.calls)).toEqual([])
     expect(portlessSudoLines()).toEqual([EXEC_PATH_LINE])
   })
@@ -574,6 +585,7 @@ describe('setup converges the portless link and node and prints the sudo line on
       service: 'skipped',
       command: null,
     })
+
     expect(sudoLines()).toHaveLength(0)
   })
 
@@ -586,12 +598,14 @@ describe('setup converges the portless link and node and prints the sudo line on
     })
 
     expect(structuredContent.portlessService.service).toBe('absent')
+
     expect(portlessRow(structuredContent, 'service')).toEqual({
       name: 'service',
       status: 'manual',
       message: 'no service installed',
       notes: [SHORT_COMMAND],
     })
+
     expect(sudoLines()).toEqual([SHORT_LINE])
   })
 
@@ -606,12 +620,14 @@ describe('setup converges the portless link and node and prints the sudo line on
     })
 
     expect(structuredContent.portlessService.service).toBe('drifted')
+
     expect(portlessRow(structuredContent, 'service')).toEqual({
       name: 'service',
       status: 'manual',
       message: 'installed service is out of date',
       notes: [SHORT_COMMAND],
     })
+
     expect(sudoLines()).toEqual([SHORT_LINE])
   })
 

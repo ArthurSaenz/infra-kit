@@ -164,6 +164,7 @@ describe('release remove — --json output schema round-trip', () => {
     const result = await releaseRemove({ confirmedCommand: true, version: LABEL })
 
     expect(result.structuredContent.jira).toBe('removed')
+
     expect(() => {
       return outputSchema.parse(result.structuredContent)
     }).not.toThrow()

@@ -222,6 +222,7 @@ describe('runUpdateCheck', () => {
     expect(cliWrites()).toEqual([
       { lastCheckMs: NOW, latestVersion: null, updateCommand: null, outcome: 'fetch-failed' },
     ])
+
     expect(spawnMock).not.toHaveBeenCalled()
   })
 
@@ -253,6 +254,7 @@ describe('runUpdateCheck', () => {
     await expect(runUpdateCheck('0.1.130', deps)).resolves.toBe('cannot-self-spawn')
 
     expect(spawnMock).not.toHaveBeenCalled()
+
     // The command is recorded so the PARENT can print it without paying for detection on startup.
     expect(cliWrites().at(-1)).toEqual({
       lastCheckMs: NOW,
@@ -458,6 +460,7 @@ describe('runUpdateCheck', () => {
     expect(spawnMock).toHaveBeenCalledTimes(1)
     // Checkpoint, then the real outcome. The install path is the one path that writes twice, by design.
     expect(cliWrites()).toHaveLength(2)
+
     expect(cliWrites().at(-1)).toEqual({
       lastCheckMs: NOW,
       latestVersion: null,
@@ -702,6 +705,7 @@ describe('runUpdateCheck — plugin step', () => {
       outcome: 'install-stale',
       plugin: { outcome: 'skipped-cli-stale', checkedMs: NOW },
     })
+
     expect(pluginSpawnMock).not.toHaveBeenCalled()
     expect(runClaudeMock).not.toHaveBeenCalled()
   })

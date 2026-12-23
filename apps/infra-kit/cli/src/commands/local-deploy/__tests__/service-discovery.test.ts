@@ -153,6 +153,7 @@ describe('eligibility', () => {
     expect(
       canDeployTo({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: null, ssmPrefix: null }, 'anything'),
     ).toBe(true)
+
     expect(
       canDeployTo({ name: 'x', scriptPath: '/x', runner: 'sh', allowedEnvs: ['dev'], ssmPrefix: null }, 'anything'),
     ).toBe(false)

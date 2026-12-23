@@ -92,6 +92,7 @@ describe('autoSetup', () => {
         return call.cwd
       }),
     ).toEqual([HOME, '/p/api', '/p/web'])
+
     expect(final()).toMatchObject({
       version: '0.19.0',
       attempts: 1,
@@ -103,6 +104,7 @@ describe('autoSetup', () => {
         { root: '/p/web', status: 'ok' },
       ],
     })
+
     expect(released()).toBe(1)
   })
 
@@ -217,8 +219,10 @@ describe('autoSetup', () => {
       ['/p/garbled', 'failed'],
       ['/p/fine', 'ok'],
     ])
+
     expect(runs[1]?.notes[0]).toBe('timed out after 180s — run: cd /p/hang && infra-kit setup --skip-tools')
     expect(runs[2]?.notes[0]).toContain('spawn EAGAIN')
+
     expect(runs[3]?.notes[0]).toBe(
       'no setup report (exit 1): Error: config exploded — run: cd /p/garbled && infra-kit setup --skip-tools',
     )
@@ -265,6 +269,7 @@ describe('autoSetup', () => {
     await autoSetup(deps)
 
     expect(runSetupChild).toHaveBeenCalledTimes(1)
+
     expect(final()?.runs.slice(1)).toEqual([
       {
         root: '/p/api',
@@ -312,6 +317,7 @@ describe('autoSetup', () => {
     })
 
     await expect(autoSetup(deps)).resolves.toBe('ran')
+
     expect(final()?.runs).toEqual([
       { root: null, status: 'failed', notes: ['could not list projects: installed_plugins.json unreadable'] },
     ])
@@ -339,9 +345,11 @@ describe('failureReason', () => {
   it('prefers the spawn error, then a --json error document, then the last stderr line', () => {
     expect(failureReason({ status: null, stdout: '', stderr: 'x', error: 'spawn ENOENT' })).toBe('spawn ENOENT')
     expect(failureReason({ status: 1, stdout: '{"error":"boom"}', stderr: 'x', error: null })).toBe('boom')
+
     expect(failureReason({ status: 1, stdout: '', stderr: '\u001B[31mError: bad\u001B[39m\n\n', error: null })).toBe(
       'no setup report (exit 1): Error: bad',
     )
+
     expect(failureReason({ status: 1, stdout: '', stderr: '', error: null })).toBe('no setup report (exit 1)')
   })
 })
@@ -429,9 +437,11 @@ describe('verdictFromPayload', () => {
     expect(
       verdictFromPayload(payload({ init: [{ step: 'zshrc', outcome: 'failed', message: 'EACCES' }] }), 1).status,
     ).toBe('failed')
+
     expect(
       verdictFromPayload(payload({ portlessService: { link: 'failed', node: 'unchanged', command: null } }), 0).status,
     ).toBe('failed')
+
     expect(verdictFromPayload(payload(), 2)).toEqual({ status: 'failed', notes: ['setup exited 2'] })
   })
 })

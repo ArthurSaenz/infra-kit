@@ -71,6 +71,7 @@ describe('openOrcaWorktreeTerminal', () => {
       orcaCli.respond = notSelectableThenCreated(1)
 
       await expect(open({ poll: createOrcaOpenPoll({ delayMs: 0 }) })).resolves.toBe('h0')
+
       expect(
         orcaCli.calls.filter(([, verb]) => {
           return verb === 'create'
@@ -102,6 +103,7 @@ describe('openOrcaWorktreeTerminal', () => {
       await expect(open({ poll, cwd: '/home/dev/repo-worktrees/other' })).rejects.toMatchObject({
         code: 'orca_worktree_not_selectable',
       })
+
       expect(orcaCli.calls).toHaveLength(1)
     })
 

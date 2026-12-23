@@ -80,6 +80,7 @@ describe('preflightSource — real git', () => {
     const rows = await preflightSource(source)
 
     expect(rows[0]).toEqual({ name: 'working tree', status: 'ok', message: 'clean' })
+
     expect(rows.slice(1)).toMatchObject([
       { name: 'HEAD pushed', status: 'warn' },
       { name: 'default branch', status: 'warn', message: expect.stringContaining('origin/HEAD') },

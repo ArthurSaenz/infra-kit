@@ -283,6 +283,7 @@ const resolveRcPRNumber = async (id: ReleaseId): Promise<number> => {
       logger.info(
         `Adopting open dev → main PR #${rcNumber} ("${existingOpen.title}") and retitling for ${selectedLabel}`,
       )
+
       await runStep(
         `retitle dev → main PR #${rcNumber} to "${expectedTitle}"`,
         `update manually: gh pr edit ${rcNumber} --title "${expectedTitle}"`,
@@ -465,6 +466,7 @@ const deliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
     operation: `remove worktree for ${selectedReleaseBranch} before merge`,
     remediation: `run manually: git worktree remove ${deliverWorktreeDir}/${selectedReleaseBranch} (use --force if uncommitted changes)`,
   })
+
   await mergeReleasePR(plan)
 
   if (viaIntegration) {
@@ -565,6 +567,7 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
     releaseMerged,
     rcMerged: viaIntegration && (await fetchMergedRcPRForVersion(releaseId)) !== null,
   })
+
   const localBranches = flow === 'dev' ? [PRODUCTION_BRANCH, 'dev'] : [PRODUCTION_BRANCH]
 
   await reportLocalDrift(cwd, localBranches)

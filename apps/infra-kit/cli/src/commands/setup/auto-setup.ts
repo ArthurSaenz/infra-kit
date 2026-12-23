@@ -133,9 +133,11 @@ export const runInProcessGroup = (input: GroupChildInput): Promise<RunSetupChild
 
     child.stdout.on('data', collect('stdout'))
     child.stderr.on('data', collect('stderr'))
+
     child.on('error', (error) => {
       settle(null, error.message)
     })
+
     const verdict = (code: number | null, signal: NodeJS.Signals | null): void => {
       settle(code, timedOut || signal === null ? null : `killed by ${signal}`)
     }
@@ -143,6 +145,7 @@ export const runInProcessGroup = (input: GroupChildInput): Promise<RunSetupChild
     // `close` is the normal end: the child exited AND its pipes drained. It also waits for any escaped
     // grandchild still holding a pipe, so `exit` arms a short grace instead of trusting `close` alone.
     child.on('close', verdict)
+
     child.on('exit', (code, signal) => {
       setTimeout(() => {
         verdict(code, signal)

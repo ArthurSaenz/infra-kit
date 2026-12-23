@@ -57,6 +57,7 @@ describe('deriveMcpEntry', () => {
     const spec = { command: 'c', args: [], env: ['B', 'A'], unset: [] }
 
     expect(deriveMcpEntry('n', spec)).toEqual(deriveMcpEntry('n', spec))
+
     expect(deriveMcpEntry('n', spec).args.slice(2, 6), 'env order is config order, not sorted').toEqual([
       '--env',
       'B',

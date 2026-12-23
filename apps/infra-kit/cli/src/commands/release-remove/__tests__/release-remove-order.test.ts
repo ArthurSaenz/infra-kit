@@ -143,12 +143,15 @@ beforeEach(() => {
 
     return [BRANCH]
   })
+
   vi.mocked(deleteLocalBranch).mockImplementation(async () => {
     state.order.push('local-branch')
   })
+
   vi.mocked(deleteRemoteBranch).mockImplementation(async () => {
     state.order.push('remote-branch')
   })
+
   vi.mocked(removeJiraVersion).mockImplementation(async () => {
     state.order.push('jira')
   })

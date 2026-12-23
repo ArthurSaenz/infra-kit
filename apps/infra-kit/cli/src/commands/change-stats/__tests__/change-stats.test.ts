@@ -38,6 +38,7 @@ const commit = async (message: string, files: string[], ageSeconds: number): Pro
       return fs.writeFile(path.join(repo, file), `${message}\n${ageSeconds}\n`)
     }),
   )
+
   await git(['add', ...files])
   await git(['commit', '-q', '--no-verify', '-m', message], NOW - ageSeconds)
 

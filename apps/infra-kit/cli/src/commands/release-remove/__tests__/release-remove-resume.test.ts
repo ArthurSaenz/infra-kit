@@ -180,6 +180,7 @@ describe('release remove — re-run against an already-torn-down release', () =>
     for (const line of successLines as string[]) {
       expect(line).toMatch(/ — \S+$/)
     }
+
     expect(
       successLines.some((line) => {
         return line.includes('remove the worktree — absent')
@@ -202,6 +203,7 @@ describe('release remove — re-run against an already-torn-down release', () =>
       remoteTipSha: null,
       jiraVersion: null,
     })
+
     // Nothing was left for a human to finish: no version to remove, so none was requested.
     expect(removeJiraVersion).not.toHaveBeenCalled()
   })

@@ -266,6 +266,7 @@ export const installModuleGeneration = (opts: InstallOptions): ModuleGenerationH
 
   if (!installed) {
     installed = true
+
     registerHooks({
       resolve: (
         specifier: string,

@@ -110,6 +110,7 @@ describe('config-set', () => {
     await expect(configSet({ key: 'worktrees.openInOrca', value: 'true' })).rejects.toThrow(
       /replace the whole "worktrees" section/,
     )
+
     await expect(configSet({ key: 'nope', value: '1' })).rejects.toThrow(/Unknown config key "nope"/)
 
     expect(fs.existsSync(projectLayer)).toBe(false)
@@ -121,6 +122,7 @@ describe('config-set', () => {
     await expect(configSet({ key: 'protectedEnvs', value: 'allow' })).rejects.toMatchObject({
       structuredContent: { status: 'refused' },
     })
+
     await expect(configUnset({ key: 'protectedEnvs' })).rejects.toMatchObject({
       structuredContent: { status: 'refused' },
     })

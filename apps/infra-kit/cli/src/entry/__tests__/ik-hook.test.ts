@@ -68,6 +68,7 @@ describe('ik-hook exit contract (AC6)', () => {
         return argv.join(' ')
       }),
     ).toEqual(['subagent-qa'])
+
     expect(exit2[0]!.result).toMatchObject({
       stdout: '',
       stderr: 'quality-gates: CLAUDE_PROJECT_DIR not set — cannot run QA, failing closed.\n',
@@ -127,6 +128,7 @@ describe('ik-hook bundle shape (S-1, AC5)', () => {
     })
 
     expect(valueImports.length, 'no import found — this guard would test nothing').toBeGreaterThan(0)
+
     expect(
       valueImports.filter((specifier) => {
         return (
@@ -153,11 +155,13 @@ describe('ik-hook bundle shape (S-1, AC5)', () => {
       }),
       'a lane bundled into the entry loads on every hook call',
     ).toEqual([])
+
     expect(
       entry.imports.filter((imported) => {
         return imported.kind === 'dynamic-import'
       }),
     ).toHaveLength(LANE_NAMES.length)
+
     expect(
       entry.imports.filter((imported) => {
         return imported.external && !imported.path.startsWith('node:')

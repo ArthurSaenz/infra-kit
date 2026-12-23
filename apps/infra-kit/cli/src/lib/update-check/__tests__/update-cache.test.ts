@@ -110,6 +110,7 @@ describe('readUpdateCache — plugin field', () => {
     'rejects a malformed plugin record %s as corrupt',
     (plugin) => {
       fs.mkdirSync(path.join(cacheHome, 'infra-kit'), { recursive: true })
+
       fs.writeFileSync(
         cacheFilePath(),
         `{"lastCheckMs":1,"latestVersion":null,"updateCommand":null,"plugin":${plugin}}`,

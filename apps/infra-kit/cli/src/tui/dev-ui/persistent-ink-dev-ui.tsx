@@ -86,6 +86,7 @@ export class PersistentInkDevUi implements DevUi {
     // output when `dev` runs as a session-shell child. `createSafeStream` drops that one escape and
     // forwards everything else live.
     this.stdout = deps.stdout ?? createSafeStream(process.stdout as NodeJS.WriteStream)
+
     this.renderer = new DevRenderer({
       appendLog: deps.appendLog,
       verbose: this.verbose,

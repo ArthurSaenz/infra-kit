@@ -57,6 +57,7 @@ describe('defaultTurboWatchFactory — spawn argv', () => {
 
     spawnMock.mockClear()
     spawnMock.mockReturnValueOnce(fakeChild)
+
     superviseChildMock.mockImplementationOnce((child: unknown) => {
       return child
     })
@@ -69,6 +70,7 @@ describe('defaultTurboWatchFactory — spawn argv', () => {
     })
 
     expect(spawnMock).toHaveBeenCalledTimes(1)
+
     expect(spawnMock.mock.calls[0]).toEqual([
       'pnpm',
       [
@@ -97,6 +99,7 @@ describe('defaultTurboWatchFactory — output through the caller', () => {
 
     spawnMock.mockClear()
     spawnMock.mockReturnValueOnce({ stdout, stderr })
+
     superviseChildMock.mockImplementationOnce((child: unknown) => {
       return child
     })

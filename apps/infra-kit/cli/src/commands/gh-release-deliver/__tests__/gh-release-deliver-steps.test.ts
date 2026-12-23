@@ -184,6 +184,7 @@ describe('gh-release-deliver — step order', () => {
     expect(result).toMatchObject({ structuredContent: { type: 'hotfix', devSync: 'merged' } })
     expect(callOrder(syncMainIntoDev)).toBeLessThan(callOrder(dispatchProdDeployOnce))
     expect(callOrder(dispatchProdDeployOnce)).toBeLessThan(callOrder(deleteLocalBranch))
+
     expect(dispatchProdDeployOnce).toHaveBeenCalledWith(
       expect.objectContaining({ landingPrNumber: 42, resumeCommand: RESUME }),
     )
@@ -266,6 +267,7 @@ describe('gh-release-deliver — failures carry the resume command', () => {
 
   it('a rejected dispatch (failed prior run) skips branch cleanup and the Jira release', async () => {
     vi.mocked(loadJiraConfigOptional).mockResolvedValue({} as never)
+
     vi.mocked(dispatchProdDeployOnce).mockRejectedValue(
       new OperationError(undefined, {
         operation: 'deliver: prod deploy run #501 ended failure',
@@ -339,6 +341,7 @@ describe('gh-release-deliver — resume UX', () => {
     const error = await deliver('1.2.5', false)
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent.message).toContain(
       `Resume delivery of ${BRANCH} to production? Its PR is already merged; completed steps are skipped.`,
     )
@@ -364,6 +367,7 @@ describe('gh-release-deliver — resume UX', () => {
     expect(deleteRemoteBranch).toHaveBeenCalledWith(BRANCH)
     expect(deliverJiraRelease).toHaveBeenCalledWith({ versionName: 'v1.2.5' }, {})
     expect(dispatchCommands()).toEqual([])
+
     expect(
       gh.commands.filter((command) => {
         return command.startsWith('gh pr merge')
@@ -389,6 +393,7 @@ describe('gh-release-deliver — structured result', () => {
     const result = (await deliver()) as { structuredContent: unknown }
 
     expect(result.structuredContent).toMatchObject({ deployRun: DISPATCHED, devSync: 'merged' })
+
     expect(() => {
       return z.strictObject(ghReleaseDeliverMcpTool.outputSchema).parse(result.structuredContent)
     }).not.toThrow()

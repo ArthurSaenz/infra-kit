@@ -130,6 +130,7 @@ export const defaultTurboWatchFactory: TurboWatchFactory = ({
     let pending = ''
 
     stream.setEncoding('utf-8')
+
     stream.on('data', (chunk: string) => {
       const lines = (pending + chunk).split('\n')
 
@@ -137,6 +138,7 @@ export const defaultTurboWatchFactory: TurboWatchFactory = ({
 
       if (lines.length > 0) appendLog(`${lines.join('\n')}\n`)
     })
+
     stream.on('end', () => {
       if (pending !== '') appendLog(pending)
     })

@@ -46,9 +46,11 @@ const get = (port: number, urlPath: string): Promise<Reply> => {
       let body = ''
 
       res.setEncoding('utf-8')
+
       res.on('data', (chunk: string) => {
         body += chunk
       })
+
       res.on('end', () => {
         resolve({ status: res.statusCode ?? 0, headers: res.headers, body })
       })
@@ -145,6 +147,7 @@ const bootVite = async (uiDir: string): Promise<ViteDevServer> => {
 beforeEach(async () => {
   envSnapshot = snapshotEnv()
   cwdSnapshot = snapshotCwd()
+
   root = temp.register(
     makeMonorepo([
       {
@@ -156,6 +159,7 @@ beforeEach(async () => {
       { name: 'admin', api: false, ui: { packageName: 'admin-ui', proxy: { routes: ROUTES } } },
     ]),
   )
+
   // Both UIs' `deployedUrlEnv`, so `/other` falls back to a real cloud target rather than `cloud-unset`.
   process.env.SHOP_URL = 'https://shop.example.com'
   process.env.ADMIN_URL = 'https://admin.example.com'
@@ -179,6 +183,7 @@ beforeEach(async () => {
     },
     workingProxy(),
   )
+
   await runner.start()
 
   // Both vites run in this process and `infraKit()` applies `dev.env` to `process.env`: give them the env the
@@ -226,6 +231,7 @@ describe('the atlas end to end: runner, real vite and the forwarder', () => {
             })
             .toSorted(),
         ).toEqual(['admin-ui', 'shop-ui'])
+
         expect(snapshot.viewer.siteId).toBe(pkg)
 
         const viewerRoutes = siteOf(snapshot, pkg).routes
@@ -237,6 +243,7 @@ describe('the atlas end to end: runner, real vite and the forwarder', () => {
             })
             .toSorted(),
         ).toEqual(['/api', '/other'])
+
         for (const route of viewerRoutes) expect(route.served, `${pkg} ${route.path}`).toBe('match')
         expect(reasonOf(siteOf(snapshot, pkg), '/api')).toBe('local')
       }
@@ -252,6 +259,7 @@ describe('the atlas end to end: runner, real vite and the forwarder', () => {
       expect(reasonOf(siteOf(await readState(port), 'shop-ui'), '/other')).toBe('not-running')
 
       writeOtherRunnerFragment()
+
       await vi.waitFor(
         async () => {
           const snapshot = await readState(port)
@@ -263,6 +271,7 @@ describe('the atlas end to end: runner, real vite and the forwarder', () => {
       )
 
       fs.rmSync(otherFragment())
+
       await vi.waitFor(
         async () => {
           expect(reasonOf(siteOf(await readState(port), 'shop-ui'), '/other')).toBe('not-running')

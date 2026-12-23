@@ -78,6 +78,7 @@ const spawnInherit: ToolkitDeps['run'] = (command, args, options) => {
     const child = spawn(command, args, { cwd: options.cwd, env: options.env, stdio: 'inherit' })
 
     child.on('error', reject)
+
     child.on('exit', (code, signal) => {
       if (code === 0) resolve()
       else reject(new Error(`${command} exited with ${signal ?? code}`))
@@ -250,6 +251,7 @@ export const createDeployToolkit = ({
 
   const awsWithRetry = async (description: string, args: string[], withEnv: Env = env) => {
     deps.log(`COMMAND: aws ${args.join(' ')}`)
+
     await retry(description, () => {
       return deps.run('aws', args, { cwd: root, env: awsEnv(withEnv) })
     })
@@ -298,6 +300,7 @@ export const createDeployToolkit = ({
     await fs.rm(out, { recursive: true, force: true })
     await command(`Prune to ${app}`, 'turbo', ['prune', app], { env: buildEnv })
     await command('Install dependencies', 'pnpm', ['install'], { cwd: out, env: buildEnv })
+
     await command(`Build ${app}`, 'pnpm', ['exec', 'turbo', task, `--filter=${app}`, '--env-mode=loose'], {
       cwd: out,
       env: buildEnv,
@@ -308,12 +311,14 @@ export const createDeployToolkit = ({
       // packaging, which pushed the Lambda artifact past the 250 MB unzipped limit.
       deps.log('COMMAND: remove every node_modules under ./out')
       await removeNodeModules(out)
+
       await command(
         'Install production dependencies',
         'pnpm',
         ['install', '--frozen-lockfile', '--node-linker=hoisted', '--prod'],
         { cwd: out, env: buildEnv },
       )
+
       await command('Show node_modules size', 'du', ['-sm', './node_modules/'], { cwd: out })
     }
 
@@ -327,6 +332,7 @@ export const createDeployToolkit = ({
     const task = options.buildTask ?? buildEnv.TURBO_BUILD_TASK ?? 'build'
 
     await command('Install dependencies', 'pnpm', ['install', '--frozen-lockfile'], { env: buildEnv })
+
     await command(`Build ${app}`, 'pnpm', ['exec', 'turbo', task, `--filter=${app}`, '--env-mode=loose'], {
       env: buildEnv,
     })
@@ -376,6 +382,7 @@ export const createDeployToolkit = ({
     const context = hookContext(options.stage, outDir, path.join(outDir, appPath))
 
     await runHook('Pre-deployment', options.preDeploy, context)
+
     await command('Deploy with Serverless', 'serverless', ['deploy', '--stage', options.stage, '--force'], {
       cwd: context.appDir,
       env: deployEnv,
@@ -420,6 +427,7 @@ export const createDeployToolkit = ({
         env: awsEnv(deployEnv),
       },
     )
+
     await awsWithRetry(
       'Invalidate CloudFront',
       [
@@ -432,6 +440,7 @@ export const createDeployToolkit = ({
       ],
       deployEnv,
     )
+
     await runHook('Post-deployment', options.postDeploy, context)
   }
 

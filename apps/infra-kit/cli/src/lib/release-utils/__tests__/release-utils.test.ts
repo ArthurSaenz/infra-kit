@@ -84,12 +84,14 @@ describe('formatBranchPickerItems', () => {
     })
 
     expect(items).toHaveLength(2)
+
     expect(items[0]).toEqual({
       value: 'release/v1.2.3',
       label: '1.2.3',
       description: 'version desc',
       type: undefined,
     })
+
     expect(items[1]).toEqual({
       value: 'release/checkout-redesign',
       label: 'checkout-redesign',

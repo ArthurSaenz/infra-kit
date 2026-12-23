@@ -80,6 +80,7 @@ const startServer = async (handler: http.RequestListener): Promise<TestServer> =
     return new Promise<void>((resolve) => {
       // A test that deliberately hangs a request leaves a live socket; `close()` alone would wait for it.
       server.closeAllConnections()
+
       server.close(() => {
         return resolve()
       })

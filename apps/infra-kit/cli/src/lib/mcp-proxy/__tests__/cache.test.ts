@@ -81,6 +81,7 @@ describe('torn and missing caches degrade to null, never a throw', () => {
     expect(() => {
       return readProfile('v1.3.0', dir)
     }).not.toThrow()
+
     expect(readProfile('v1.3.0', dir)).toBeNull()
   })
 })

@@ -75,6 +75,7 @@ export const vendorCheck = async (options: VendorCheckOptions = {}) => {
     logger.error(
       `❌ ${VENDOR_DIR}/${MANIFEST_FILE} has a newer schemaVersion (${String(manifest.schemaVersion)}) than this CLI supports. Upgrade infra-kit.`,
     )
+
     const structuredContent = { status: 'unknown-schema' as VendorCheckStatus, ok: false, ...base }
 
     return { content: textContent(JSON.stringify(structuredContent, null, 2)), structuredContent }

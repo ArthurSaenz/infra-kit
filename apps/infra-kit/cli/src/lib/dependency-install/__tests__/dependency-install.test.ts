@@ -40,6 +40,7 @@ describe('recipe safety and caller authority are separate refusals', () => {
 
     expect(outcome.ran).toBe(false)
     expect(spawn).not.toHaveBeenCalled()
+
     expect(outcome.ran === false && outcome.refusedBecause).toEqual(
       expect.arrayContaining(['needs-sudo', 'fetches-network-script']),
     )

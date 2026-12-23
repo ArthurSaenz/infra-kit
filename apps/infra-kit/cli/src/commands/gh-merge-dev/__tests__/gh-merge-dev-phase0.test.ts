@@ -298,6 +298,7 @@ describe('ordering and lifecycle', () => {
     // A dry run claiming N merges would mislead every existing --json consumer.
     expect(result.structuredContent.dryRun).toBe(true)
     expect(result.structuredContent.successfulMerges).toBe(0)
+
     expect(
       result.structuredContent.results.every((entry) => {
         return !entry.pushed
@@ -343,11 +344,13 @@ describe('ordering and lifecycle', () => {
     const result = await ghMergeDev({ all: true, confirmedCommand: true })
 
     expect(result.structuredContent.atomicPush.aborted).toBe(true)
+
     expect(
       result.structuredContent.results.map((entry) => {
         return entry.status
       }),
     ).toEqual(['push-aborted', 'push-aborted'])
+
     expect(result.structuredContent.failedMerges).toBe(2)
   })
 
@@ -357,6 +360,7 @@ describe('ordering and lifecycle', () => {
     // --atomic makes that wrong report more credible, not less, because the
     // operator has been told all-or-nothing.
     vi.mocked(pushAtomic).mockResolvedValue({ refspecs: [], pushed: false, stderr: 'fatal: the remote end hung up' })
+
     vi.mocked(lsRemoteHead).mockImplementation(async (_cwd: string, branch: string) => {
       return branch === 'release/v1.2.5' ? 'sha0' : null
     })
@@ -388,6 +392,7 @@ describe('skipped — every non-candidate is reported with its reason', () => {
     const result = await ghMergeDev({ all: true, confirmedCommand: true })
 
     expect(skippedOf(result)).toEqual([{ branch: 'release/v9.9.9', reason: 'hotfix (targets main)' }])
+
     expect(planMergeRun).toHaveBeenCalledWith(
       expect.objectContaining({ branches: ['release/v1.2.5', 'release/v1.2.6'] }),
     )
@@ -401,6 +406,7 @@ describe('skipped — every non-candidate is reported with its reason', () => {
     expect(planMergeRun).toHaveBeenCalledWith(
       expect.objectContaining({ branches: ['release/v1.2.5', 'release/v1.2.6'] }),
     )
+
     expect(skippedOf(result)).toContainEqual({ branch: 'release/v9.9.8', reason: 'title/base mismatch' })
   })
 
@@ -446,10 +452,12 @@ describe('skipped — every non-candidate is reported with its reason', () => {
     // An agent reading `--json` must see WHY nothing was merged, not an empty run
     // indistinguishable from "no release PRs exist".
     expect(result.structuredContent.totalBranches).toBe(0)
+
     expect(skippedOf(result)).toEqual([
       { branch: 'release/v9.9.9', reason: 'hotfix (targets main)' },
       { branch: 'release/v9.9.8', reason: 'title/base mismatch' },
     ])
+
     expect(logger.info).toHaveBeenCalledWith(
       'ℹ️ No open regular release branches — 2 skipped (hotfix (targets main) ×1, title/base mismatch ×1)',
     )
@@ -586,6 +594,7 @@ describe('--verify runs pre-push and never rolls back', () => {
       kept: [{ branch: 'release/v1.2.5', sha: 'sha0' }],
       failed: new Map([['release/v1.2.6', 'lockfile would change']]),
     })
+
     vi.mocked(pushAtomic).mockResolvedValue({ refspecs: [], pushed: false, stderr: '! [rejected] (fetch first)' })
     vi.mocked(lsRemoteHead).mockResolvedValue(null)
 

@@ -91,6 +91,7 @@ const waitFor = async (predicate: () => boolean, timeoutMs = 5000): Promise<void
 
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error('timed out waiting for the log')
+
     await new Promise((resolve) => {
       setTimeout(resolve, 20)
     })
@@ -191,6 +192,7 @@ describe('dev log streams — one line shape in every file', () => {
       renderer.teeOnly('default sink', 'warn')
 
       expect(sink.dir).toBe(resolveLogDir())
+
       expect(fs.readFileSync(sink.pathFor('runner'), 'utf-8')).toMatch(
         /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z WARN {2}runner default sink\n$/,
       )
@@ -239,6 +241,7 @@ describe('dev log streams — one line shape in every file', () => {
       const response = await fetch(`http://127.0.0.1:${h.port}/api/v1/ping`)
 
       expect(response.status).toBe(503)
+
       await waitFor(() => {
         return h.read('shop/api').includes('GET /api/v1/ping 503')
       })
@@ -247,12 +250,15 @@ describe('dev log streams — one line shape in every file', () => {
 
       expect(ending(lines, ' INFO  shop/api dev-logger line {"service":"svc","requestId":"r-1"}')).toHaveLength(1)
       expect(ending(lines, ' ERROR shop/api Error: boom')).toHaveLength(1)
+
       expect(
         lines.filter((line) => {
           return / ERROR shop\/api {5}at /.test(line)
         }).length,
       ).toBeGreaterThan(0)
+
       expect(ending(lines, ' INFO  shop/api green text')).toHaveLength(1)
+
       expect(
         lines.filter((line) => {
           return / ERROR shop\/api GET \/api\/v1\/ping 503 \d+ms$/.test(line)
@@ -282,6 +288,7 @@ describe('dev log streams — one line shape in every file', () => {
       stdout.write('en\u001B[0m\nshop-ui:dev: 10%\r50%\r100%\n')
       stdout.write('shop-ui:dev: Error: boom\nshop-ui:dev:     at x (/a.js:1:1)\n')
       stderr.write('• Packages in scope: shop-ui\n')
+
       await waitFor(() => {
         return fs.existsSync(h.sink.pathFor('turbo')) && h.read('turbo').includes('Packages in scope')
       })
@@ -302,6 +309,7 @@ describe('dev log streams — one line shape in every file', () => {
         'INFO  turbo shop-ui:dev:     at x (/a.js:1:1)',
         'INFO  turbo • Packages in scope: shop-ui',
       ])
+
       expect(
         ui.map((line) => {
           return line.slice(25)

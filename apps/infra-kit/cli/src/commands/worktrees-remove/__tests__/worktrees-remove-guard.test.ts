@@ -114,6 +114,7 @@ const writeProjectConfig = (): void => {
     path.join(tmp, 'infra-kit.json'),
     JSON.stringify({ envManagement: { provider: 'doppler', config: { name: 'my-project' } } }),
   )
+
   resetInfraKitConfigCache()
 }
 

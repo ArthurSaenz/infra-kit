@@ -430,6 +430,7 @@ export class DevRenderer implements DevUi {
         this.spinnerFrame += 1
         this.paintSpinner()
       }, SPINNER_INTERVAL_MS)
+
       // Never keep the event loop alive for the spinner alone.
       this.spinnerTimer.unref?.()
     }

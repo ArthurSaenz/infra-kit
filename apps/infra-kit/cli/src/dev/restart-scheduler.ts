@@ -41,6 +41,7 @@ export class RestartScheduler {
    */
   schedule(key: string, filePath: string, work: (changed: string[]) => Promise<void>): void {
     this.mark(key, filePath)
+
     this.debounce(key, () => {
       return work(this.take(key))
     })
@@ -85,6 +86,7 @@ export class RestartScheduler {
     const timer = setTimeout(() => {
       this.timers.delete(key)
       if (this.deps.hasStopped()) return
+
       work().catch((error: unknown) => {
         this.deps.onError(key, error)
       })

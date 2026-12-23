@@ -106,6 +106,7 @@ const drawAt = async (element: ReactElement, columns: number, rows: number) => {
 
   // A printable key: filters nothing (every fixture row contains an 'e'), but forces a re-render.
   stdin.emit('data', 'e')
+
   // Ink throttles frame writes (32ms); wait past it so the second frame is committed.
   await new Promise((resolve) => {
     return setTimeout(resolve, 80)

@@ -140,6 +140,7 @@ describe('resolveAgentModeSource — the §3.1 precedence table', () => {
     // halves are asserted, because "ignored" that only holds on one side is a third value.
     for (const value of ['true', 'yes', '2', '', 'agent']) {
       expect(resolveAgentModeSource({ env: { INFRA_KIT_AGENT: value }, stdinIsTTY: true, flag: false })).toBeNull()
+
       expect(
         resolveAgentModeSource({ env: { INFRA_KIT_AGENT: value, CLAUDECODE: '1' }, stdinIsTTY: false, flag: false }),
       ).toBe('env')

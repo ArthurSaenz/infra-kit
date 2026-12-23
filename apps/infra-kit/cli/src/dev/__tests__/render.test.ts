@@ -59,6 +59,7 @@ describe('render — pure formatters', () => {
     expect(resolveEndpointUrl({ prefixUrl: '/api/v1', alias: 'feat-x.backend-api.localhost' })).toBe(
       'https://feat-x.backend-api.localhost/api/v1',
     )
+
     // A UI row: empty prefix + alias.
     expect(resolveEndpointUrl({ prefixUrl: '', alias: 'feat-x.client-ui.localhost' })).toBe(
       'https://feat-x.client-ui.localhost',
@@ -106,6 +107,7 @@ describe('render — ready header (non-TTY, deterministic)', () => {
     r.ready(
       baseSummary({ endpoints: [{ tag: 'api', url: 'https://feat-x.client-api.localhost/api/v1', health: 'down' }] }),
     )
+
     const screen = out.join('')
 
     expect(screen).toContain('● down')
@@ -165,6 +167,7 @@ describe('render — nested per-app proxy list', () => {
         uiRefs: [],
       }),
     )
+
     const screen = out.join('')
 
     // Filled dot = local, hollow = cloud; the last route gets the └ elbow, the rest ├.
@@ -181,6 +184,7 @@ describe('render — nested per-app proxy list', () => {
         uiRefs: [{ tag: 'client/ui', proxies: [{ route: '/api', source: 'local' }] }],
       }),
     )
+
     const screen = out.join('')
 
     expect(screen).toContain('client/ui  no managed port')
@@ -198,6 +202,7 @@ describe('render — nested per-app proxy list', () => {
         uiRefs: [{ tag: 'client/ui' }],
       }),
     )
+
     const screen = out.join('')
 
     expect(screen).not.toContain('├')
@@ -366,6 +371,7 @@ describe('render — DevUi seams (teeOnly, dispose)', () => {
       r.dispose()
       r.dispose()
     }).not.toThrow()
+
     expect(out.join('')).toBe('')
     expect(log.join('')).toBe('')
   })

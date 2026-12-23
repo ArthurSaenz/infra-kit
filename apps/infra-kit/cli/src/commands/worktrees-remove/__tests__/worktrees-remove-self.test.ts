@@ -106,11 +106,13 @@ beforeEach(() => {
   stubGit()
   callerIn(FEATURE_PATH)
   vi.mocked(getMainRepoRoot).mockResolvedValue(MAIN)
+
   vi.mocked(listWorktrees).mockResolvedValue([
     entry(MAIN, 'main'),
     entry(FEATURE_PATH, 'feature/checkout-v2'),
     entry(RELEASE_PATH, 'release/v1.2.5'),
   ])
+
   vi.mocked(probeOrca).mockResolvedValue('ready')
   vi.mocked(runOrca).mockResolvedValue({ terminal: { handle: 'term_1' } })
 })
@@ -127,7 +129,9 @@ describe('worktrees remove --self — hand-off', () => {
     expect(argv).toEqual(
       expect.arrayContaining(['--worktree', `path:${MAIN}`, '--title', 'ik: remove feature/checkout-v2']),
     )
+
     expect(argv.at(-1)).toBe('sleep 2; infra-kit worktrees remove --feature checkout-v2 --yes && { sleep 3; exit; }')
+
     expect((result.structuredContent as { handedOff?: unknown } | undefined)?.handedOff).toEqual({
       branch: 'feature/checkout-v2',
       worktreePath: FEATURE_PATH,
@@ -193,6 +197,7 @@ describe('worktrees remove --self — refusals close nothing', () => {
     await expect(worktreesRemove({ confirmedCommand: true, self: true, feature: 'x' })).rejects.toThrow(
       /--self cannot be combined/,
     )
+
     expect(createCalls()).toEqual([])
   })
 
@@ -202,6 +207,7 @@ describe('worktrees remove --self — refusals close nothing', () => {
     await expect(worktreesRemove({ confirmedCommand: false, self: true })).rejects.toMatchObject({
       structuredContent: expect.objectContaining({ status: 'confirmation_required' }),
     })
+
     expect(createCalls()).toEqual([])
   })
 })

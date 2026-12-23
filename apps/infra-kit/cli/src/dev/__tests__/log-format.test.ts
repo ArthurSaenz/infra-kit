@@ -20,6 +20,7 @@ describe('formatLogRecord — plain lines', () => {
     expect(formatLogRecord({ time: T, service: 'client/ui', text: 'ready in 90 ms', level: 'info' })).toBe(
       `${T} INFO  client/ui ready in 90 ms\n`,
     )
+
     expect(formatLogRecord({ time: T, service: 'runner', text: 'x\n', level: 'warn' })).toBe(`${T} WARN  runner x\n`)
   })
 
@@ -45,6 +46,7 @@ describe('formatLogRecord — plain lines', () => {
     expect(sanitizeLine('progress 10%\rprogress 50%\rdone')).toBe('done')
     expect(sanitizeLine('a\r\nb')).toBe('a\nb')
     expect(sanitizeLine('\u001B[2K\rbuilding\r')).toBe('building')
+
     expect(formatLogRecord({ time: T, service: 's', text: '10%\r100%\nnext', level: 'info' })).toBe(
       `${T} INFO  s 100%\n${T} INFO  s next\n`,
     )
@@ -62,6 +64,7 @@ describe('formatLogRecord — turbo redraws', () => {
     expect(formatLogRecord({ time: T, service: TURBO_SERVICE, text: 'shop-ui:dev: 10%\r50%\r100%\n' })).toBe(
       `${T} INFO  turbo shop-ui:dev: 100%\n`,
     )
+
     expect(
       formatLogRecord({
         time: T,
@@ -75,9 +78,11 @@ describe('formatLogRecord — turbo redraws', () => {
     expect(formatLogRecord({ time: T, service: TURBO_SERVICE, text: 'shop-ui:dev: ready\r\nnext' })).toBe(
       `${T} INFO  turbo shop-ui:dev: ready\n${T} INFO  turbo next\n`,
     )
+
     expect(formatLogRecord({ time: T, service: TURBO_SERVICE, text: 'chrome 1\rchrome 2' })).toBe(
       `${T} INFO  turbo chrome 2\n`,
     )
+
     expect(formatLogRecord({ time: T, service: 'watch', text: 'shop-ui:dev: 10%\r100%' })).toBe(
       `${T} INFO  watch 100%\n`,
     )
@@ -109,9 +114,11 @@ describe('formatLogRecord — level precedence', () => {
     expect(formatLogRecord({ time: T, service: 'a/api', text: record('WARN'), level: 'info' })).toBe(
       `${T} WARN  a/api m\n`,
     )
+
     expect(formatLogRecord({ time: T, service: 'a/api', text: record('CRITICAL'), level: 'info' })).toBe(
       `${T} ERROR a/api m\n`,
     )
+
     expect(formatLogRecord({ time: T, service: 'a/api', text: record('verbose'), level: 'warn' })).toBe(
       `${T} WARN  a/api m\n`,
     )
@@ -192,6 +199,7 @@ describe('createLogLineFormatter', () => {
     expect(out).toBe(
       `${T} WARN  runner [capped] runner.log hit 64 bytes; further lines dropped (likely a logging loop)\n`,
     )
+
     expect(
       lines(out).every((line) => {
         return LINE_SHAPE.test(line)

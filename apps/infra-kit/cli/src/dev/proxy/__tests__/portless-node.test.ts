@@ -107,6 +107,7 @@ describe('ensurePortlessNode — first publish', () => {
     expect(ensurePortlessNode(deps(nodeFs))).toEqual(result('created', 'hardlink'))
     expect(nodeFs.calls).toEqual([`mkdir ${DIR}`, `readdir ${DIR}`, ...HARDLINK_PUBLISH])
     expectHardlinkOf(nodeFs, source)
+
     expect(readSidecar(nodeFs)).toEqual({
       method: 'hardlink',
       version: 'v24.21.0',
@@ -116,6 +117,7 @@ describe('ensurePortlessNode — first publish', () => {
       refreshedAt: NOW.toISOString(),
       versionChangedAt: NOW.toISOString(),
     })
+
     expectRenameOnly(nodeFs.calls, NODE)
   })
 
@@ -198,11 +200,13 @@ describe('ensurePortlessNode — relink and the two clocks', () => {
     const nodeFs = fakeNodeFs({ [EXEC]: source, [NODE]: stale, [SIDECAR]: sidecarEntry({ version: 'v24.20.0' }) })
 
     expect(ensurePortlessNode(deps(nodeFs))).toEqual(result('refreshed', 'hardlink'))
+
     expect(readSidecar(nodeFs)).toMatchObject({
       version: 'v24.21.0',
       refreshedAt: NOW.toISOString(),
       versionChangedAt: NOW.toISOString(),
     })
+
     expectRenameOnly(nodeFs.calls, NODE)
   })
 
@@ -223,6 +227,7 @@ describe('ensurePortlessNode — relink and the two clocks', () => {
         return call.startsWith('unlink')
       }),
     ).toEqual([])
+
     expectRenameOnly(nodeFs.calls, NODE)
   })
 })
@@ -247,6 +252,7 @@ describe('ensurePortlessNode — the copy fallback', () => {
     )
 
     expect(ensurePortlessNode(deps(nodeFs))).toEqual(result('refreshed', 'copy'))
+
     expect(nodeFs.calls).toEqual([
       `mkdir ${DIR}`,
       `readdir ${DIR}`,
@@ -256,6 +262,7 @@ describe('ensurePortlessNode — the copy fallback', () => {
       `writeFile ${SIDECAR_TMP}`,
       `rename ${SIDECAR_TMP} -> ${SIDECAR}`,
     ])
+
     expect(readSidecar(nodeFs)).toMatchObject({ method: 'copy', sourceSize: EXEC_SIZE })
     expect(nodeFs.tree.get(NODE)).not.toBe(nodeFs.tree.get(EXEC))
     expectRenameOnly(nodeFs.calls, NODE)
@@ -366,12 +373,14 @@ describe('ensurePortlessNode — the copy fallback', () => {
     )
 
     expect(ensurePortlessNode(deps(nodeFs))).toEqual(result('refreshed', 'copy'))
+
     expect(readSidecar(nodeFs)).toMatchObject({
       method: 'copy',
       sourceSize: EXEC_SIZE,
       refreshedAt: NOW.toISOString(),
       versionChangedAt: EARLIER,
     })
+
     expectRenameOnly(nodeFs.calls, NODE)
   })
 })
@@ -445,6 +454,7 @@ describe('ensurePortlessNode — failure containment', () => {
     expect(() => {
       return ensurePortlessNode(deps(nodeFs))
     }).not.toThrow()
+
     expect(ensurePortlessNode(deps(nodeFs)).outcome).toBe('failed')
   })
 })
@@ -495,11 +505,13 @@ describe('ensurePortlessNode — the orphan sweep', () => {
     )
 
     expect(ensurePortlessNode(deps(nodeFs)).outcome).toBe('created')
+
     expect(
       nodeFs.calls.filter((call) => {
         return call.startsWith('unlink')
       }),
     ).toEqual([])
+
     expect(nodeFs.calls).toContain(`link ${EXEC} -> ${TMP}`)
   })
 
@@ -535,11 +547,13 @@ describe('ensurePortlessNode — the orphan sweep', () => {
     })
 
     expect(ensurePortlessNode(deps(nodeFs)).outcome).toBe('unchanged')
+
     expect(
       nodeFs.calls.filter((call) => {
         return call.startsWith('readdir')
       }),
     ).toEqual([])
+
     expect(nodeFs.tree.has(`${NODE}.tmp-999`)).toBe(true)
   })
 })
@@ -573,6 +587,7 @@ describe('ensurePortlessNode — refusals and gates', () => {
         }),
       ),
     ).toEqual(result('skipped-local', null))
+
     expect(nodeFs.calls).toEqual([])
     expect(nodeFs.tree.size).toBe(1)
   })
@@ -587,6 +602,7 @@ describe('ensurePortlessNode — refusals and gates', () => {
     expect(ensurePortlessNode(deps(nodeFs, { platform: 'win32', hasGlobalBinary }))).toEqual(
       result('skipped-platform', null),
     )
+
     expect(hasGlobalBinary).not.toHaveBeenCalled()
     expect(nodeFs.calls).toEqual([])
   })
@@ -659,6 +675,7 @@ describe('readPortlessNodeSidecar', () => {
       sourceSize: 5,
       versionChangedAt: EARLIER,
     })
+
     expect(readPortlessNodeSidecar(HOME, bad)).toBeNull()
     expect(readPortlessNodeSidecar(HOME, fakeNodeFs())).toBeNull()
   })

@@ -52,6 +52,7 @@ describe('getJiraVersionInfo', () => {
       ['v1.2.3', { description: 'Cart fixes', releaseDate: '2026-10-28' }],
       ['checkout-redesign', { description: null, releaseDate: null }],
     ])
+
     expect(mocks.getProjectVersions).toHaveBeenCalledTimes(1)
   })
 

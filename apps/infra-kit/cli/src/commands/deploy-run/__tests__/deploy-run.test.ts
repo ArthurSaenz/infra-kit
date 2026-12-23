@@ -60,6 +60,7 @@ const setUp = async (body: string, deploy = 'apps/client-api/deploy.ts') => {
     path.join(repo, 'infra-kit.deploy.ts'),
     `export default { environments: ['dev'], services: { 'client-be': { deploy: '${deploy}' } } }\n`,
   )
+
   await fs.writeFile(path.join(repo, 'apps', 'client-api', 'deploy.ts'), body)
 }
 
@@ -88,6 +89,7 @@ export default (async ({ ssm, deployLambdas }) => {
   it("hands the script the manifest's project, so a shared script reads /<project>/... parameters", async () => {
     // eslint-disable-next-line no-template-curly-in-string -- source text of a deploy.ts fixture, evaluated by the code under test
     await setUp('export default async ({ project, run }) => run(`echo`, [`/${project}/s3/docs/bucket_name`])\n')
+
     await fs.writeFile(
       path.join(repo, 'infra-kit.deploy.ts'),
       `export default { project: 'hulyo', environments: ['dev'], services: { 'client-be': { deploy: 'apps/client-api/deploy.ts' } } }\n`,

@@ -180,6 +180,7 @@ describe('feature create — push', () => {
         return command.startsWith('git branch')
       }),
     ).toEqual([])
+
     expect(pushes()).toEqual([`git push -u origin ${BRANCH}`])
     expect(result.structuredContent).toMatchObject({ state: 'exists_local', pushed: true })
   })
@@ -190,6 +191,7 @@ describe('feature create — push', () => {
     await buildProgram().parseAsync(['node', 'infra-kit', 'feature', 'create', 'checkout v2', '--yes', '--agent'])
 
     expect(process.exitCode).toBe(1)
+
     expect(vi.mocked(emit).mock.calls.at(-1)?.[0]).toEqual({
       structuredContent: expect.objectContaining({
         status: 'partial_failure',
@@ -199,6 +201,7 @@ describe('feature create — push', () => {
         pushError: expect.stringContaining('could not read from remote'),
       }),
     })
+
     expect(git.local.has(BRANCH)).toBe(true)
 
     git.pushFails = false
@@ -208,6 +211,7 @@ describe('feature create — push', () => {
     const rerun = await featureCreate({ confirmedCommand: true, name: 'checkout v2' })
 
     expect(rerun.structuredContent).toMatchObject({ state: 'exists_local', pushed: true })
+
     expect(
       git.commands.filter((command) => {
         return command.startsWith('git branch') || command.startsWith('git push')

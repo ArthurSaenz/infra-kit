@@ -25,6 +25,7 @@ export const LogLink = (props: LogLinkProps) => {
     if (openId === null) return
 
     event.preventDefault()
+
     openInRunner(openId)
       .then((opened) => {
         // eslint-disable-next-line no-restricted-syntax -- an editor URL scheme (`vscode://`) hands off to another app; there is no route to go to

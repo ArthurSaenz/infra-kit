@@ -133,6 +133,7 @@ describe('installPluginForProject — already installed → update', () => {
       status: 'update-failed',
       error: 'Failed to fetch marketplace infra-kit',
     })
+
     expect(argvOf(calls)).not.toContainEqual([...PLUGIN_UPDATE_ARGV])
   })
 
@@ -159,6 +160,7 @@ describe('installPluginForProject — already installed → update', () => {
     expect(installPluginForProject({ projectRoot: repo, home, run: runner, cliIsStale })).toEqual({
       status: 'skipped-cli-stale',
     })
+
     // The probe still ran (a missing `claude` outranks the gate); the update did not.
     expect(argvOf(calls)).toEqual([[...CLAUDE_VERSION_ARGV]])
   })
@@ -188,6 +190,7 @@ describe('installPluginForProject — already installed → update', () => {
     expect(installPluginForProject({ projectRoot: repo, home, run: runner, cliIsStale })).toEqual({
       status: 'unverified',
     })
+
     expect(argvOf(calls)).toEqual([[...CLAUDE_VERSION_ARGV], [...PLUGIN_INSTALL_ARGV]])
   })
 
@@ -196,6 +199,7 @@ describe('installPluginForProject — already installed → update', () => {
       version: 2,
       plugins: { 'infra-kit@infra-kit': [{ scope: 'project', projectPath: '/somewhere/else', version: '0.1.0' }] },
     })
+
     registerMarketplace()
 
     const { runner, calls } = recordingRunner()
@@ -228,6 +232,7 @@ describe('installPluginForProject — command sequence', () => {
       ['plugin', 'marketplace', 'add', 'ArthurSaenz/infra-kit'],
       ['plugin', 'install', 'infra-kit@infra-kit', '--scope', 'project'],
     ])
+
     expect(calls[2]?.cwd).toBe(repo)
   })
 
@@ -266,6 +271,7 @@ describe('installPluginForProject — failures', () => {
       step: 'marketplace',
       error: 'fatal: could not read from remote',
     })
+
     expect(argvOf(calls)).not.toContainEqual([...PLUGIN_INSTALL_ARGV])
   })
 
@@ -323,6 +329,7 @@ describe('installPluginForProject — success', () => {
     const afterFirst = calls.length
 
     expect(installPluginForProject({ projectRoot: repo, home, run: runner })).toEqual({ status: 'updated' })
+
     expect(argvOf(calls.slice(afterFirst))).toEqual([
       [...CLAUDE_VERSION_ARGV],
       [...MARKETPLACE_UPDATE_ARGV],

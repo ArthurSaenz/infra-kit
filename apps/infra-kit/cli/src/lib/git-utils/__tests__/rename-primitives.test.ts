@@ -142,6 +142,7 @@ describe('hasOperationInProgress', () => {
     const wt = path.join(root, 'wt-rebase')
 
     await git(repo, 'worktree', 'add', '-q', wt, 'release/v1.0.0')
+
     await $({
       cwd: wt,
       quiet: true,

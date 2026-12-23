@@ -106,6 +106,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   process.env.INFRA_KIT_SESSION = `cmd${Math.floor(Date.now() % 100000)}`
   vi.mocked(assertRepoWithOrigin).mockResolvedValue(undefined)
+
   vi.mocked(getReleasePRsWithInfo).mockResolvedValue(
     RELEASES.map((branch, index) => {
       return {

@@ -82,6 +82,7 @@ export const createDeployWebFunction = (input: WebFunctionDeployInput): DeployTo
     const buildEnv = { ...env, BUILD_ID: buildId, ...options.buildEnv }
 
     await command('Install dependencies', 'pnpm', ['install', '--frozen-lockfile'], { env: buildEnv })
+
     await command(`Build ${app}`, 'pnpm', ['exec', 'turbo', 'build', `--filter=${app}...`, '--env-mode=loose'], {
       env: buildEnv,
     })
@@ -93,6 +94,7 @@ export const createDeployWebFunction = (input: WebFunctionDeployInput): DeployTo
 
     deps.log(`Bundling ${appDir} with buildId ${buildId}`)
     await bundle({ appDir, buildId, outDir })
+
     await command(
       'Zip the bundle',
       'zip',
@@ -199,6 +201,7 @@ export const createDeployWebFunction = (input: WebFunctionDeployInput): DeployTo
         { functionName, endpointName: options.probeEndpoint ?? DEFAULT_PROBE_ENDPOINT, revisionId },
         steps,
       )
+
       await probeOrStop(options, revisionId, buildId, dir)
       await routePublic(options, revisionId)
       deps.log(`Web Function ${functionName}: revision ${revisionId} (${buildId}) serves ${options.publicEndpoint}`)

@@ -161,10 +161,12 @@ describe('gh-release-deliver — CLI-only under agent mode', () => {
     const error = await deliver(false)
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
       agentMode: null,
     })
+
     expect((error as StructuredRefusalError).structuredContent.message).toContain('deliver version release/v1.2.5')
   })
 })

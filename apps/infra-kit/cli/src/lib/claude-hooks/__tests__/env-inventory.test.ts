@@ -119,6 +119,7 @@ describe('hook env inventory (AC10)', () => {
         return path.endsWith('lanes/subagent-qa/gate.ts')
       }),
     ).toBe(true)
+
     expect(
       SOURCES.some((path) => {
         return path.endsWith('ik-hook-launcher.mjs')
@@ -163,6 +164,7 @@ describe('hook env inventory (AC10)', () => {
     expect(
       probe("process.env.A_B; process.env['C']; env.D; env['E']; envInt('F', 1, env); flooredSeam(env, 'G', 1, 2)"),
     ).toEqual(['A_B', 'C', 'D', 'E', 'F', 'G'])
+
     expect(probe('{ ...env, CLAUDE_HOOK_QA_NESTED: "1" }; options.env; env = process.env')).toEqual([])
     expect(probe('options.env.H')).toEqual(['H'])
   })

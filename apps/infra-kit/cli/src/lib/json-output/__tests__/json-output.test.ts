@@ -57,9 +57,11 @@ describe('json-output', () => {
       emit(undefined, (text) => {
         writes.push(text)
       })
+
       emit({}, (text) => {
         writes.push(text)
       })
+
       emit({ structuredContent: null }, (text) => {
         writes.push(text)
       })
@@ -86,6 +88,7 @@ describe('json-output', () => {
       for (const command of program.commands) {
         addJsonOption(command)
       }
+
       program.hook('preAction', (_thisCommand, actionCommand) => {
         jsonOutput.enabled = Boolean(actionCommand.optsWithGlobals().json)
         jsonOutput.command = 'group leaf'

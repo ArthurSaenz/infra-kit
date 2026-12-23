@@ -89,6 +89,7 @@ beforeEach(() => {
   vi.mocked(getInfraKitConfig).mockResolvedValue({
     envManagement: { provider: 'doppler', config: { name: 'my-project' } },
   } as never)
+
   vi.mocked(getProjectRoot).mockResolvedValue(repoRoot)
 
   // A spy, not a replacement: a real write would still reach the terminal AND be counted.

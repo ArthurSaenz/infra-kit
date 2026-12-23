@@ -35,6 +35,7 @@ class FakeStdio extends EventEmitter {
 
   write(chunk: unknown): boolean {
     this.chunks.push(String(chunk))
+
     queueMicrotask(() => {
       const error: NodeJS.ErrnoException = Object.assign(new Error(`write ${this.code}`), { code: this.code })
 
@@ -53,6 +54,7 @@ const asStream = (fake: FakeStdio): NodeJS.WriteStream => {
 const settle = async (): Promise<void> => {
   await Promise.resolve()
   await Promise.resolve()
+
   await new Promise((resolve) => {
     return setImmediate(resolve)
   })
@@ -214,6 +216,7 @@ describe('installTerminalLiveness', () => {
     handlerSocket.on('error', () => {
       // The handler's own (hypothetical) error handling — nothing to do with our stdio.
     })
+
     handlerSocket.write('a response nobody is listening for')
     await settle()
 

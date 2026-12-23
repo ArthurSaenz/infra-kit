@@ -55,6 +55,7 @@ const expectClosedBeforeMove = (fixture: ReleaseRenameFixture, handle: string): 
 
   expect(listOld, JSON.stringify(log)).toBeGreaterThanOrEqual(0)
   expect(close, JSON.stringify(log)).toBeGreaterThan(listOld)
+
   expect(
     fixture.orcaState().terminals.some((terminal) => {
       return terminal.handle === handle
@@ -93,6 +94,7 @@ describe('release rename: worktree move (AC 7)', () => {
           expect(create).toBeGreaterThan(close)
         } else {
           expect(create).toBe(-1)
+
           expect(run.json?.followUps).toContainEqual({
             label: 'open a Claude Code tab in Orca for the moved worktree',
             command: `orca terminal create --worktree path:${newPath} --command claude --focus`,

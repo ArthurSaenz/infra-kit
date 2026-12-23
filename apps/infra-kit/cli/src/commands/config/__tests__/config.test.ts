@@ -198,9 +198,11 @@ describe('configEdit', () => {
     const result = await configEdit()
 
     expect(fs.readFileSync(userProjectConfig, 'utf-8')).toBe('{}\n')
+
     expect(fs.readFileSync(path.join(userProjectDir, 'infra-kit.example.jsonc'), 'utf-8')).toBe(
       buildUserProjectExample(repoName),
     )
+
     expect(zx.calls).toEqual([['test-editor', userProjectConfig]])
     expect(result.structuredContent).toEqual({ path: userProjectConfig, editor: 'test-editor' })
   })

@@ -26,6 +26,7 @@ describe('devContextStore', () => {
     new DevContextStore(contextDir).write(app, 4010, 'main.shop-api.repo.localhost')
 
     expect(fs.readdirSync(contextDir)).toEqual(['shop.json'])
+
     expect(JSON.parse(fs.readFileSync(path.join(contextDir, 'shop.json'), 'utf-8'))).toMatchObject({
       package: 'shop-api',
       port: 4010,

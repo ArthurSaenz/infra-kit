@@ -42,11 +42,13 @@ describe('checkMergeDevResolutions', () => {
     const liveWorktree = path.join(repo, 'wt')
 
     await fs.mkdir(liveWorktree)
+
     await writeState('release-v1-2-0', {
       branch: 'release/v1.2.0',
       worktreePath: liveWorktree,
       createdAt: '2026-09-23T10:00:00Z',
     })
+
     await writeState('release-v1-3-0', {
       branch: 'release/v1.3.0',
       worktreePath: path.join(repo, 'gone'),

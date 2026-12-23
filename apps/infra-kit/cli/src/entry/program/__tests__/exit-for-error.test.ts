@@ -95,6 +95,7 @@ describe('exitForError — the entry/cli.ts catch', () => {
     const h = harness()
 
     expect(h.exitCodeFor(refusal)).toBe(2)
+
     expect(h.stdout).toEqual([
       `${JSON.stringify(
         {
@@ -108,6 +109,7 @@ describe('exitForError — the entry/cli.ts catch', () => {
         2,
       )}\n`,
     ])
+
     expect(h.stderr).toEqual([refusal.message])
   })
 

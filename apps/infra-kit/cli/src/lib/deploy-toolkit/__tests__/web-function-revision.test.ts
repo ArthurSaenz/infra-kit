@@ -85,6 +85,7 @@ describe('publishRevision', () => {
 
     expect(key).toMatch(/^web-dev\/abcdef123456-\d+\.zip$/)
     expect(calls[0]).toEqual(['s3', 'cp', '/work/web.zip', `s3://code-bucket/${key}`])
+
     expect(calls[1]).toEqual([
       's3api',
       'head-object',
@@ -117,6 +118,7 @@ describe('publishRevision', () => {
       '--output',
       'text',
     ])
+
     expect(calls[3]).toEqual([
       'lambda-web',
       'wait',
@@ -131,6 +133,7 @@ describe('publishRevision', () => {
       codeConfig: { s3Object: { bucket: 'code-bucket', key, versionId: 'v-7' } },
       runtimeConfig: { runtime: 'nodejs24.x' },
     })
+
     expect(JSON.parse(await fs.readFile(serviceFile, 'utf-8'))).toEqual(serviceConfig)
 
     for (const file of [buildFile, serviceFile]) {
@@ -174,6 +177,7 @@ describe('readEndpointRevision', () => {
       { revisionId: 'rev-0', weight: 90 },
       { revisionId: 'rev-x', weight: 10 },
     ])
+
     expect(calls[0]).toEqual([
       'lambda-web',
       'get-web-function-endpoint',
@@ -254,6 +258,7 @@ describe('probeRevision', () => {
         steps,
       ),
     ).rejects.toThrow('probe reports buildId old000000000, expected abcdef123456')
+
     expect(verifyRuns).toBe(0)
   })
 
@@ -273,6 +278,7 @@ describe('probeRevision', () => {
         steps,
       ),
     ).rejects.toThrow('probe the new revision failed after 3 attempts: catalog answered 500')
+
     expect(attempts).toEqual([1, 2, 3])
   })
 })

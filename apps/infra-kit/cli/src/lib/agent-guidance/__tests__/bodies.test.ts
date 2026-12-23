@@ -186,9 +186,11 @@ describe('buildRootBody', () => {
 
   it('documents the fix writer, the setup command and the per-package convention', () => {
     expect(rendered).toContain('`ik audit --fix`')
+
     expect(rendered).toContain(
       '`ik setup` — set up infra-kit on this machine: shell integration, the Claude Code skills plugin, and the external CLIs (brew, git, aws, gh, doppler, portless).',
     )
+
     expect(rendered).toContain('Every workspace package has its own CLAUDE.md with package-scoped rules')
   })
 
@@ -255,6 +257,7 @@ describe('buildRootBody', () => {
     expect(rendered).toContain(
       "Launch Claude Code at the repository root: the infra-kit plugin (the `/infra-kit:*` skills) and this repo's `.claude/settings.json` hooks load only from there. If the `/infra-kit:*` skills are absent, this is a subdirectory session — restart Claude Code at the root.",
     )
+
     expect(rendered).not.toMatch(/mcp__/)
   })
 
@@ -267,9 +270,11 @@ describe('buildRootBody', () => {
     expect(rendered).toContain('## Agents')
     expect(rendered).toContain('`infra-kit <command> --agent --json`')
     expect(rendered).toContain('The `/infra-kit:*` skills are the entry points')
+
     expect(rendered).toContain(
       'A confirm-gated command (`release create|remove|edit|rename|merge-dev|deploy-all|deploy-selected`, `release merge-dev --continue|--abort`, `feature create`, `worktrees add|remove|sync`, `vendor sync`) previews its plan',
     )
+
     expect(rendered).toContain('re-run the same argv with `--yes` to execute')
     expect(rendered).toContain('`env-load`, `env-clear` and `infra-kit setup` have no confirm step and run once')
     expect(rendered).toContain('`release deliver` is human-only and is refused under agent mode')
@@ -330,6 +335,7 @@ describe('buildDesignSkeleton', () => {
         return position !== -1
       }),
     ).toBe(true)
+
     expect(
       [...positions].sort((a, b) => {
         return a - b

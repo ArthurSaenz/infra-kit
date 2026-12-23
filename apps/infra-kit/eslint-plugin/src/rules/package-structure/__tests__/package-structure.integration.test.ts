@@ -132,6 +132,7 @@ describe('package-structure (real fs)', () => {
 
   it('lib-silent', () => {
     expect(messagesOf('packages/lib-y/src/anything/a.ts')).toEqual([])
+
     expect(messagesOf('packages/lib-y/src/anything/a.ts', { lib: { layers: ['core'] } })).toEqual([
       '`anything` is not an allowed `src/` layer for package type `lib` (allowed: core).',
     ])
@@ -139,6 +140,7 @@ describe('package-structure (real fs)', () => {
 
   it('mobile-silent', () => {
     expect(messagesOf('apps/other/mobile-app/src/anything/a.ts')).toEqual([])
+
     expect(messagesOf('apps/other/mobile-app/src/anything/a.ts', { mobile: { layers: ['app'] } })).toEqual([
       '`anything` is not an allowed `src/` layer for package type `mobile` (allowed: app).',
     ])
@@ -155,18 +157,22 @@ describe('package-structure (real fs)', () => {
     // `features/*`: every folder of `features/` is a unit; only the listed segments may sit in it.
     expect(messagesOf('apps/client/ui/src/features/user/containers/a.tsx')).toEqual([])
     expect(messagesOf('apps/client/ui/src/features/user/__stories__/a.stories.tsx')).toEqual([])
+
     expect(messagesOf('apps/client/ui/src/features/user/hooks/a.ts')[0]).toContain(
       '`hooks` is not an allowed segment of `features/user`',
     )
+
     // A unit's own files and anything deeper than its segments are not inspected.
     expect(messagesOf('apps/client/ui/src/features/user/index.ts')).toEqual([])
     expect(messagesOf('apps/client/ui/src/features/user/components/default/a.tsx')).toEqual([])
     // Backend domains hold only `__tests__` and `lib`.
     expect(messagesOf('apps/client/api/src/services/orders/__tests__/a.test.ts')).toEqual([])
     expect(messagesOf('apps/client/api/src/services/orders/lib/x.ts')).toEqual([])
+
     expect(messagesOf('apps/client/api/src/services/orders/fixtures/a.json.ts')[0]).toContain(
       '`fixtures` is not an allowed segment of `services/orders`',
     )
+
     // A flat `services/__tests__/` is a unit with files only, so it is silent here; `service-files` reports it.
     expect(messagesOf('apps/client/api/src/services/__tests__/a.test.ts')).toEqual([])
   })
@@ -179,6 +185,7 @@ describe('package-structure (real fs)', () => {
   it('backend-controller-layers', () => {
     expect(messagesOf('apps/client/api/src/controllers_server/a.ts')).toEqual([])
     expect(messagesOf('apps/client/api/src/controllers_lambda/a.ts')).toEqual([])
+
     expect(messagesOf('apps/client/api/src/controllers/a.ts')).toEqual([
       '`controllers` is not an allowed `src/` layer for package type `backend` (allowed: controllers_lambda, controllers_server, services, lib, config, __tests__). See /infra-kit:be-architect for the backend layout.',
     ])
@@ -224,6 +231,7 @@ describe('package-structure (real fs)', () => {
         return message.ruleId === null
       }),
     ).toEqual([])
+
     expect(messages[0]?.message).toContain('/infra-kit:be-architect')
     expect(messagesOf('apps/client/api/src/controllers_server/a.ts')).toEqual([])
   })

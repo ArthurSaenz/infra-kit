@@ -158,10 +158,12 @@ describe('release remove — agent input guards', () => {
     })
 
     expect(error).toBeInstanceOf(StructuredRefusalError)
+
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'argument_required',
       argument: 'version',
     })
+
     expect((error as Error).message).toContain('pass --version')
     // The retired wording blamed the missing TTY; the causes are listed instead.
     expect((error as Error).message).not.toContain('needs a TTY')
@@ -174,6 +176,7 @@ describe('release remove — agent input guards', () => {
     const result = await releaseRemove({ confirmedCommand: true, version: LABEL, moveIssuesTo: MOVE_TARGET_NAME })
 
     expect(result.structuredContent.jira).toBe('removed')
+
     // ONE field, BOTH parameters: mapping it to the fix links alone would lose the affects links
     // through the very field that exists to prevent data loss.
     expect(removeJiraVersion).toHaveBeenCalledWith(
@@ -209,11 +212,14 @@ describe('release remove — the Jira step under --agent', () => {
     const result = await releaseRemove({ confirmedCommand: true, version: LABEL })
 
     expect(removeJiraVersion).toHaveBeenCalledTimes(1)
+
     expect(removeJiraVersion).toHaveBeenCalledWith(
       expect.objectContaining({ versionId: JIRA_VERSION_ID }),
       expect.anything(),
     )
+
     expect(result.structuredContent.jira).toBe('removed')
+
     // Captured BEFORE the delete: after it the id is the only handle that survives.
     expect(result.structuredContent.jiraVersion).toEqual({
       id: JIRA_VERSION_ID,
@@ -289,6 +295,7 @@ describe('release remove — the count guard applies under --agent', () => {
     const result = await releaseRemove({ confirmedCommand: true, version: LABEL, moveIssuesTo: MOVE_TARGET_NAME })
 
     expect(result.structuredContent.jira).toBe('removed')
+
     expect(removeJiraVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         moveFixIssuesTo: moveTargetVersion().id,

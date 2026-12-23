@@ -10,12 +10,15 @@ const addOption = vi.fn()
 vi.mock('src/commands/release-deploy/gh-release-deploy-all', () => {
   return { ghReleaseDeployAll }
 })
+
 vi.mock('src/commands/release-deploy/gh-release-deploy-selected', () => {
   return { ghReleaseDeploySelected }
 })
+
 vi.mock('src/lib/logger', () => {
   return { logger: { warn, info: vi.fn(), error: vi.fn() } }
 })
+
 vi.mock('src/lib/command-echo', () => {
   return { commandEcho: { addOption, setInteractive: vi.fn(), print: vi.fn() } }
 })
@@ -38,6 +41,7 @@ describe('--from routing', () => {
       skipTerraform: true,
       confirmedCommand: true,
     })
+
     expect(localDeployAll).not.toHaveBeenCalled()
   })
 
@@ -61,6 +65,7 @@ describe('--from routing', () => {
       dryRun: true,
       printEnv: undefined,
     })
+
     expect(ghReleaseDeployAll).not.toHaveBeenCalled()
   })
 

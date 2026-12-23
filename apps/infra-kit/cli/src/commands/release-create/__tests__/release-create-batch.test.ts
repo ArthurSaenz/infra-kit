@@ -94,6 +94,7 @@ beforeEach(() => {
 describe('releaseCreate — batch behaviour around the per-entry guard', () => {
   beforeEach(() => {
     mocks.prepareGitForRelease.mockResolvedValue('a'.repeat(40))
+
     mocks.createSingleRelease.mockImplementation((args: { id: { raw: string } }) => {
       return Promise.resolve({
         version: args.id.raw,
@@ -265,10 +266,12 @@ describe('releaseCreate — headless under --agent, no releases', () => {
     const outcome = releaseCreate({ confirmedCommand: true })
 
     await expect(outcome).rejects.toBeInstanceOf(OperationError)
+
     await expect(outcome).rejects.toMatchObject({
       structuredContent: { status: 'argument_required', argument: 'release' },
       remediation: expect.stringContaining('--release'),
     })
+
     expect(vi.mocked(select)).not.toHaveBeenCalled()
     expect(setInteractive).not.toHaveBeenCalled()
     expect(mocks.prepareGitForRelease).not.toHaveBeenCalled()

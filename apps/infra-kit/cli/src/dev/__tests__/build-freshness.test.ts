@@ -137,6 +137,7 @@ describe('summarizeBuildErrors', () => {
       detail: "TS2322 Type 'number' is not assignable to type 'string'.",
       total: 2,
     })
+
     expect(formatBuildErrors('@pkg/lib-core', errors!)).toBe(
       `@pkg/lib-core has type errors: ${path.join('src', 'version.ts')} TS2322 Type 'number' is not assignable to type 'string'. (+1 more)`,
     )
@@ -276,6 +277,7 @@ describe('against a buildinfo written by the real tsc -b', () => {
     build(dir)
 
     expect(fs.existsSync(path.join(dir, 'dist', 'version.js'))).toBe(true)
+
     expect(formatBuildErrors('@pkg/lib-core', summarizeBuildErrors(read(dir), dir)!)).toBe(
       `@pkg/lib-core has type errors: ${path.join('src', 'version.ts')} TS2322 Type 'number' is not assignable to type 'string'.`,
     )

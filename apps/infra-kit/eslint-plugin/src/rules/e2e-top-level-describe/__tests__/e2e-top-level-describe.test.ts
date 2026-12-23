@@ -51,6 +51,7 @@ describe('e2e-top-level-describe', () => {
     expect(lint(source)).toEqual([
       "`test.describe('Cart Mutations')` is top-level describe number 2 in this spec; the limit is 1. Move it to its own spec file, or nest it inside `test.describe('Cart')`.",
     ])
+
     expect(lint(source, { max: 2 })).toEqual([])
   })
 
@@ -60,6 +61,7 @@ describe('e2e-top-level-describe', () => {
     expect(lint(source)).toEqual([
       "Test 'shows the total' sits at the top level of the spec. Wrap the spec’s tests in a `test.describe` named after the feature they cover.",
     ])
+
     expect(fix(source)).toBe(source)
   })
 
@@ -101,6 +103,7 @@ describe('e2e-top-level-describe', () => {
     expect(lint(source, { max: 2 })).toEqual([
       "`test.use` sits at the top level of the spec. Move it inside `test.describe('A')`: a spec holds one top-level describe, and its setup, hooks and tests live inside it.",
     ])
+
     expect(
       linter.verifyAndFix(source, configFor({ max: 2 }), { filename: workspace.fileIn('cart.spec.ts') }).output,
     ).toBe(source)

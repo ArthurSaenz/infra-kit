@@ -70,6 +70,7 @@ const install = (service?: string): { sink: DevLogSink; intercept: OutputInterce
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'intercept-'))
 
   sink = new DevLogSink(path.join(dir, 'run'))
+
   live = installOutputIntercept({
     sink,
     fallbackService: 'runner',

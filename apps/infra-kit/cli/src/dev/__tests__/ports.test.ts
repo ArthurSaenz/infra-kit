@@ -73,6 +73,7 @@ describe('findPortConflicts — duplicate detection', () => {
     ])
 
     expect(result.duplicatePorts).toEqual([3010])
+
     expect(result.conflictingApps).toEqual([
       { name: 'client', port: 3010 },
       { name: 'backoffice', port: 3010 },

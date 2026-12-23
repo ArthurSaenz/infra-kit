@@ -83,6 +83,7 @@ describe('waitAndSweepOldPath', () => {
     await expect(waitAndSweepOldPath({ oldPath, sleep: time.sleep, now: time.now })).rejects.toThrow(
       `a writer is still active in ${oldPath}`,
     )
+
     expect(time.elapsed()).toBeGreaterThanOrEqual(10_000)
   })
 

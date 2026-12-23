@@ -215,6 +215,7 @@ describe('release remove — released/archived guard (D2c) is independent of the
     // PR absent, so D3 cannot possibly be what refuses: a refactor that folded D2c into the
     // MERGED-PR check would let this through.
     vi.mocked(fetchPRByHead).mockResolvedValue(null)
+
     vi.mocked(findVersionByName).mockImplementation(
       findVersionByNameFake([jiraVersion({ released: true }), moveTargetVersion()]),
     )
@@ -231,6 +232,7 @@ describe('release remove — released/archived guard (D2c) is independent of the
 
   it('refuses an archived fix version on the same guard', async () => {
     vi.mocked(fetchPRByHead).mockResolvedValue(null)
+
     vi.mocked(findVersionByName).mockImplementation(
       findVersionByNameFake([jiraVersion({ archived: true }), moveTargetVersion()]),
     )

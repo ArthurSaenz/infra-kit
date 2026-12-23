@@ -21,6 +21,7 @@ const record = (overrides: Partial<AutoSetupRecord> = {}): AutoSetupRecord => {
 describe('checkAutoSetup', () => {
   it('skips before the first pass and while a pass for this version is still owed', () => {
     expect(checkAutoSetup(null, '0.19.0').status).toBe('skip')
+
     expect(checkAutoSetup(record({ version: '0.18.1' }), '0.19.0')).toMatchObject({
       status: 'skip',
       message: 'last ran for 0.18.1; runs for 0.19.0 after the next background update check',

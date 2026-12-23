@@ -159,6 +159,7 @@ describe('no recipe escapes both the static and the detection conjuncts', () => 
     // A sweep that silently enumerated nothing would pass forever, and one that happened to collect
     // only plain manager calls would never reach the branch this is about.
     expect(everyRecipe.length).toBeGreaterThan(DEPENDENCY_IDS.length)
+
     expect(
       everyRecipe.filter((recipe) => {
         return recipe.fetchesNetworkScript

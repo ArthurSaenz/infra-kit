@@ -40,9 +40,11 @@ export const atlasRequest = (
         let body = ''
 
         res.setEncoding('utf-8')
+
         res.on('data', (chunk: string) => {
           body += chunk
         })
+
         res.on('end', () => {
           resolve({ status: res.statusCode ?? 0, headers: res.headers, rawHeaders: res.rawHeaders, body })
         })

@@ -162,6 +162,7 @@ describe('an init step row takes the worst status among its entries', () => {
         return row.name
       }),
     ).toEqual(INIT_STEPS)
+
     expect(rows?.[1]).toEqual({ name: 'zshenv', status: 'skipped', message: 'did not run' })
   })
 })
@@ -204,6 +205,7 @@ describe('notes are chosen by mapped status, never by pino level', () => {
 
   it('uses a single summarised entry’s own text, and a fixed message when only notes remain', () => {
     expect(initRow([entry({ message: 'Wrote CLAUDE.md' })])?.message).toBe('Wrote CLAUDE.md')
+
     expect(initRow([entry({ outcome: 'warned', message: 'careful' })])).toEqual({
       name: 'guidance',
       status: 'warn',

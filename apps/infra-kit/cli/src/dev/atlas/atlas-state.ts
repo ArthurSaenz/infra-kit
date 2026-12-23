@@ -96,6 +96,7 @@ export class AtlasRuntime {
   constructor(options: AtlasRuntimeOptions) {
     this.options = options
     this.opener = options.opener ?? createAtlasOpener()
+
     this.booting = new Set(
       options.planned.map((app) => {
         return app.packageName

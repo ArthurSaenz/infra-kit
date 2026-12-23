@@ -646,6 +646,7 @@ describe('readLocalSet (dev-context fragment directory merge)', () => {
       'client-api.json',
       JSON.stringify({ package: 'client-api', port: 3110, pid: livePid, writtenAt: 1 }),
     )
+
     writeFragment(dir, 'media.json', JSON.stringify({ package: 'media', port: 3111, pid: livePid, writtenAt: 2 }))
 
     const localSet = readLocalSet(root)
@@ -666,6 +667,7 @@ describe('readLocalSet (dev-context fragment directory merge)', () => {
       'client-api.json',
       JSON.stringify({ package: 'client-api', port: 3110, pid: livePid, writtenAt: 1 }),
     )
+
     // Truncated / invalid JSON — must not collapse the whole set.
     writeFragment(dir, 'media.json', '{ "package": "media", "port":')
 
@@ -769,6 +771,7 @@ describe('infraKitDev (config loading)', () => {
     process.env.INFRA_KIT_UI_PORTS = JSON.stringify({
       'my-ui': { port: 5200, alias: '2-4.my-ui.localhost' },
     })
+
     const result = await infraKitDev({ cwd: dir })
 
     expect(result.port).toBe(5200)
@@ -1021,6 +1024,7 @@ describe('infraKitDev (config loading)', () => {
       const dir = path.join(pkg, '.infra-kit', 'dev-context')
 
       fs.mkdirSync(dir, { recursive: true })
+
       fs.writeFileSync(
         path.join(dir, 'backend-api.json'),
         JSON.stringify({
@@ -1075,6 +1079,7 @@ describe('infraKitDev (config loading)', () => {
       const dir = path.join(pkg, '.infra-kit', 'dev-context')
 
       fs.mkdirSync(dir, { recursive: true })
+
       // A lenient fragment can omit `alias`; there is no longer a direct-port branch, so a `local` route
       // still resolves to the template host using the fragment's recorded release.
       fs.writeFileSync(

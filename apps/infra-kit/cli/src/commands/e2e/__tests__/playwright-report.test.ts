@@ -14,6 +14,7 @@ describe('summarizePlaywrightReport', () => {
     const report = summarizePlaywrightReport(fixture())
 
     expect(report?.summary).toEqual({ expected: 1, unexpected: 1, flaky: 1, skipped: 1, repeatFlaky: 0 })
+
     expect(report?.failures).toEqual([
       {
         title: 'Checkout › rejects an expired coupon without changing the total',
@@ -88,6 +89,7 @@ describe('summarizePlaywrightReport', () => {
     const report = summarizePlaywrightReport(raw)
 
     expect(report?.summary.repeatFlaky).toBe(1)
+
     expect(
       report?.failures.map(({ title, status, runs, failedRuns }) => {
         return { title, status, runs, failedRuns }

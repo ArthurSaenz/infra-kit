@@ -144,6 +144,7 @@ describe('watchDevContext', () => {
     const fragment = repo.writeFragment('client-api', LOCAL_ORIGIN)
 
     server.emit('change', fragment)
+
     await new Promise((resolve) => {
       return setTimeout(resolve, 500)
     })
@@ -208,6 +209,7 @@ describe('watchDevContext', () => {
       configFile,
       fs.readFileSync(configFile, 'utf-8').replace('dev: {', "dev: {\n    env: { unset: ['IK_TEST_DEV_ENV'] },"),
     )
+
     server.emit('change', configFile)
 
     await vi.waitFor(() => {

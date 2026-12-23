@@ -440,6 +440,7 @@ describe('awaitPostRunKey suspend', () => {
     queueMicrotask(() => {
       rec.clock.tick = 1
     })
+
     h.stdin.press([0x1a])
 
     const block = rec.ops.slice(mark)
@@ -459,6 +460,7 @@ describe('awaitPostRunKey suspend', () => {
       'attach',
       'hint:fresh-row',
     ])
+
     expect(
       block.map((entry) => {
         return entry.tick

@@ -183,6 +183,7 @@ describe('runOrcaDevServer', () => {
     await expect(runOrcaDevServer({ include: null, watch: true })).resolves.toEqual({
       fallback: 'no API apps to open a pane for (panes are backend-only)',
     })
+
     expect(orcaCli.calls).toEqual([])
   })
 
@@ -194,6 +195,7 @@ describe('runOrcaDevServer', () => {
     await expect(runOrcaDevServer({ include: null, watch: true })).resolves.toEqual({
       fallback: 'Orca is not installed',
     })
+
     expect(orcaCli.calls).toEqual([STATUS_ARGV])
   })
 
@@ -203,6 +205,7 @@ describe('runOrcaDevServer', () => {
     await expect(runOrcaDevServer({ include: null, watch: true })).resolves.toEqual({
       fallback: 'Orca is not running',
     })
+
     expect(orcaCli.calls).toEqual([STATUS_ARGV])
   })
 
@@ -212,6 +215,7 @@ describe('runOrcaDevServer', () => {
     await expect(runOrcaDevServer({ include: null, watch: true })).resolves.toEqual({
       fallback: 'repo is not registered in Orca — run `infra-kit worktrees add` once, it offers to register it',
     })
+
     expect(orcaCli.calls).toEqual([STATUS_ARGV, REPO_LIST_ARGV])
   })
 
@@ -221,6 +225,7 @@ describe('runOrcaDevServer', () => {
     await expect(runOrcaDevServer({ include: null, watch: true })).resolves.toEqual({
       fallback: `this worktree is hidden in Orca's sidebar — open Orca → repo → "hidden worktrees" → Show`,
     })
+
     expect(orcaCli.calls).toEqual([STATUS_ARGV, REPO_LIST_ARGV, WORKTREE_LIST_ARGV])
   })
 
@@ -270,6 +275,7 @@ describe('runOrcaDevServer', () => {
 
   it('shutdown falls back to closing each recorded handle when the --tab close refuses', async () => {
     mocks.apps = [app('client'), app('backoffice'), app('multivendor')]
+
     orcaCli.respond = happyRoutes({
       'terminal close': (argv) => {
         return argv.includes('--tab') ? fail('runtime_error', 'tab close refused') : ok({ close: {} })
@@ -298,6 +304,7 @@ describe('runOrcaDevServer', () => {
       splitArgv('h0', 'horizontal', CMD('backoffice')),
       ['terminal', 'close', '--terminal', 'h0', '--tab'],
     ])
+
     expect(mocks.registerSignalShutdown).not.toHaveBeenCalled()
   })
 })

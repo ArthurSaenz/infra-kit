@@ -51,6 +51,7 @@ describe('the two bootstrap recipes are refused on the STATIC conjuncts alone', 
     const verdict = assessRecipe(specFor('brew').bootstrapInstall, fresh(EVERYTHING))
 
     expect(verdict.executable).toBe(false)
+
     expect(verdict.executable === false && verdict.reasons).toEqual(
       expect.arrayContaining(['needs-sudo', 'fetches-network-script']),
     )

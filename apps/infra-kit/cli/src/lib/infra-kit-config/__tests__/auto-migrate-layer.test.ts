@@ -140,6 +140,7 @@ describe('getInfraKitConfig — auto-migration of a refused layer', () => {
     expect(cfg).not.toHaveProperty(key)
     expect(await readJson(mainPath)).toEqual(VALID)
     expect(warnSpy).toHaveBeenCalledTimes(1)
+
     expect(warnSpy.mock.calls[0]?.[0]).toMatch(
       new RegExp(`^Migrated ~/infra-kit\\.json: removed the unused "${key}" key`),
     )
@@ -158,6 +159,7 @@ describe('getInfraKitConfig — auto-migration of a refused layer', () => {
       kind: 'migrated',
       data: { mcp: { grafana: { command: 'g', env: ['TOKEN'], args: [], unset: [] } } },
     })
+
     // The file gets the delete-only result, never the defaulted one.
     expect(await readJson(mainPath)).toEqual({ ...VALID, mcp: { grafana: { command: 'g', env: ['TOKEN'] } } })
   })
@@ -239,6 +241,7 @@ describe("getInfraKitConfig — no write, today's error", () => {
     vi.mocked(writeMigratedConfigFile).mockRejectedValueOnce(
       Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
     )
+
     const raw = await writeJson(mainPath, { ...VALID, environments: ['dev'] })
 
     await expect(getInfraKitConfig()).rejects.toThrow(strictMessage('infra-kit.json', mainPath))

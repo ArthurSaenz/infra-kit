@@ -237,12 +237,15 @@ export const defaultIsListening: IsListening = (port) => {
     }
 
     socket.setTimeout(PROBE_TIMEOUT_MS)
+
     socket.once('connect', () => {
       finish(true)
     })
+
     socket.once('timeout', () => {
       finish(false)
     })
+
     socket.once('error', () => {
       finish(false)
     })
@@ -290,10 +293,12 @@ export const defaultIsProxyServing: IsProxyServing = (port, tls) => {
     req.on('error', () => {
       resolve(false)
     })
+
     req.on('timeout', () => {
       req.destroy()
       resolve(false)
     })
+
     req.end()
   })
 }
@@ -302,6 +307,7 @@ const defaultRun: PortlessRun = async (args, { timeoutMs }) => {
   const bin = portlessBin()
 
   if (bin == null) throw new Error('portless is not installed (not resolvable from node_modules)')
+
   await execFileAsync(process.execPath, [bin, ...args], {
     signal: AbortSignal.timeout(timeoutMs),
     encoding: 'utf-8',
@@ -411,10 +417,12 @@ export const handshakeChainsToCa = (port: number, servername: string): Promise<H
     })
 
     socket.setTimeout(PROBE_TIMEOUT_MS)
+
     socket.once('timeout', () => {
       socket.destroy()
       resolve({ ok: false, code: 'ETIMEDOUT' })
     })
+
     socket.once('error', (err: NodeJS.ErrnoException) => {
       socket.destroy()
       resolve({ ok: false, code: err.code ?? 'UNKNOWN' })

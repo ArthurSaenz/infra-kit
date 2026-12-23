@@ -86,6 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   commandEcho.reset()
   vi.mocked(assertManagementContext).mockResolvedValue(undefined)
+
   vi.mocked(fetchOpenPRsByHead).mockResolvedValue([
     { number: 42, state: 'OPEN', title: 'Release v1.2.5', baseRefName: 'dev', headRefName: 'release/v1.2.5' },
   ])

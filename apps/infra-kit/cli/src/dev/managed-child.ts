@@ -514,6 +514,7 @@ export function superviseChild(
       }),
       REAP_TIMEOUT_MS,
     )
+
     registry.delete(getGroups)
   }
 
@@ -568,6 +569,7 @@ export function superviseChild(
   sampler = setInterval(() => {
     void sample()
   }, SAMPLE_INTERVAL_MS)
+
   // The timer must never be the reason the process stays alive — it outlives nothing.
   sampler.unref()
 
@@ -596,6 +598,7 @@ export function superviseChild(
 
     reportUnexpected(`exited unexpectedly (code=${code ?? 'null'}, signal=${signal ?? 'null'})`)
   })
+
   child.on('error', (error: Error) => {
     reportUnexpected(`failed to spawn: ${error.message}`)
   })
