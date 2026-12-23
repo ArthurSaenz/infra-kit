@@ -69,7 +69,7 @@ const writeApp = async (root: string) => {
   )
 }
 
-describe('deployBackendWebFunction against real binaries', () => {
+describe('deployWebFunction against real binaries', () => {
   it('runs the chain through spawn/execFile with real esbuild and zip, logging no secret', async () => {
     const root = path.join(work, 'repo')
     const bin = path.join(work, 'bin')
@@ -96,7 +96,7 @@ describe('deployBackendWebFunction against real binaries', () => {
       },
     })
 
-    await toolkit.deployBackendWebFunction({
+    await toolkit.deployWebFunction({
       stage: 'dev',
       functionName: 'web-dev',
       bucket: 'code-bucket',

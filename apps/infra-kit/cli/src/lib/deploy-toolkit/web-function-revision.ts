@@ -2,7 +2,7 @@ import type { DeployRetryOptions, DeployToolkit, WebFunctionProbe } from '@slip-
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-// The internal steps of deployBackendWebFunction. Exported for its tests only: never on DeployToolkit,
+// The internal steps of deployWebFunction. Exported for its tests only: never on DeployToolkit,
 // never from deploy-toolkit/index.ts, so no deploy.ts can re-grow its own chain from them.
 
 const FULL_WEIGHT = 100

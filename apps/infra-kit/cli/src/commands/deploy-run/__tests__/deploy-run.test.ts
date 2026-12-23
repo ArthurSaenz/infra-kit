@@ -71,10 +71,10 @@ describe('deployRun', () => {
   it('runs the manifest deploy against the app it sits in; its type-only import is erased at load', async () => {
     await setUp(`import type { DeployScript } from '@slip-stream-kit/config'
 
-export default (async ({ ssm, deployBackendApi }) => {
+export default (async ({ ssm, deployLambdas }) => {
   const { '/hulyo/environment': stage } = await ssm(['/hulyo/environment'])
 
-  await deployBackendApi({ stage: stage! })
+  await deployLambdas({ stage: stage! })
 }) satisfies DeployScript
 `)
 

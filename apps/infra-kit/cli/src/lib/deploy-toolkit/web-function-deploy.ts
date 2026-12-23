@@ -1,9 +1,9 @@
 import type {
-  DeployBackendWebFunctionOptions,
   DeployHook,
   DeployHookContext,
   DeployRunOptions,
   DeployToolkit,
+  DeployWebFunctionOptions,
 } from '@slip-stream-kit/config'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -48,9 +48,7 @@ const rollbackCommand = (functionName: string, endpointName: string, previous: R
  * The composed Web Function deploy: preflight, install and build, preDeploy, bundle and zip, a new revision,
  * probe first, the public endpoint only after the probe passes.
  */
-export const createDeployBackendWebFunction = (
-  input: WebFunctionDeployInput,
-): DeployToolkit['deployBackendWebFunction'] => {
+export const createDeployWebFunction = (input: WebFunctionDeployInput): DeployToolkit['deployWebFunction'] => {
   const { root, scriptDir, env, deps, command, aws, capture, retry, hookContext, runHook } = input
   const bundle = deps.bundle ?? bundleWebFunction
 
@@ -80,7 +78,7 @@ export const createDeployBackendWebFunction = (
     }
   }
 
-  const build = async (options: DeployBackendWebFunctionOptions, app: string, buildId: string) => {
+  const build = async (options: DeployWebFunctionOptions, app: string, buildId: string) => {
     const buildEnv = { ...env, BUILD_ID: buildId, ...options.buildEnv }
 
     await command('Install dependencies', 'pnpm', ['install', '--frozen-lockfile'], { env: buildEnv })
@@ -111,12 +109,7 @@ export const createDeployBackendWebFunction = (
     return zipFile
   }
 
-  const probeOrStop = async (
-    options: DeployBackendWebFunctionOptions,
-    revisionId: string,
-    buildId: string,
-    dir: string,
-  ) => {
+  const probeOrStop = async (options: DeployWebFunctionOptions, revisionId: string, buildId: string, dir: string) => {
     const { functionName, publicEndpoint, probeEndpoint = DEFAULT_PROBE_ENDPOINT } = options
 
     try {
@@ -139,7 +132,7 @@ export const createDeployBackendWebFunction = (
     }
   }
 
-  const routePublic = async (options: DeployBackendWebFunctionOptions, revisionId: string) => {
+  const routePublic = async (options: DeployWebFunctionOptions, revisionId: string) => {
     const { functionName, publicEndpoint: endpointName } = options
     const previous = await readEndpointRevision({ functionName, endpointName }, steps)
 

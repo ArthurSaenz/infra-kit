@@ -1,4 +1,4 @@
-import type { DeployBackendWebFunctionOptions } from '@slip-stream-kit/config'
+import type { DeployWebFunctionOptions } from '@slip-stream-kit/config'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -112,7 +112,7 @@ const fake = (options: Options = {}) => {
   return { toolkit, steps, logs, curlConfigs }
 }
 
-const OPTIONS: DeployBackendWebFunctionOptions = {
+const OPTIONS: DeployWebFunctionOptions = {
   stage: 'dev',
   functionName: 'web-dev',
   bucket: 'code-bucket',
@@ -138,11 +138,11 @@ const publicRoutes = (steps: string[]) => {
   })
 }
 
-describe('deployBackendWebFunction', () => {
+describe('deployWebFunction', () => {
   it('runs preflight, build, preDeploy, bundle, zip, publish, probe route, health, read public, public route in order', async () => {
     const { toolkit, steps } = fake()
 
-    await toolkit.deployBackendWebFunction({
+    await toolkit.deployWebFunction({
       ...OPTIONS,
       preDeploy: () => {
         steps.push('preDeploy')
@@ -193,7 +193,7 @@ describe('deployBackendWebFunction', () => {
   it('stops before the public endpoint when the buildId never matches, naming the revision', async () => {
     const { toolkit, steps } = fake({ health: '{"buildId":"old000000000"}\n200' })
 
-    await expect(toolkit.deployBackendWebFunction(OPTIONS)).rejects.toThrow(
+    await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       'Web Function web-dev: revision rev-new failed its health check; endpoint public was NOT changed. Endpoint probe still points at rev-new.',
     )
     expect(publicRoutes(steps)).toEqual([])
@@ -208,7 +208,7 @@ describe('deployBackendWebFunction', () => {
   it('stops before the public endpoint when verify throws', async () => {
     const { toolkit, steps } = fake()
 
-    const failure = toolkit.deployBackendWebFunction({
+    const failure = toolkit.deployWebFunction({
       ...OPTIONS,
       verify: () => {
         return Promise.reject(new Error('catalog answered 500'))
@@ -223,7 +223,7 @@ describe('deployBackendWebFunction', () => {
   it('prints the rollback command with the old revision when routing the public endpoint fails', async () => {
     const { toolkit, logs } = fake({ publicRouteFails: true })
 
-    await expect(toolkit.deployBackendWebFunction(OPTIONS)).rejects.toThrow(
+    await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       `aws lambda-web update-web-function-endpoint --function-name web-dev --endpoint-name public --revision-weights '[{"revisionId":"rev-old","weight":100}]'`,
     )
     expect(logs).toContain('public endpoint public currently serves rev-old')
@@ -244,8 +244,8 @@ describe('deployBackendWebFunction', () => {
       },
     }
 
-    await fake({ deps: captureServiceConfig }).toolkit.deployBackendWebFunction(OPTIONS)
-    await fake({ deps: captureServiceConfig }).toolkit.deployBackendWebFunction({
+    await fake({ deps: captureServiceConfig }).toolkit.deployWebFunction(OPTIONS)
+    await fake({ deps: captureServiceConfig }).toolkit.deployWebFunction({
       ...OPTIONS,
       environment: { NODE_OPTIONS: '--max-old-space-size=512' },
     })
@@ -265,7 +265,7 @@ describe('deployBackendWebFunction', () => {
     const { toolkit } = fake()
     const contexts: { outDir: string; appDir: string; stage: string }[] = []
 
-    await toolkit.deployBackendWebFunction({
+    await toolkit.deployWebFunction({
       ...OPTIONS,
       preDeploy: ({ outDir, appDir, stage }) => {
         contexts.push({ outDir, appDir, stage })
@@ -278,7 +278,7 @@ describe('deployBackendWebFunction', () => {
   it('signs with the environment keys through a 0600 curl config', async () => {
     const { toolkit, steps, curlConfigs } = fake()
 
-    await toolkit.deployBackendWebFunction(OPTIONS)
+    await toolkit.deployWebFunction(OPTIONS)
 
     expect(indexOf(steps, 'aws configure export-credentials')).toBe(-1)
     expect(curlConfigs).toEqual([{ content: `user = "${ACCESS_KEY}:${SECRET_KEY}"\n`, mode: 0o600 }])
@@ -287,7 +287,7 @@ describe('deployBackendWebFunction', () => {
   it('exports the profile credentials when the environment has no keys', async () => {
     const { toolkit, steps, curlConfigs } = fake({ env: { PATH: '/bin' } })
 
-    await toolkit.deployBackendWebFunction(OPTIONS)
+    await toolkit.deployWebFunction(OPTIONS)
 
     expect(indexOf(steps, 'aws configure export-credentials --format process')).toBeGreaterThan(-1)
     expect(curlConfigs[0]!.content).toBe(
@@ -299,8 +299,8 @@ describe('deployBackendWebFunction', () => {
     const success = fake({ env: { ...KEYS_ENV, AWS_SESSION_TOKEN: SESSION_TOKEN } })
     const exported = fake({ env: { PATH: '/bin' }, health: '{"buildId":"old000000000"}\n200' })
 
-    await success.toolkit.deployBackendWebFunction(OPTIONS)
-    await exported.toolkit.deployBackendWebFunction(OPTIONS).catch(() => {})
+    await success.toolkit.deployWebFunction(OPTIONS)
+    await exported.toolkit.deployWebFunction(OPTIONS).catch(() => {})
 
     const logged = [...success.logs, ...exported.logs].join('\n')
 
@@ -324,7 +324,7 @@ describe('deployBackendWebFunction', () => {
       health: '{"buildId":"old000000000"}\n200',
     })
 
-    await expect(toolkit.deployBackendWebFunction(OPTIONS)).rejects.toThrow('was NOT changed')
+    await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow('was NOT changed')
     await expect(fs.access(configDir)).rejects.toThrow()
   })
 
@@ -344,7 +344,7 @@ describe('deployBackendWebFunction', () => {
       },
     })
 
-    await expect(toolkit.deployBackendWebFunction(OPTIONS)).rejects.toThrow(
+    await expect(toolkit.deployWebFunction(OPTIONS)).rejects.toThrow(
       /Web Function web-dev: preflight failed \(update the AWS CLI.*Invalid choice: 'lambda-web'/,
     )
     expect(steps).toEqual(['aws lambda-web get-web-function --function-name web-dev'])

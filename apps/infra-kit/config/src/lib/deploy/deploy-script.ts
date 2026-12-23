@@ -10,10 +10,10 @@
  * @example
  * import type { DeployScript } from '@slip-stream-kit/config'
  *
- * export default (async ({ ssm, deployBackendApi }) => {
+ * export default (async ({ ssm, deployLambdas }) => {
  *   const { '/hulyo/environment': stage } = await ssm(['/hulyo/environment'])
  *
- *   await deployBackendApi({ stage: stage! }) // the app the script sits in
+ *   await deployLambdas({ stage: stage! }) // the app the script sits in
  * }) satisfies DeployScript
  */
 export type DeployScript = (toolkit: DeployToolkit) => Promise<void>
@@ -61,7 +61,7 @@ export interface DeployBuildOptions {
   buildEnv?: Record<string, string>
 }
 
-export interface DeployBackendApiOptions {
+export interface DeployLambdasOptions {
   stage: string
   /** Turbo workspace name, e.g. `backend-api`. Default: the script's app (its package.json name). */
   app?: string
@@ -84,7 +84,7 @@ export interface WebFunctionProbe {
 }
 
 // Only the composed function is public: exported steps would let each deploy.ts re-grow its own chain.
-export interface DeployBackendWebFunctionOptions {
+export interface DeployWebFunctionOptions {
   stage: string
   /** Turbo workspace name. Default: the script's app (its package.json name). */
   app?: string
@@ -119,7 +119,7 @@ export interface DeployBackendWebFunctionOptions {
   probeRetry?: DeployRetryOptions
 }
 
-export interface DeployFrontendUiOptions {
+export interface DeployStaticSiteOptions {
   stage: string
   /** Turbo workspace name, e.g. `website-ui`. Default: the script's app (its package.json name). */
   app?: string
@@ -186,15 +186,15 @@ export interface DeployToolkit {
   skip: (reason: string) => never
   /** Prunes the monorepo to `app` in `<root>/out`, installs and builds it; resolves to that directory. */
   pruneAndBuild: (app: string, options: DeployBuildOptions) => Promise<string>
-  /** Serverless deploy, then the REST API redeploy, with optional hooks around it. */
-  deployBackendApi: (options: DeployBackendApiOptions) => Promise<void>
+  /** Every Lambda of one `serverless.yml` service, then the REST API redeploy, with optional hooks around it. */
+  deployLambdas: (options: DeployLambdasOptions) => Promise<void>
   /**
-   * Lambda Web Function: build, bundle, new revision, route `probe`, health-check its `buildId`, then route the
-   * public endpoint. A failed check leaves the public endpoint unchanged.
+   * One Lambda that runs a web server: build, bundle, new revision, route `probe`, health-check its `buildId`,
+   * then route the public endpoint. A failed check leaves the public endpoint unchanged.
    */
-  deployBackendWebFunction: (options: DeployBackendWebFunctionOptions) => Promise<void>
+  deployWebFunction: (options: DeployWebFunctionOptions) => Promise<void>
   /** Build, `aws s3 sync`, CloudFront invalidation, optional post-deploy hook. */
-  deployFrontendUi: (options: DeployFrontendUiOptions) => Promise<void>
+  deployStaticSite: (options: DeployStaticSiteOptions) => Promise<void>
   /** Synchronous `aws lambda invoke`s, failing on the handler's error, not only the CLI's exit code. */
   invokeLambdas: (options: DeployInvokeLambdasOptions) => Promise<void>
   /**

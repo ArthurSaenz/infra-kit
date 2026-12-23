@@ -251,12 +251,12 @@ describe('invokeLambdas', () => {
   })
 })
 
-describe('deployBackendApi', () => {
+describe('deployLambdas', () => {
   it('runs the deploy-utils.sh steps in order, hooks around serverless, then redeploys the REST API', async () => {
     const { toolkit, calls } = fake()
     const seen: string[] = []
 
-    await toolkit.deployBackendApi({
+    await toolkit.deployLambdas({
       stage: 'arthur',
       app: 'backend-api',
       appPath: 'apps/api',
@@ -298,7 +298,7 @@ describe('deployBackendApi', () => {
       },
     })
 
-    await toolkit.deployBackendApi({ stage: 'dev', app: 'backend-api', appPath: 'apps/api', restApiId: 'id' })
+    await toolkit.deployLambdas({ stage: 'dev', app: 'backend-api', appPath: 'apps/api', restApiId: 'id' })
 
     expect(
       base.calls.filter((call) => {
@@ -311,7 +311,7 @@ describe('deployBackendApi', () => {
   it('skips the REST API deployment without an id, and stops when a pre-deploy hook fails', async () => {
     const { toolkit, calls } = fake()
 
-    await toolkit.deployBackendApi({ stage: 'dev', app: 'cron', appPath: 'apps/api' })
+    await toolkit.deployLambdas({ stage: 'dev', app: 'cron', appPath: 'apps/api' })
 
     expect(
       calls.some((call) => {
@@ -319,7 +319,7 @@ describe('deployBackendApi', () => {
       }),
     ).toBe(false)
     await expect(
-      toolkit.deployBackendApi({
+      toolkit.deployLambdas({
         stage: 'dev',
         app: 'cron',
         appPath: 'apps/api',
@@ -331,11 +331,11 @@ describe('deployBackendApi', () => {
   })
 })
 
-describe('deployFrontendUi', () => {
+describe('deployStaticSite', () => {
   it('builds a pruned copy and syncs from it when prune is true', async () => {
     const { toolkit, calls } = fake()
 
-    await toolkit.deployFrontendUi({
+    await toolkit.deployStaticSite({
       stage: 'dev',
       app: 'website-ui',
       appPath: 'apps/api',
@@ -359,7 +359,7 @@ describe('deployFrontendUi', () => {
   it('builds on the full checkout and syncs from the app in place by default', async () => {
     const { toolkit, calls } = fake()
 
-    await toolkit.deployFrontendUi({
+    await toolkit.deployStaticSite({
       stage: 'dev',
       app: '@pkg/docs',
       appPath: 'packages/docs',
@@ -384,7 +384,7 @@ describe('deployFrontendUi', () => {
     const { toolkit } = fake()
     const seen: { outDir: string; appDir: string }[] = []
 
-    await toolkit.deployFrontendUi({
+    await toolkit.deployStaticSite({
       stage: 'dev',
       app: '@pkg/docs',
       appPath: 'packages/docs',
@@ -405,7 +405,7 @@ describe('build options', () => {
   it('builds the given task with the given env, and the deploy keeps that env as the .sh exports did', async () => {
     const { toolkit, calls } = fake()
 
-    await toolkit.deployFrontendUi({
+    await toolkit.deployStaticSite({
       stage: 'dev',
       app: 'website-ui',
       appPath: 'apps/api',

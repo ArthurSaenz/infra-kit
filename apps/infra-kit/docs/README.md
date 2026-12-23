@@ -106,7 +106,7 @@ server is required at runtime. The static assets (SPA shell + prerendered pages)
 `<out>/public`, with `index.html` copied from `_shell.html`.
 
 The engine holds no deploy code. The caller's `packages/docs/deploy.ts` is the repo's `docs-fe`
-deploy, run by `infra-kit deploy-run docs-fe`. It calls `deployFrontendUi` from the infra-kit
+deploy, run by `infra-kit deploy-run docs-fe`. It calls `deployStaticSite` from the infra-kit
 deploy toolkit, which builds on the full checkout. Never pass `prune: true` here: the pages live all
 over the monorepo, and a `turbo prune` output keeps only the caller's dependency graph and builds an
 empty site. It builds `@pkg/docs`, syncs `packages/docs/.output/public` to the

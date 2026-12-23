@@ -13,18 +13,18 @@ export { defineDeployConfig } from '../lib/deploy/deploy-config-schema'
 export type { DeployConfig, DeployService } from '../lib/deploy/deploy-config-schema'
 // Deploy script authoring (`devops/scripts/deploy-<service>.ts`, run by `infra-kit deploy-run`).
 export type {
-  DeployBackendApiOptions,
-  DeployBackendWebFunctionOptions,
   DeployBuildOptions,
-  DeployFrontendUiOptions,
   DeployHook,
   DeployHookContext,
   DeployInvokeLambdasOptions,
   DeployLambdaInvocation,
+  DeployLambdasOptions,
   DeployRetryOptions,
   DeployRunOptions,
   DeployScript,
+  DeployStaticSiteOptions,
   DeployToolkit,
+  DeployWebFunctionOptions,
   WebFunctionProbe,
 } from '../lib/deploy/deploy-script'
 export { defineConfig } from '../lib/package-config/package-config'

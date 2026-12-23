@@ -1,12 +1,12 @@
 import type {
-  DeployBackendApiOptions,
   DeployBuildOptions,
-  DeployFrontendUiOptions,
   DeployHook,
   DeployHookContext,
   DeployLambdaInvocation,
+  DeployLambdasOptions,
   DeployRetryOptions,
   DeployRunOptions,
+  DeployStaticSiteOptions,
   DeployToolkit,
 } from '@slip-stream-kit/config'
 import { execFile, spawn } from 'node:child_process'
@@ -18,7 +18,7 @@ import { promisify } from 'node:util'
 
 import { importFromApp } from './import-from-app'
 import { bundleWebFunction } from './web-function-bundle'
-import { createDeployBackendWebFunction } from './web-function-deploy'
+import { createDeployWebFunction } from './web-function-deploy'
 
 const execFileAsync = promisify(execFile)
 
@@ -359,7 +359,7 @@ export const createDeployToolkit = ({
     deps.log(`${label} hooks completed successfully`)
   }
 
-  const deployBackendApi: DeployToolkit['deployBackendApi'] = async (options: DeployBackendApiOptions) => {
+  const deployLambdas: DeployToolkit['deployLambdas'] = async (options: DeployLambdasOptions) => {
     const { app, appPath } = await resolveApp(root, scriptDir, options)
 
     await setupTools(true)
@@ -394,7 +394,7 @@ export const createDeployToolkit = ({
     await runHook('Post-deployment', options.postDeploy, context)
   }
 
-  const deployFrontendUi: DeployToolkit['deployFrontendUi'] = async (options: DeployFrontendUiOptions) => {
+  const deployStaticSite: DeployToolkit['deployStaticSite'] = async (options: DeployStaticSiteOptions) => {
     const { app, appPath } = await resolveApp(root, scriptDir, options)
 
     const deployEnv = { ...env, ...options.buildEnv }
@@ -513,7 +513,7 @@ export const createDeployToolkit = ({
     }
   }
 
-  const deployBackendWebFunction = createDeployBackendWebFunction({
+  const deployWebFunction = createDeployWebFunction({
     root,
     scriptDir,
     env,
@@ -545,9 +545,9 @@ export const createDeployToolkit = ({
       throw new DeploySkipped(reason)
     },
     pruneAndBuild,
-    deployBackendApi,
-    deployBackendWebFunction,
-    deployFrontendUi,
+    deployLambdas,
+    deployWebFunction,
+    deployStaticSite,
     invokeLambdas,
     importFromApp,
   }
