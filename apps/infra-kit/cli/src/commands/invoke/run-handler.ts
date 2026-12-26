@@ -19,6 +19,9 @@ export interface HandlerRun {
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 
+/** `pnpm exec` relays a Ctrl-C this process also gets from the terminal, so one key press arrives twice. */
+const REPEAT_WINDOW_MS = 500
+
 type Outcome = Exclude<InvokeReply, { type: 'invoking' }>
 
 /** `dist/invoke-child.js`, emitted beside this bundle. */
@@ -38,6 +41,7 @@ export const runHandler = async (
   let outcome: Outcome | undefined
   let signal: NodeJS.Signals | null = null
   let child: ChildProcess | undefined
+  let interruptedAt: number | undefined
   let timer: NodeJS.Timeout | undefined
   let exceededTimeout = false
 
@@ -62,8 +66,13 @@ export const runHandler = async (
   // Holds this process until the child is gone, so the result document is written. A terminal's Ctrl-C already
   // reached the child; a handler that ignores it is stopped by the second one.
   const onSignal = (received: NodeJS.Signals): void => {
-    if (signal === 'SIGINT' && received === 'SIGINT') child?.kill('SIGKILL')
-    signal = received
+    signal ??= received
+
+    if (received !== 'SIGINT') return
+
+    interruptedAt ??= Date.now()
+
+    if (Date.now() - interruptedAt > REPEAT_WINDOW_MS) child?.kill('SIGKILL')
   }
 
   const onSpawn = (spawned: ChildProcess): void => {

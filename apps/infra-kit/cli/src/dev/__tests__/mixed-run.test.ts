@@ -207,6 +207,35 @@ describe('mixedRun', () => {
     expect(String(await start)).toContain('closed during boot')
   })
 
+  it('does not wait for a Lambda import that never settles', async () => {
+    const port = await getFreePort()
+
+    fs.writeFileSync(path.join(appPath, 'dist', 'handler.js'), 'await new Promise(() => {})\n')
+    writeServer(dyingServer(300))
+
+    await expect(makeRun({ port }).start()).rejects.toThrow('Web Function exited')
+
+    writeServer(dyingServer(60_000))
+
+    const run = makeRun({ port })
+
+    const start = run.start().catch((error: unknown) => {
+      return error
+    })
+
+    await vi.waitFor(
+      () => {
+        expect(hasLiveProcess(childPid())).toBe(true)
+      },
+      { timeout: 5000 },
+    )
+
+    await run.close()
+
+    expect(String(await start)).toContain('closed during boot')
+    expect(hasLiveProcess(childPid())).toBe(false)
+  })
+
   it('kills the child even when the emulator close throws', async () => {
     writeServer(dyingServer(60_000))
 

@@ -65,17 +65,36 @@ export const forwardRequest = (req: IncomingMessage, res: ServerResponse, port: 
     upstream.on('response', (message) => {
       answer = message
 
-      // Node frames the response itself from here on.
-      res.writeHead(
-        message.statusCode ?? 502,
-        message.statusMessage,
-        endToEndHeaders(message, message.headers['transfer-encoding'] === undefined ? [] : ['transfer-encoding']),
-      )
+      try {
+        // Node frames the response itself from here on.
+        const dropped = message.headers['transfer-encoding'] === undefined ? [] : ['transfer-encoding']
+
+        res.writeHead(message.statusCode ?? 502, message.statusMessage, endToEndHeaders(message, dropped))
+      } catch (error) {
+        // A status line Node cannot write. Thrown here it would be an uncaught exception.
+        answer = undefined
+        upstream.destroy()
+        fail(error)
+
+        return
+      }
 
       // Without it an SSE client waits for the first event to see the headers.
       res.flushHeaders()
       message.on('error', fail)
       message.pipe(res)
+    })
+
+    upstream.on('upgrade', (_message, socket) => {
+      socket.destroy()
+      fail(new Error('it switched protocols without being asked'))
+    })
+
+    // An answer before the end of the upload closes this socket. `pipe` then waits for a drain that never comes,
+    // and the unread rest of the body would block the client and its next request.
+    upstream.on('close', () => {
+      req.unpipe(upstream)
+      req.resume()
     })
 
     res.on('close', () => {

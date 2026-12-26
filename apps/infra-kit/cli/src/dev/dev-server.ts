@@ -1123,6 +1123,9 @@ export class DevServerRunner {
   }
 
   private async startOneApp(app: IApiAppConfig): Promise<StartedApp | null> {
+    // Teardown closes the runners that boot when it begins, so none may start after that.
+    if (this.shuttingDown) return null
+
     this.renderer.narrate(`🔄 Starting ${app.name}...`)
 
     const tag = `${app.name}/api`
@@ -2566,10 +2569,13 @@ export class DevServerRunner {
 
   /** A Ctrl-C during a Web Function boot: its child is not in `appServers` yet and would outlive us. */
   private async closeBootingRunners(): Promise<void> {
-    for (const server of this.bootingRunners) {
-      this.stage = 'server.close(booting)'
-      await server.close().catch(() => {})
-    }
+    this.stage = 'server.close(booting)'
+
+    await Promise.all(
+      [...this.bootingRunners].map((server) => {
+        return server.close().catch(() => {})
+      }),
+    )
   }
 
   private async doShutdown(): Promise<void> {
@@ -2632,6 +2638,10 @@ export class DevServerRunner {
       this.watcher = null
     }
 
+    // Before the drain below: a restart waits for its runner's boot, and a boot can hang. And before the slow
+    // reaps: a runner that finished its boot during one would join `appServers` after its loop, and leak.
+    await this.closeBootingRunners()
+
     // Drain a restart already in flight. The latch makes every QUEUED job a no-op, but a job that
     // began before the latch is mid `close() → listen() → registerAlias()` and must finish, or its
     // alias lands after the removal below. Never rejects (the chain self-catches).
@@ -2689,8 +2699,6 @@ export class DevServerRunner {
       // helper's localSet (only its own — the directory model keeps runners independent).
       this.devContext.remove(app)
     }
-
-    await this.closeBootingRunners()
 
     // A backend still down at exit owns a HELD fragment (see `holdFailedBackendsLocal`) and no server.
     for (const { app } of this.failedApps) {

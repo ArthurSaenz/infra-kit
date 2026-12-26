@@ -14,6 +14,7 @@
  * is loaded from" instead of just restarting.
  */
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 
@@ -180,18 +181,31 @@ export const filesServedInPlace = (changed: string[], targets: RestartScope[]): 
   })
 }
 
+/** Whether this process holds `file` as a CommonJS module. `require` caches by filename and never loads it again. */
+const hasRequireCached = (file: string): boolean => {
+  const { cache } = createRequire(import.meta.url)
+
+  try {
+    return fs.realpathSync(file) in cache
+  } catch {
+    return file in cache
+  }
+}
+
 /**
  * For a changed file the generation hook did not re-resolve: is a mixed package's new child the only thing that
  * can serve it? Then it is fresh, not stale. It needs proof that the hook works, so every target that could serve
  * the file must have had a handler entry re-resolved; without that the file stays stale.
  */
-// The hook re-resolves the whole local graph of each entry. So with an entry re-resolved, a file that was not
-// is a file the emulator does not load.
+// The hook re-resolves the whole ES module graph of each entry. So with an entry re-resolved, a file that was
+// not is one the emulator does not load, unless a cached CommonJS module holds it.
 export const matchesNewChildOnly = (
   file: string,
   targets: RestartScope[],
   bustedUnder: (path: string) => boolean,
 ): boolean => {
+  if (hasRequireCached(file)) return false
+
   const inPlace = targets.filter((t) => {
     return t.reloadsInPlace
   })

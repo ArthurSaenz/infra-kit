@@ -28,18 +28,24 @@ export class MixedRun implements BackendRunner {
 
   private readonly webFunction: BackendRunner
   private readonly createEmulator: (config: IServerConfig) => BackendRunner
-  /** Set only once it listens: closing a fastify that still loads would leave its `start()` pending. */
   private emulator: BackendRunner | null = null
-  /** How the child died before `start()` returned; later deaths go to the crash hook. */
-  private childExit: string | null = null
+  /** Rejects when `close()` runs or the child dies. A handler import can hang for ever, so `start()` races it. */
+  private readonly aborted: Promise<never>
+  private abort: (reason: Error) => void = () => {}
   private serving = false
-  private closed = false
 
   constructor(
     private readonly options: MixedRunOptions,
     deps: MixedRunDeps = {},
   ) {
     const { appPath, tag, sink } = options
+
+    this.aborted = new Promise<never>((_resolve, reject) => {
+      this.abort = reject
+    })
+
+    // Nobody waits for it once `start()` has settled.
+    this.aborted.catch(() => {})
 
     this.createEmulator =
       deps.createEmulator ??
@@ -61,7 +67,7 @@ export class MixedRun implements BackendRunner {
       port: undefined,
       onUnexpectedExit: (detail) => {
         if (this.serving) options.onUnexpectedExit?.(detail)
-        else this.childExit = detail
+        else this.abort(new Error(`${tag}: the Web Function exited (${detail}) while the Lambdas loaded`))
       },
     })
   }
@@ -84,11 +90,12 @@ export class MixedRun implements BackendRunner {
       forwardPort,
     })
 
-    try {
-      const boundPort = await emulator.start()
+    this.emulator = emulator
 
-      this.emulator = emulator
-      this.assertAlive()
+    try {
+      // `aborted` first: when both have settled, the runner must not serve.
+      const boundPort = await Promise.race([this.aborted, emulator.start()])
+
       this.serving = true
 
       return boundPort
@@ -100,8 +107,8 @@ export class MixedRun implements BackendRunner {
   }
 
   public async close(): Promise<void> {
-    this.closed = true
     this.serving = false
+    this.abort(new Error(`${this.options.tag}: closed during boot`))
 
     const emulator = this.emulator
 
@@ -117,16 +124,5 @@ export class MixedRun implements BackendRunner {
 
   public getRegisteredRoutes(): string[] {
     return this.emulator?.getRegisteredRoutes() ?? []
-  }
-
-  /** Loading the Lambdas takes time, and the runner may be closed or the child may die meanwhile. */
-  private assertAlive(): void {
-    const { tag } = this.options
-
-    if (this.closed) throw new Error(`${tag}: closed during boot`)
-
-    if (this.childExit !== null) {
-      throw new Error(`${tag}: the Web Function exited (${this.childExit}) while the Lambdas loaded`)
-    }
   }
 }

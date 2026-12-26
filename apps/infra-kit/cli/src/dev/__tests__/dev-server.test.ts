@@ -5222,6 +5222,45 @@ describe('devServerRunner — Web Function backends', () => {
     expect(hasLiveProcess(web.grandchild)).toBe(false)
   }, 15000)
 
+  it('shutdown() leaks no child that would finish its boot while another booting app closes slowly', async () => {
+    const root = fs.realpathSync(
+      temp.register(
+        makeMonorepo([
+          { name: 'a-slow', packageName: 'a-slow-api', web: true, serverless: false },
+          { name: 'b-late', packageName: 'b-late-api', web: true, serverless: false },
+        ]),
+      ),
+    )
+
+    const writeServer = (app: string, setup: string, listenAfterMs: number): string => {
+      const dir = path.join(root, 'apps', app, 'api')
+
+      fs.writeFileSync(
+        path.join(dir, 'dist', 'controllers_server', 'server.js'),
+        `import fs from 'node:fs'\nimport http from 'node:http'\nfs.writeFileSync('child.pid', String(process.pid))\n${setup}\nconst [host, port] = process.env.AWS_LAMBDA_HTTP_ENDPOINT.split(':')\nsetTimeout(() => http.createServer((q, s) => s.end()).listen(Number(port), host), ${listenAfterMs})\n`,
+      )
+
+      return path.join(dir, 'child.pid')
+    }
+
+    // Apps boot and close in name order. `a-slow` never listens and ignores SIGTERM, so closing it takes the whole grace. `b-late` listens inside it.
+    const slowPid = writeServer('a-slow', "process.on('SIGTERM', () => {})", 60_000)
+    const latePid = writeServer('b-late', '', 2000)
+    const runner = makeMixedRunner(root, [], [])
+    const start = runner.start().catch(() => {})
+
+    expect(
+      await waitFor(() => {
+        return fs.existsSync(slowPid) && fs.existsSync(latePid)
+      }),
+    ).toBe(true)
+
+    await runner.shutdown()
+    await start
+
+    for (const file of [slowPid, latePid]) expect(hasLiveProcess(Number(fs.readFileSync(file, 'utf8')))).toBe(false)
+  }, 30000)
+
   it('shutdown() during a pending Web Function boot leaves no live child', async () => {
     const root = fs.realpathSync(
       temp.register(makeMonorepo([{ name: 'weby', packageName: 'weby-api', web: true, serverless: false }])),

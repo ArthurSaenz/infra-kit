@@ -122,6 +122,7 @@ export class ServerlessLocalRun implements BackendRunner {
   private readonly registeredRouteKeys = new Set<string>()
   /** Random per instance, so no client can pass its own request off as a probe. */
   private readonly probeToken = randomUUID()
+  private closed = false
 
   constructor(private readonly serverConfig: IServerConfig) {
     this.importCacheBust = `${Date.now()}`
@@ -210,6 +211,9 @@ export class ServerlessLocalRun implements BackendRunner {
 
     await this.loadRoutes()
 
+    // Closed while the handlers loaded: `listen` on a closed fastify would never settle.
+    if (this.closed) throw new Error('closed before it listened')
+
     const boundPort = await this.listenWithFallback()
 
     this.serverConfig.port = boundPort
@@ -260,6 +264,8 @@ export class ServerlessLocalRun implements BackendRunner {
 
   /** Close the server (for watch/restart). */
   public async close(): Promise<void> {
+    this.closed = true
+
     const raw = this.server.server as Server
 
     if (typeof raw.closeAllConnections === 'function') {

@@ -355,6 +355,56 @@ describe('pass-through', () => {
 })
 
 describe('a Web Function that fails', () => {
+  it('passes an answer given before the end of a large upload, and keeps the connection usable', async () => {
+    upstream.removeAllListeners('request')
+
+    upstream.on('request', (_req, res) => {
+      res.writeHead(401)
+      res.end('no')
+    })
+
+    const agent = new http.Agent({ keepAlive: true, maxSockets: 1 })
+
+    const post = (size: number): Promise<number | undefined> => {
+      return new Promise((resolve, reject) => {
+        const req = http.request(
+          { host: '127.0.0.1', port, method: 'POST', path: '/x', agent, headers: { 'content-length': size } },
+          (res) => {
+            res.resume()
+
+            res.on('end', () => {
+              resolve(res.statusCode)
+            })
+          },
+        )
+
+        req.on('error', reject)
+        req.end(Buffer.alloc(size))
+      })
+    }
+
+    try {
+      // A reset can overtake the answer, which gives 502. A hang is the defect.
+      expect([401, 502]).toContain(await post(5_000_000))
+      expect(await post(2)).toBe(401)
+    } finally {
+      agent.destroy()
+    }
+  })
+
+  it.each([
+    ['an impossible status', 'HTTP/1.1 099 Odd\r\nContent-Length: 0\r\n\r\n'],
+    ['an unasked protocol switch', 'HTTP/1.1 101 Switching\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'],
+  ])('gives 502 for %s', async (_label, raw) => {
+    upstream.removeAllListeners('request')
+
+    upstream.on('request', (req: IncomingMessage) => {
+      req.socket.end(raw)
+    })
+
+    expect((await send('GET', '/x')).status).toBe(502)
+  })
+
   it('gives 502 when nothing listens', async () => {
     upstream.closeAllConnections()
     upstream.close()

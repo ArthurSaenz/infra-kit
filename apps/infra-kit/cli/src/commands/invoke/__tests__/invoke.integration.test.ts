@@ -34,6 +34,8 @@ functions:
   oddError: { handler: dist/jobs.oddError, events: [{ schedule: rate(1 hour) }] }
   chatty: { handler: dist/jobs.chatty, events: [{ schedule: rate(1 hour) }] }
   silenced: { handler: dist/jobs.silenced, events: [{ schedule: rate(1 hour) }] }
+  cleans: { handler: dist/interrupts.cleans, timeout: 300, events: [{ schedule: rate(1 hour) }] }
+  stubborn: { handler: dist/interrupts.stubborn, timeout: 300, events: [{ schedule: rate(1 hour) }] }
   trapped: { handler: dist/traps.run, timeout: 300, events: [{ schedule: rate(1 hour) }] }
   circular: { handler: dist/jobs.circular, events: [{ schedule: rate(1 hour) }] }
   noExport: { handler: dist/jobs.nope, events: [{ schedule: rate(1 hour) }] }
@@ -177,6 +179,11 @@ beforeAll(async () => {
     "import { writeFileSync } from 'node:fs'\nprocess.on('SIGTERM', () => process.exit(0))\nwriteFileSync(process.env.MARKER, String(process.pid))\nexport const run = () => new Promise(() => {})\n",
   )
 
+  write(
+    'apps/tours/api/dist/interrupts.js',
+    "import { writeFileSync } from 'node:fs'\nconst ready = () => writeFileSync(process.env.MARKER, 'ready')\nexport const cleans = () => new Promise((r) => { process.on('SIGINT', () => setTimeout(r, 200, 'cleaned')); ready() })\nexport const stubborn = () => new Promise(() => { process.on('SIGINT', () => {}); ready() })\n",
+  )
+
   write('apps/broken/api/serverless.yml', 'functions: [\n')
   write('apps/site/api/src/controllers_server/server.ts', '')
   write('event.json', '{"any":[1]}')
@@ -307,6 +314,38 @@ describe('ik invoke (spawned cli.js)', () => {
 
     expect(result.code).toBe(1)
     expect(json(result)).toMatchObject({ ok: false, error: null, batchItemFailures: [{ itemIdentifier: 'm1' }] })
+  })
+
+  it('takes a SIGINT that arrives twice at once as one, and a later one as the order to stop', async () => {
+    const child = start(['tours', 'cleans', '--yes', '--json'])
+    const finished = collect(child)
+    const stubborn = start(['tours', 'stubborn', '--yes', '--json'], { MARKER: `${marker}-2` })
+    const stopped = collect(stubborn)
+
+    await waitFor(() => {
+      return [marker, `${marker}-2`].every((file) => {
+        return existsSync(file) && readFileSync(file, 'utf8').endsWith('ready')
+      })
+    })
+
+    for (const target of [child, child, stubborn]) {
+      target.kill('SIGINT')
+
+      // Signals sent back to back merge into one.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10)
+      })
+    }
+
+    expect(json(await finished)).toMatchObject({ ok: true, result: 'cleaned' })
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 700)
+    })
+
+    stubborn.kill('SIGINT')
+
+    expect((await stopped).code).toBe(130)
   })
 
   it('lets the handler finish when the reader of its output goes away', async () => {
