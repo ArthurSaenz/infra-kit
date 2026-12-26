@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ServerlessLocalRun } from 'src/dev/serverless-local-run'
 
-import { getFreePort } from './fixtures'
+import { canBind, getFreePort } from './fixtures'
 
 /**
  * @fileoverview
@@ -394,6 +394,7 @@ describe('a Web Function that fails', () => {
 
   it.each([
     ['an impossible status', 'HTTP/1.1 099 Odd\r\nContent-Length: 0\r\n\r\n'],
+    ['an invalid reason phrase', 'HTTP/1.1 200 a\u0001b\r\nContent-Length: 0\r\n\r\n'],
     ['an unasked protocol switch', 'HTTP/1.1 101 Switching\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n'],
   ])('gives 502 for %s', async (_label, raw) => {
     upstream.removeAllListeners('request')
@@ -450,6 +451,26 @@ describe('an event package', () => {
 })
 
 describe('the emulator port', () => {
+  it('is free after a close that lands while it binds', async () => {
+    const wanted = await getFreePort()
+    const late = new ServerlessLocalRun({ controllersPath: dir, prefixUrl: '/api/v1', port: wanted, forwardPort: 1 })
+    const { server } = late as unknown as { server: { listen: (options: object) => Promise<string> } }
+    const bind = server.listen.bind(server)
+    let closing: Promise<void> | undefined
+
+    server.listen = (options) => {
+      const bound = bind(options)
+
+      closing = late.close()
+
+      return bound
+    }
+
+    await expect(late.start()).rejects.toThrow('closed')
+    await closing
+    expect(await canBind(wanted)).toBe(true)
+  })
+
   it('falls back to a free port when the configured one is taken', async () => {
     const taken = await getFreePort()
     const blocker = net.createServer()

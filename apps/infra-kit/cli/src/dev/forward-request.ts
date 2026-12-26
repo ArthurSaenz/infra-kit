@@ -41,7 +41,8 @@ export const forwardRequest = (req: IncomingMessage, res: ServerResponse, port: 
 
     // The rest of the body has no reader now, and an unread body would hold the connection.
     req.resume()
-    res.writeHead(502, { 'content-type': 'application/json' })
+    // The reason phrase is explicit: a failed `writeHead` leaves the upstream's invalid one behind.
+    res.writeHead(502, 'Bad Gateway', { 'content-type': 'application/json' })
     res.end(JSON.stringify({ message: `The Web Function did not answer: ${(error as Error).message}` }))
   }
 

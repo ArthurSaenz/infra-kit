@@ -53,6 +53,9 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTION
 
 const HTTP_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']
 
+/** `{proxy+}` at the end of a path: takes the rest of it, which fastify spells `*` and names `*`. */
+const GREEDY_PARAMETER = /\{([^{}]+)\+\}$/
+
 /** Marks a preflight's question to our own router; see {@link ServerlessLocalRun.ownsRequest}. */
 const PROBE_HEADER = 'x-infra-kit-route-probe'
 
@@ -215,6 +218,13 @@ export class ServerlessLocalRun implements BackendRunner {
     if (this.closed) throw new Error('closed before it listened')
 
     const boundPort = await this.listenWithFallback()
+
+    // Closed during the bind: fastify binds anyway, and its own close has already run.
+    if (this.closed) {
+      ;(this.server.server as Server).close()
+
+      throw new Error('closed while it bound its port')
+    }
 
     this.serverConfig.port = boundPort
 
@@ -382,12 +392,11 @@ export class ServerlessLocalRun implements BackendRunner {
 
   private async defineRoute({ http, funcDef }: HttpRoute): Promise<void> {
     const forwards = this.serverConfig.forwardPort !== undefined
-    // `{proxy+}` takes the rest of the path, which fastify spells `*` and names `*`.
-    const greedyName = forwards ? /\{([^{}]+)\+\}$/.exec(http.path.toString())?.[1] : undefined
+    const greedyName = forwards ? GREEDY_PARAMETER.exec(http.path.toString())?.[1] : undefined
 
     let url = http.path.toString()
 
-    if (greedyName !== undefined) url = url.replace(/\{[^{}]+\+\}$/, '*')
+    if (greedyName !== undefined) url = url.replace(GREEDY_PARAMETER, '*')
 
     url = url.replaceAll('{', ':').replaceAll('}', '')
 
