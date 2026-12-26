@@ -52,13 +52,17 @@ describe('resolveTestEvent', () => {
   it('sends the literal input of a single schedule', () => {
     const input = { mode: 'full' }
 
-    expect(resolveTestEvent(fn({ schedule: { rate: 'rate(1 hour)', input } }), {}).payload).toEqual(input)
+    expect(resolveTestEvent(fn({ schedule: { rate: 'rate(1 hour)', input } }), {})).toEqual({
+      source: { kind: 'schedule', input },
+      payload: input,
+    })
   })
 
   it.each([
     ['a second schedule', [SCHEDULE, { schedule: { rate: 'rate(1 day)', input: { a: 1 } } }]],
     // eslint-disable-next-line no-template-curly-in-string -- a serverless.yml variable, as written
     ['an unresolved variable', [{ schedule: { rate: 'rate(1 day)', input: { a: '${ssm:/x}' } } }]],
+    ['EventBridge Scheduler', [{ schedule: { rate: 'rate(1 day)', method: 'scheduler' } }]],
     ['an input transformer', [{ schedule: { rate: 'rate(1 day)', inputTransformer: {} } }]],
   ])('refuses a schedule input it cannot choose: %s', (_label, events) => {
     expect(refusal(fn(...events)).structuredContent).toMatchObject({ status: 'refused', reason: 'event_required' })

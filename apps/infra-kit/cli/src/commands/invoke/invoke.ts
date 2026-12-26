@@ -33,8 +33,11 @@ export interface InvokeArgs {
 /** The Serverless Framework default, used when neither the function nor the provider sets one. */
 const DEFAULT_TIMEOUT_S = 6
 
+/** The longest delay `setTimeout` takes; a longer one fires at once. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
+
 /** A value only the deploy can resolve. Literals, `${sls:…}` and `${self:…}` are the manifest's own. */
-const EXTERNAL_VARIABLE = /\$\{(?:ssm|env|cf)[(.:]/
+const EXTERNAL_VARIABLE = /\$\{(?:ssm|env|cf|param|s3)[(.:]/
 
 /** Names the deploy would set from outside the manifest and the loaded env does not have. Names only, never a value. */
 export const findMissingEnv = (
@@ -55,7 +58,9 @@ export const resolveTimeoutMs = (manifest: ServerlessManifest, fn: ServerlessFun
     return typeof value === 'number' && value > 0
   })
 
-  return readTimeoutOverrideMs() ?? (seconds ?? DEFAULT_TIMEOUT_S) * 1000
+  const override = readTimeoutOverrideMs() ?? 0
+
+  return Math.min(override > 0 ? override : (seconds ?? DEFAULT_TIMEOUT_S) * 1000, MAX_TIMEOUT_MS)
 }
 
 const pickApp = (apps: DiscoveredApiApp[], name: string | undefined): DiscoveredApiApp => {
@@ -134,7 +139,7 @@ const describeEvent = (source: TestEvent['source']): string => {
   if (source.kind === 'file') return source.file
   if (source.kind === 'sqs') return `one SQS message ${source.body}`
 
-  return 'schedule'
+  return source.input === undefined ? 'schedule' : `schedule input ${JSON.stringify(source.input)}`
 }
 
 interface InvokePlan {

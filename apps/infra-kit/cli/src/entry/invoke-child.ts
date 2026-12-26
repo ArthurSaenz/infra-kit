@@ -8,22 +8,45 @@
  */
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { inspect } from 'node:util'
 
 import { INVOKE_SOURCE, invokeRequestSchema } from 'src/dev/invoke-protocol'
 import type { InvokeReply, InvokeRequest } from 'src/dev/invoke-protocol'
 import { createLambdaContext } from 'src/dev/lambda-context'
 
-// Bound before the handler module loads, which may replace `process.send` or `process.exit`.
+// Bound before the handler module loads, which may replace any of them; a log interceptor does.
 const send = process.send?.bind(process)
 const exit = process.exit.bind(process)
+const writeStdout = process.stdout.write.bind(process.stdout)
+const writeStderr = process.stderr.write.bind(process.stderr)
+
+// `ik invoke … 2>&1 | head` closes the pipe while the handler works. Without a listener its next log line would
+// kill it with EPIPE and leave the work half done.
+for (const stream of [process.stdout, process.stderr]) stream.on('error', () => {})
+
+const FLUSH_TIMEOUT_MS = 1000
 
 /** Exit once what the handler printed is written: a pipe's buffered tail is lost on `process.exit`. */
 const flushAndExit = (): void => {
-  process.stdout.write('', () => {
-    process.stderr.write('', () => {
+  // A reader that stopped reading must not hold a run whose result is already sent.
+  setTimeout(exit, FLUSH_TIMEOUT_MS, 0)
+
+  writeStdout('', () => {
+    writeStderr('', () => {
       exit(0)
     })
   })
+}
+
+const refuseCallback = (): never => {
+  throw new Error('infra-kit invoke supports only handlers that return a promise or a value, as Node.js 24 Lambdas do')
+}
+
+const describeError = (error: unknown): { name: string; message: string } => {
+  // `name` and `message` can hold anything, and a reply that fails its schema would hide the real error.
+  return error instanceof Error
+    ? { name: String(error.name), message: String(error.message) }
+    : { name: 'Error', message: inspect(error) }
 }
 
 const run = async (request: InvokeRequest): Promise<InvokeReply> => {
@@ -39,16 +62,24 @@ const run = async (request: InvokeRequest): Promise<InvokeReply> => {
 
     send?.({ source: INVOKE_SOURCE, type: 'invoking' } satisfies InvokeReply)
 
-    const context = createLambdaContext({ functionName: request.functionName, timeoutMs: request.timeoutMs })
-    const result: unknown = await handler(request.event, context)
+    const context = {
+      ...createLambdaContext({ functionName: request.functionName, timeoutMs: request.timeoutMs }),
+      done: refuseCallback,
+      fail: refuseCallback,
+      succeed: refuseCallback,
+    }
+
+    const returned: unknown = handler(request.event, context, refuseCallback)
+    const result: unknown = await returned
+
+    // It returned before its work was done, and this process is about to exit.
+    if (handler.length > 2 && returned === undefined) refuseCallback()
 
     return { source: INVOKE_SOURCE, type: 'returned', json: JSON.stringify(result) ?? 'null' }
   } catch (error) {
     console.error(error)
 
-    const { name, message } = error instanceof Error ? error : { name: 'Error', message: String(error) }
-
-    return { source: INVOKE_SOURCE, type: 'failed', error: { name, message } }
+    return { source: INVOKE_SOURCE, type: 'failed', error: describeError(error) }
   }
 }
 

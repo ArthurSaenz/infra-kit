@@ -28,6 +28,7 @@ describe('findMissingEnv', () => {
       SSM_REGION: '${ssm(eu-west-1):/a}',
       CF: '${cf:stack.out}',
       FROM_ENV: '${env:X}',
+      PARAM: '${param:x}',
       REF: { Ref: 'Bucket' },
       LOADED: '${ssm:/b}',
       LITERAL: 'on',
@@ -42,6 +43,7 @@ describe('findMissingEnv', () => {
       'SSM_REGION',
       'CF',
       'FROM_ENV',
+      'PARAM',
       'REF',
     ])
   })
@@ -68,5 +70,13 @@ describe('resolveTimeoutMs', () => {
     vi.stubEnv('DEV_SERVER_TIMEOUT_MS', '50')
 
     expect(resolveTimeoutMs(manifest(), fn({ timeout: 120 }))).toBe(50)
+  })
+
+  it('ignores an override of 0 and stays within what setTimeout takes', () => {
+    vi.stubEnv('DEV_SERVER_TIMEOUT_MS', '0')
+    expect(resolveTimeoutMs(manifest(), fn({ timeout: 120 }))).toBe(120_000)
+
+    vi.stubEnv('DEV_SERVER_TIMEOUT_MS', '99999999999')
+    expect(resolveTimeoutMs(manifest(), fn())).toBe(2 ** 31 - 1)
   })
 })

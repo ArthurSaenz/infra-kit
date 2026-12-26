@@ -29,6 +29,12 @@ functions:
   quits: { handler: dist/jobs.quits, events: [{ schedule: rate(1 hour) }] }
   slow: { handler: dist/jobs.slow, events: [{ schedule: rate(1 hour) }] }
   hangs: { handler: dist/jobs.hangs, timeout: 300, events: [{ schedule: rate(1 hour) }] }
+  callback: { handler: dist/jobs.callback, events: [{ schedule: rate(1 hour) }] }
+  succeed: { handler: dist/jobs.succeed, events: [{ schedule: rate(1 hour) }] }
+  oddError: { handler: dist/jobs.oddError, events: [{ schedule: rate(1 hour) }] }
+  chatty: { handler: dist/jobs.chatty, events: [{ schedule: rate(1 hour) }] }
+  silenced: { handler: dist/jobs.silenced, events: [{ schedule: rate(1 hour) }] }
+  trapped: { handler: dist/traps.run, timeout: 300, events: [{ schedule: rate(1 hour) }] }
   circular: { handler: dist/jobs.circular, events: [{ schedule: rate(1 hour) }] }
   noExport: { handler: dist/jobs.nope, events: [{ schedule: rate(1 hour) }] }
   badImport: { handler: dist/throws.run, events: [{ schedule: rate(1 hour) }] }
@@ -53,6 +59,14 @@ export const failing = async () => { throw new RangeError('boom') }
 export const quits = async () => { process.exit(0) }
 export const slow = async () => { await new Promise((r) => setTimeout(r, 400)); return 'done' }
 export const hangs = async () => { console.log('hanging'); await new Promise(() => {}) }
+export const callback = (event, context, done) => { setTimeout(() => done(null, 'late'), 50) }
+export const succeed = async (event, context) => { context.succeed('x') }
+export const oddError = async () => { throw Object.assign(new Error(), { name: 7, message: { code: 'E_X' } }) }
+export const chatty = async () => {
+  for (let i = 0; i < 20; i++) { console.log('line', i); await new Promise((r) => setTimeout(r, 20)) }
+  writeFileSync(process.env.MARKER, 'finished')
+}
+export const silenced = async () => { process.stdout.write = () => true; process.stderr.write = () => true; return 'ok' }
 export const circular = async () => { const a = {}; a.a = a; return a }
 `
 
@@ -114,6 +128,8 @@ const run = (args: string[], env?: Record<string, string>): Promise<Run> => {
 }
 
 const json = (result: Run): Record<string, unknown> => {
+  expect(result.stdout, `exit ${result.code}, signal ${result.signal}\n${result.stderr}`).not.toBe('')
+
   return JSON.parse(result.stdout) as Record<string, unknown>
 }
 
@@ -155,6 +171,12 @@ beforeAll(async () => {
   write('apps/tours/api/src/controllers_server/server.ts', '')
   write('apps/tours/api/dist/jobs.js', JOBS)
   write('apps/tours/api/dist/throws.js', "throw new Error('Missing ORGANIZED_TOURS_DB_URL')\n")
+
+  write(
+    'apps/tours/api/dist/traps.js',
+    "import { writeFileSync } from 'node:fs'\nprocess.on('SIGTERM', () => process.exit(0))\nwriteFileSync(process.env.MARKER, String(process.pid))\nexport const run = () => new Promise(() => {})\n",
+  )
+
   write('apps/broken/api/serverless.yml', 'functions: [\n')
   write('apps/site/api/src/controllers_server/server.ts', '')
   write('event.json', '{"any":[1]}')
@@ -263,6 +285,9 @@ describe('ik invoke (spawned cli.js)', () => {
     [['failing'], 'RangeError', 'boom'],
     [['quits'], 'NoResult', 'code 0'],
     [['circular'], 'TypeError', 'circular'],
+    [['callback'], 'Error', 'return a promise'],
+    [['succeed'], 'Error', 'return a promise'],
+    [['oddError'], '7', 'object'],
     [['noExport'], 'TypeError', 'sweep'],
     [['badImport'], 'Error', 'ORGANIZED_TOURS_DB_URL'],
   ])('exits 1 when %j does not return a value', async (args, name, message) => {
@@ -284,6 +309,24 @@ describe('ik invoke (spawned cli.js)', () => {
     expect(json(result)).toMatchObject({ ok: false, error: null, batchItemFailures: [{ itemIdentifier: 'm1' }] })
   })
 
+  it('lets the handler finish when the reader of its output goes away', async () => {
+    const child = start(['tours', 'chatty', '--yes', '--json'])
+
+    child.stderr.once('data', () => {
+      child.stderr.destroy()
+    })
+
+    await expect(
+      waitFor(() => {
+        return existsSync(marker) && readFileSync(marker, 'utf8') === 'finished'
+      }),
+    ).resolves.toBeUndefined()
+  })
+
+  it('exits when the handler replaced the output streams', async () => {
+    expect(json(await run(['tours', 'silenced', '--yes']))).toMatchObject({ ok: true, result: 'ok' })
+  })
+
   it('warns past the timeout, lets the handler finish and exits 0', async () => {
     const result = await run(['tours', 'slow', '--yes'], { DEV_SERVER_TIMEOUT_MS: '50' })
 
@@ -293,10 +336,12 @@ describe('ik invoke (spawned cli.js)', () => {
   })
 
   it.each([
-    ['SIGTERM', 143],
-    ['SIGKILL', null],
-  ] as const)('leaves no handler process after %s to the CLI', async (signal, code) => {
-    const child = start(['tours', 'hangs', '--yes', '--json'])
+    ['hangs', 'SIGTERM', 143],
+    ['hangs', 'SIGINT', 130],
+    ['hangs', 'SIGKILL', null],
+    ['trapped', 'SIGTERM', 143],
+  ] as const)('leaves no process of %s after %s to the CLI', async (name, signal, code) => {
+    const child = start(['tours', name, '--yes', '--json'])
     const finished = collect(child)
 
     await waitFor(() => {
@@ -307,7 +352,11 @@ describe('ik invoke (spawned cli.js)', () => {
 
     child.kill(signal)
 
-    expect((await finished).code).toBe(code)
+    const result = await finished
+
+    expect(result.code).toBe(code)
+    // Only SIGKILL leaves no time for the document.
+    if (code !== null) expect(json(result)).toMatchObject({ ok: false, error: { name: 'Interrupted' } })
 
     await waitFor(() => {
       return !hasProcess(pid)

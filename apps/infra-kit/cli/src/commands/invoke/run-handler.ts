@@ -11,11 +11,13 @@ export interface HandlerRun {
   /** The handler's return value; `null` when it did not return. */
   result: unknown
   error: { name: string; message: string } | null
-  /** Set when a signal ended the child before a result. */
+  /** Set when a signal to this process or to the child ended the run before a result. */
   signalExitCode: number | null
   exceededTimeout: boolean
   durationMs: number
 }
+
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 
 type Outcome = Exclude<InvokeReply, { type: 'invoking' }>
 
@@ -35,6 +37,7 @@ export const runHandler = async (
   const startedAt = Date.now()
   let outcome: Outcome | undefined
   let signal: NodeJS.Signals | null = null
+  let child: ChildProcess | undefined
   let timer: NodeJS.Timeout | undefined
   let exceededTimeout = false
 
@@ -56,11 +59,19 @@ export const runHandler = async (
     }, request.timeoutMs)
   }
 
-  const onSpawn = (child: ChildProcess): void => {
+  // Holds this process until the child is gone, so the result document is written. A terminal's Ctrl-C already
+  // reached the child; a handler that ignores it is stopped by the second one.
+  const onSignal = (received: NodeJS.Signals): void => {
+    if (signal === 'SIGINT' && received === 'SIGINT') child?.kill('SIGKILL')
+    signal = received
+  }
+
+  const onSpawn = (spawned: ChildProcess): void => {
+    child = spawned
     child.on('message', onReply)
 
     child.once('exit', (_code, exitSignal) => {
-      signal = exitSignal
+      signal ??= exitSignal
     })
 
     // A child that is already dead is reported by its exit, not by this write.
@@ -68,6 +79,8 @@ export const runHandler = async (
   }
 
   let exitCode: number
+
+  for (const name of SIGNALS) process.on(name, onSignal)
 
   try {
     exitCode = await spawnForwardingSignals(
@@ -79,6 +92,7 @@ export const runHandler = async (
   } finally {
     // An open timer would hold the CLI and print a false warning.
     clearTimeout(timer)
+    for (const name of SIGNALS) process.off(name, onSignal)
   }
 
   const run = { result: null, signalExitCode: null, exceededTimeout, durationMs: Date.now() - startedAt }

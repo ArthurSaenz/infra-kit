@@ -16,7 +16,7 @@ export interface TestEventOptions {
 
 export interface TestEvent {
   /** What the preview shows: where the event came from, and the part the user typed. */
-  source: { kind: 'schedule' } | { kind: 'sqs'; body: string } | { kind: 'file'; file: string }
+  source: { kind: 'schedule'; input?: unknown } | { kind: 'sqs'; body: string } | { kind: 'file'; file: string }
   payload: unknown
 }
 
@@ -97,16 +97,18 @@ const readEventFile = (eventFile: string): TestEvent => {
   return { source: { kind: 'file', file }, payload: parseJson(text, file) }
 }
 
-/** The keys that make EventBridge send something other than its standard event. */
+/** The keys that make a schedule send something other than the standard EventBridge event. */
 const INPUT_KEYS = ['input', 'inputPath', 'inputTransformer']
 
 const hasOwnInput = (schedule: unknown): schedule is Record<string, unknown> => {
   return (
     typeof schedule === 'object' &&
     schedule !== null &&
-    INPUT_KEYS.some((key) => {
-      return key in schedule
-    })
+    // EventBridge Scheduler, unlike a rule, sends its own event shape.
+    (('method' in schedule && schedule.method === 'scheduler') ||
+      INPUT_KEYS.some((key) => {
+        return key in schedule
+      }))
   )
 }
 
@@ -119,11 +121,11 @@ const resolveScheduleEvent = (fn: ServerlessFunction, schedules: unknown[]): Tes
   const input = withInput[0]?.input
   const isLiteral = typeof input === 'object' && input !== null && !JSON.stringify(input).includes('${')
 
-  if (schedules.length === 1 && isLiteral) return { source: { kind: 'schedule' }, payload: input }
+  if (schedules.length === 1 && isLiteral) return { source: { kind: 'schedule', input }, payload: input }
 
   throw invokeRefusal(
     'event_required',
-    `the schedule of "${fn.name}" sends its own input, and the CLI cannot tell which one to use`,
+    `the schedule of "${fn.name}" sends its own event, and the CLI cannot reproduce it`,
     'pass the event with --event <file>',
   )
 }
