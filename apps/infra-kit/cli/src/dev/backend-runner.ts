@@ -1,4 +1,6 @@
+import { hasHttpEvents } from './discovery.js'
 import type { DevLogSink } from './log-sink.js'
+import { MixedRun } from './mixed-run.js'
 import type { BackendRunner, IApiAppConfig } from './runner-types.js'
 import { ServerlessLocalRun } from './serverless-local-run.js'
 import type { IServerConfig } from './serverless-local-run.js'
@@ -7,30 +9,42 @@ import { WebFunctionRun } from './web-function-run.js'
 /** What the dev-server hands every runner: where output goes and what to call back. */
 export interface BackendRunnerHooks {
   sink: Pick<DevLogSink, 'write'>
-  /** Per-request sink of the in-process emulator. A Web Function child has no such hook. */
+  /** Per-request sink of the in-process emulator. A Web Function child on its own has no such hook. */
   onRequestLog: NonNullable<IServerConfig['onRequestLog']>
   /** A Web Function child died after it served, without `close()`. */
   onUnexpectedExit: (detail: string) => void
 }
 
 /**
- * Whether the runner {@link createBackendRunner} builds for `app` reloads in place. For a target that has no
- * runner yet, such as a boot-failed app awaiting its retry.
+ * The flags of the runner {@link createBackendRunner} builds for `app`. For a target that has no runner yet, such
+ * as a boot-failed app awaiting its retry. Never throws.
  */
-export const reloadsInPlaceFor = (app: Pick<IApiAppConfig, 'runtime'>): boolean => {
-  return app.runtime === 'event'
+export const runnerTraitsFor = (
+  app: Pick<IApiAppConfig, 'runtime' | 'path'>,
+): Pick<BackendRunner, 'reloadsInPlace' | 'ownsChild'> => {
+  if (app.runtime === 'event') return { reloadsInPlace: true, ownsChild: false }
+
+  // An unreadable `serverless.yml` counts as having `http` events: `MixedRun` then fails the start with the parse
+  // error, instead of silently serving only the Web Function.
+  return { reloadsInPlace: app.runtime === 'mixed' && hasHttpEvents(app.path) !== false, ownsChild: true }
 }
 
 /** The runner for one app, chosen by its runtime. The only place in dev that reads `app.runtime`. */
 export const createBackendRunner = (app: IApiAppConfig, hooks: BackendRunnerHooks): BackendRunner => {
-  if (!reloadsInPlaceFor(app)) {
-    return new WebFunctionRun({
+  const { reloadsInPlace, ownsChild } = runnerTraitsFor(app)
+
+  if (ownsChild) {
+    const webOptions = {
       appPath: app.path,
       tag: `${app.name}/api`,
       port: app.preferredPort,
       sink: hooks.sink,
       onUnexpectedExit: hooks.onUnexpectedExit,
-    })
+    }
+
+    return reloadsInPlace
+      ? new MixedRun({ ...webOptions, appName: app.name, onRequestLog: hooks.onRequestLog })
+      : new WebFunctionRun(webOptions)
   }
 
   // No `process.chdir` here: `ServerlessLocalRun` reads `serverless.yml` and imports the

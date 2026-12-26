@@ -138,6 +138,14 @@ export const describeStaleFiles = (files: string[]): string => {
 export interface RestartScope {
   appPath: string
   reloadsInPlace: boolean
+  /** The restart also replaced a child process (a mixed package's Web Function, or a whole web package). */
+  ownsChild: boolean
+}
+
+const liesInside = (file: string, dir: string): boolean => {
+  const relative = path.relative(dir, file)
+
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
 }
 
 /**
@@ -149,7 +157,8 @@ export interface RestartScope {
  * that target may depend on it.
  *
  * @example
- * filesServedInPlace(['/r/apps/w/api/dist/s.js'], [{ appPath: '/r/apps/w/api', reloadsInPlace: false }]) // => []
+ * const web = { appPath: '/r/apps/w/api', reloadsInPlace: false, ownsChild: true }
+ * filesServedInPlace(['/r/apps/w/api/dist/s.js'], [web]) // => []
  */
 export const filesServedInPlace = (changed: string[], targets: RestartScope[]): string[] => {
   if (
@@ -166,9 +175,38 @@ export const filesServedInPlace = (changed: string[], targets: RestartScope[]): 
 
   return changed.filter((file) => {
     return !replaced.some((t) => {
-      const relative = path.relative(t.appPath, file)
-
-      return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+      return liesInside(file, t.appPath)
     })
   })
+}
+
+/**
+ * For a changed file the generation hook did not re-resolve: is a mixed package's new child the only thing that
+ * can serve it? Then it is fresh, not stale. It needs proof that the hook works, so every target that could serve
+ * the file must have had a handler entry re-resolved; without that the file stays stale.
+ */
+// The hook re-resolves the whole local graph of each entry. So with an entry re-resolved, a file that was not
+// is a file the emulator does not load.
+export const matchesNewChildOnly = (
+  file: string,
+  targets: RestartScope[],
+  bustedUnder: (path: string) => boolean,
+): boolean => {
+  const inPlace = targets.filter((t) => {
+    return t.reloadsInPlace
+  })
+
+  const owners = inPlace.filter((t) => {
+    return liesInside(file, t.appPath)
+  })
+
+  // A shared package lies in no target, so any of them may load it.
+  const candidates = owners.length > 0 ? owners : inPlace
+
+  return (
+    candidates.length > 0 &&
+    candidates.every((t) => {
+      return t.ownsChild && [...readHandlerEntries(t.appPath)].some(bustedUnder)
+    })
+  )
 }

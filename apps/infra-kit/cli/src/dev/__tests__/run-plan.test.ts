@@ -47,7 +47,7 @@ const names = (apps: Array<{ name: string }>): string[] => {
 }
 
 describe('resolveRunPlan — backend runtimes', () => {
-  it('refuses a mixed package with http events once, names it, and leaves it out of the launch set', async () => {
+  it('launches a mixed package with http events beside the others', async () => {
     // `makeMonorepo` writes a serverless.yml with one `http` event, so `mixy` is mixed WITH http events.
     const root = temp.register(
       makeMonorepo([{ name: 'mixy', packageName: 'mixy-api', web: true }, { name: 'classic' }]),
@@ -55,11 +55,7 @@ describe('resolveRunPlan — backend runtimes', () => {
 
     const plan = await resolveRunPlan(context(root), null)
 
-    expect(names(plan.apps)).toEqual(['classic'])
-    expect(plan.refused).toHaveLength(1)
-    expect(plan.refused[0]!.app.name).toBe('mixy')
-    expect(plan.refused[0]!.reason).toContain('mixy-api')
-    expect(plan.refused[0]!.reason).toContain('one local server per package')
+    expect(names(plan.apps)).toEqual(['classic', 'mixy'])
   })
 
   it('launches web and mixed (no http events) packages unprefixed and event packages under /api/v1', async () => {
@@ -77,7 +73,6 @@ describe('resolveRunPlan — backend runtimes', () => {
       }),
     )
 
-    expect(plan.refused).toEqual([])
     expect(byName.get('weby')).toMatchObject({ runtime: 'web', prefixUrl: '' })
     expect(byName.get('mixy')).toMatchObject({ runtime: 'mixed', prefixUrl: '' })
     expect(byName.get('classic')).toMatchObject({ runtime: 'event', prefixUrl: '/api/v1' })

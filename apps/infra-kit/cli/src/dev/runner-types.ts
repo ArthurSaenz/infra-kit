@@ -58,6 +58,11 @@ export interface BackendRunner {
    * from the old module. False when a restart replaces the whole process, which always loads new code.
    */
   readonly reloadsInPlace: boolean
+  /**
+   * True when the runner spawns a detached child, which outlives this process unless `close()` runs. A mixed
+   * package sets both flags: its Lambdas reload in place and its Web Function is the child.
+   */
+  readonly ownsChild: boolean
 }
 
 /**

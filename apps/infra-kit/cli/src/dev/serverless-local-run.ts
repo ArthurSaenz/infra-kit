@@ -1,5 +1,7 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyEventQueryStringParameters, Context } from 'aws-lambda'
 import fastify from 'fastify'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'
 import type { Server } from 'node:http'
 import * as path from 'node:path'
@@ -8,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { parse as parseYaml } from 'yaml'
 
 import { createDevLogger } from './dev-logger.js'
+import { forwardRequest } from './forward-request.js'
 import type { ILogger } from './interfaces.js'
 import { createLambdaContext, readTimeoutOverrideMs } from './lambda-context.js'
 import { enterAttribution, runAttributed } from './log-attribution.js'
@@ -39,6 +42,29 @@ export interface IServerConfig {
    * what makes the attribution possible at all. Omit → those lines land in the runner's fallback bucket.
    */
   serviceTag?: string
+  /**
+   * Loopback port of the package's Web Function. When set, every request the `serverless.yml` routes do not own
+   * goes there unchanged, `/__health` included. Omit → the emulator is the whole backend.
+   */
+  forwardPort?: number
+}
+
+type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTIONS'
+
+const HTTP_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']
+
+/** Marks a preflight's question to our own router; see {@link ServerlessLocalRun.ownsRequest}. */
+const PROBE_HEADER = 'x-infra-kit-route-probe'
+
+/** One `http` event with the function that handles it. */
+interface HttpRoute {
+  http: { method: string; path: string }
+  funcDef: { handler?: string }
+}
+
+/** True for a request the `serverless.yml` routes answer. API Gateway matches no empty path parameter. */
+const matchesLambdaRoute = (request: FastifyRequest): boolean => {
+  return !request.is404 && !Object.values((request.params ?? {}) as Record<string, string>).includes('')
 }
 
 /** True when a listen error is a port-already-in-use (`EADDRINUSE`) failure. */
@@ -79,6 +105,7 @@ const hasRequestLogEnabled = (): boolean => {
 export class ServerlessLocalRun implements BackendRunner {
   /** A restart re-imports the handler modules into this same process. */
   public readonly reloadsInPlace = true
+  public readonly ownsChild = false
   /** Busts Node ESM `import()` cache on each new server instance (watch restart). */
   private readonly importCacheBust: string
   private readonly logger: ILogger
@@ -93,38 +120,53 @@ export class ServerlessLocalRun implements BackendRunner {
 
   /** `method urlAction` keys reserved synchronously, so duplicates are caught before any async import. */
   private readonly registeredRouteKeys = new Set<string>()
+  /** Random per instance, so no client can pass its own request off as a probe. */
+  private readonly probeToken = randomUUID()
 
   constructor(private readonly serverConfig: IServerConfig) {
     this.importCacheBust = `${Date.now()}`
     this.logger = createDevLogger('LocalServer')
     this.serverConfig.prefixUrl = this.serverConfig.prefixUrl ?? ''
-    this.server = fastify({ logger: false })
+
+    // Forwarding makes the router decide who owns a request, so it must match what `serverless.yml` declares and
+    // nothing else: no implicit HEAD, and no 414 for a long segment the Web Function may accept.
+    this.server = fastify(
+      serverConfig.forwardPort === undefined
+        ? { logger: false }
+        : { logger: false, exposeHeadRoutes: false, routerOptions: { maxParamLength: Number.MAX_SAFE_INTEGER } },
+    )
 
     // Add CORS support for local development
-    this.server.addHook(
-      'onRequest',
-      async (
-        request: { method: string },
-        reply: { header: (k: string, v: string) => unknown; status: (n: number) => { send: () => void } },
-      ) => {
-        // Claim every line the rest of this request emits for this app. `enterWith` (not `run`) because
-        // fastify owns the call into the handler — we cannot wrap it. Entering here makes the WHOLE
-        // remaining hook chain a continuation of this context: the handler, `onResponse` (where the raw
-        // request line is written), and the error handler all attribute to the same app.
-        const serviceTag = this.serverConfig.serviceTag
+    this.server.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
+      if (this.matchesProbe(request)) return reply.code(matchesLambdaRoute(request) ? 200 : 404).send()
 
-        if (serviceTag != null) enterAttribution(serviceTag)
+      // Claim every line the rest of this request emits for this app. `enterWith` (not `run`) because
+      // fastify owns the call into the handler — we cannot wrap it. Entering here makes the WHOLE
+      // remaining hook chain a continuation of this context: the handler, `onResponse` (where the raw
+      // request line is written), and the error handler all attribute to the same app.
+      const serviceTag = this.serverConfig.serviceTag
 
-        reply.header('Access-Control-Allow-Origin', '*')
-        reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
-        reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
+      if (serviceTag != null) enterAttribution(serviceTag)
 
-        // Handle preflight OPTIONS requests
-        if (request.method === 'OPTIONS') {
-          reply.status(204).send()
-        }
-      },
-    )
+      // Before any CORS header: the Web Function answers for its own routes, preflight included. And before
+      // fastify parses the body, so the bytes pass unread.
+      const { forwardPort } = this.serverConfig
+
+      if (forwardPort !== undefined && !(await this.ownsRequest(request))) {
+        this.forward(request, reply, forwardPort)
+
+        return reply
+      }
+
+      reply.header('Access-Control-Allow-Origin', '*')
+      reply.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS')
+      reply.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With')
+
+      // Handle preflight OPTIONS requests
+      if (request.method === 'OPTIONS') {
+        return reply.status(204).send()
+      }
+    })
 
     // Per-request visibility for live dev traffic. Two independent sinks: a structured
     // `onRequestLog` callback (the dev-server tags + timestamps it in its tail) and/or the
@@ -132,19 +174,18 @@ export class ServerlessLocalRun implements BackendRunner {
     const onRequestLog = this.serverConfig.onRequestLog
 
     if (hasRequestLogEnabled() || onRequestLog) {
-      this.server.addHook(
-        'onResponse',
-        async (request: { method: string; url: string }, reply: { statusCode: number; elapsedTime: number }) => {
-          const ms = Math.round(reply.elapsedTime)
-          // Trim the query string so the tail shows a clean route, not `?a=b` noise.
-          const requestPath = request.url.split('?')[0] ?? request.url
+      this.server.addHook('onResponse', async (request: FastifyRequest, reply: FastifyReply) => {
+        if (this.matchesProbe(request)) return
 
-          onRequestLog?.({ method: request.method, path: requestPath, status: reply.statusCode, ms })
-          if (hasRequestLogEnabled()) {
-            process.stdout.write(`${request.method} ${request.url} → ${reply.statusCode} ${ms}ms\n`)
-          }
-        },
-      )
+        const ms = Math.round(reply.elapsedTime)
+        // Trim the query string so the tail shows a clean route, not `?a=b` noise.
+        const requestPath = request.url.split('?')[0] ?? request.url
+
+        onRequestLog?.({ method: request.method, path: requestPath, status: reply.statusCode, ms })
+        if (hasRequestLogEnabled()) {
+          process.stdout.write(`${request.method} ${request.url} → ${reply.statusCode} ${ms}ms\n`)
+        }
+      })
     }
   }
 
@@ -164,9 +205,10 @@ export class ServerlessLocalRun implements BackendRunner {
    * bound port so `/__health` reports the real value.
    */
   public async start(): Promise<number> {
-    this.registerHealthRoute()
+    // A forwarding emulator leaves `/__health` to the Web Function: its answer covers the child too.
+    if (this.serverConfig.forwardPort === undefined) this.registerHealthRoute()
 
-    await Promise.all(this.loadRoutes())
+    await this.loadRoutes()
 
     const boundPort = await this.listenWithFallback()
 
@@ -245,7 +287,50 @@ export class ServerlessLocalRun implements BackendRunner {
     })
   }
 
-  private loadRoutes(): Promise<void>[] {
+  /**
+   * Whether a Lambda route answers `request`. A preflight belongs to the owner of the method it asks about, and
+   * only the router can say who that is for a concrete URL, so the server asks itself with a marked request.
+   */
+  // Not `hasRoute`: it compares patterns. Beside `POST /x/special` it denies `GET /x/special`, which
+  // `GET /x/{id}` serves.
+  private async ownsRequest(request: FastifyRequest): Promise<boolean> {
+    if (matchesLambdaRoute(request)) return true
+    if (request.method !== 'OPTIONS') return false
+
+    const wanted = HTTP_METHODS.find((method) => {
+      return method === request.headers['access-control-request-method']
+    })
+
+    // `inject` throws for a method it does not know.
+    if (wanted === undefined) return false
+
+    const answer = await this.server.inject({
+      method: wanted,
+      url: request.url,
+      headers: { [PROBE_HEADER]: this.probeToken },
+    })
+
+    return answer.statusCode === 200
+  }
+
+  private matchesProbe(request: FastifyRequest): boolean {
+    return request.headers[PROBE_HEADER] === this.probeToken
+  }
+
+  private forward(request: FastifyRequest, reply: FastifyReply, port: number): void {
+    reply.hijack()
+
+    if (request.headers.upgrade?.toLowerCase() === 'websocket') {
+      reply.raw.writeHead(501, { 'content-type': 'application/json' })
+      reply.raw.end(JSON.stringify({ message: 'infra-kit dev does not forward WebSocket upgrades' }))
+
+      return
+    }
+
+    forwardRequest(request.raw, reply.raw, port)
+  }
+
+  private async loadRoutes(): Promise<void> {
     const serverlessYmlPath = path.join(this.serverConfig.controllersPath, 'serverless.yml')
     const fileContents = fs.readFileSync(serverlessYmlPath, 'utf8')
 
@@ -253,9 +338,9 @@ export class ServerlessLocalRun implements BackendRunner {
       functions: Record<string, { events?: Array<{ http?: { method: string; path: string } }>; handler?: string }>
     }
 
-    const p: Promise<void>[] = []
+    const routes: HttpRoute[] = []
 
-    if (!data?.functions) return p
+    if (!data?.functions) return
 
     for (const funcDef of Object.values(data.functions)) {
       if (!funcDef?.events?.length) continue
@@ -263,15 +348,40 @@ export class ServerlessLocalRun implements BackendRunner {
         const http = element?.http
 
         if (!http) continue
-        p.push(this.defineRoute(http, funcDef))
+        routes.push({ http, funcDef })
       }
     }
 
-    return p
+    const load = (selected: HttpRoute[]): Promise<void[]> => {
+      return Promise.all(
+        selected.map((route) => {
+          return this.defineRoute(route)
+        }),
+      )
+    }
+
+    const matchesAny = ({ http }: HttpRoute): boolean => {
+      return this.serverConfig.forwardPort !== undefined && String(http.method).toUpperCase() === 'ANY'
+    }
+
+    await load(
+      routes.filter((route) => {
+        return !matchesAny(route)
+      }),
+    )
+
+    // Last, so an explicit method on the same path wins over `any`, as in API Gateway.
+    await load(routes.filter(matchesAny))
   }
 
-  private async defineRoute(http: { method: string; path: string }, funcDef: { handler?: string }): Promise<void> {
+  private async defineRoute({ http, funcDef }: HttpRoute): Promise<void> {
+    const forwards = this.serverConfig.forwardPort !== undefined
+    // `{proxy+}` takes the rest of the path, which fastify spells `*` and names `*`.
+    const greedyName = forwards ? /\{([^{}]+)\+\}$/.exec(http.path.toString())?.[1] : undefined
+
     let url = http.path.toString()
+
+    if (greedyName !== undefined) url = url.replace(/\{[^{}]+\+\}$/, '*')
 
     url = url.replaceAll('{', ':').replaceAll('}', '')
 
@@ -279,10 +389,13 @@ export class ServerlessLocalRun implements BackendRunner {
 
     urlAction = urlAction[0] === '/' ? urlAction : `/${urlAction}`
 
-    const validMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']
     const method = String(http.method).toUpperCase()
 
-    if (!validMethods.includes(method)) {
+    const methods = HTTP_METHODS.filter((candidate) => {
+      return candidate === method || (forwards && method === 'ANY')
+    })
+
+    if (methods.length === 0) {
       throw new Error(`Invalid HTTP method: "${http.method}" for URL: ${urlAction}`)
     }
 
@@ -334,23 +447,33 @@ export class ServerlessLocalRun implements BackendRunner {
     const traceLogger = this.logger.createChild({ serviceName: 'RequestLogger' })
 
     this.server.route({
-      method: method as 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTIONS',
+      method: methods.filter((candidate) => {
+        return method !== 'ANY' || !this.server.hasRoute({ method: candidate, url: urlAction })
+      }),
       url: urlAction,
-      handler: async (
-        request: { body?: unknown; query?: unknown; params?: unknown; headers?: unknown },
-        reply: {
-          headers: (h: Record<string, string | string[]>) => unknown
-          code: (n: number) => { send: (body?: unknown) => void }
-        },
-      ) => {
+      handler: async (request: FastifyRequest, reply: FastifyReply) => {
         const controller = this.controllers[routeKey]
 
         if (!controller) throw new Error(`No controller for ${routeKey}`)
         const handlerFn = controller.action[controller.handler]
 
         if (!handlerFn) throw new Error(`No handler ${controller.handler} for ${urlAction}`)
+
+        const { '*': rest, ...named } = (request.params ?? {}) as Record<string, string>
+        const params = greedyName === undefined ? request.params : { ...named, [greedyName]: rest }
+
         const retVal = await handlerFn(
-          this.getEventObj(request.body, request.query, request.params, request.headers, method, urlAction),
+          this.getEventObj({
+            body: request.body,
+            query: request.query,
+            params,
+            headers: request.headers,
+            httpMethod: method === 'ANY' ? request.method : method,
+            resource: urlAction,
+            // An event package has always received the route pattern here. A greedy route is useless without the
+            // real path, and it exists only in this mode.
+            path: forwards ? (request.url.split('?')[0] ?? urlAction) : urlAction,
+          }),
           createLambdaContext({
             functionName: 'local-dev',
             timeoutMs: readTimeoutOverrideMs() ?? DEFAULT_LAMBDA_TIMEOUT_MS,
@@ -366,23 +489,26 @@ export class ServerlessLocalRun implements BackendRunner {
     })
   }
 
-  private getEventObj(
-    requestBody?: unknown,
-    queryParams?: unknown,
-    pathParameters?: unknown,
-    headers?: unknown,
-    httpMethod = '',
-    path = '',
-  ): APIGatewayProxyEvent {
+  private getEventObj(request: {
+    body: unknown
+    query: unknown
+    params: unknown
+    headers: unknown
+    httpMethod: string
+    resource: string
+    path: string
+  }): APIGatewayProxyEvent {
+    const { httpMethod, path: requestPath, resource } = request
+
     const retVal = {
-      body: requestBody ? JSON.stringify(requestBody) : null,
-      headers: (headers ?? {}) as APIGatewayProxyEvent['headers'],
+      body: request.body ? JSON.stringify(request.body) : null,
+      headers: (request.headers ?? {}) as APIGatewayProxyEvent['headers'],
       multiValueHeaders: {},
       httpMethod,
       isBase64Encoded: false,
-      path,
-      pathParameters: pathParameters ?? null,
-      queryStringParameters: (queryParams as APIGatewayProxyEventQueryStringParameters) ?? null,
+      path: requestPath,
+      pathParameters: request.params ?? null,
+      queryStringParameters: (request.query as APIGatewayProxyEventQueryStringParameters) ?? null,
       multiValueQueryStringParameters: null,
       stageVariables: null,
       requestContext: {
@@ -408,14 +534,14 @@ export class ServerlessLocalRun implements BackendRunner {
           userAgent: null,
           userArn: null,
         },
-        path,
+        path: requestPath,
         stage: '',
         requestId: '',
         requestTimeEpoch: 0,
         resourceId: '',
-        resourcePath: path,
+        resourcePath: resource,
       },
-      resource: path,
+      resource,
     }
 
     ;(retVal as APIGatewayProxyEvent & { source: string }).source = 'aws.events'

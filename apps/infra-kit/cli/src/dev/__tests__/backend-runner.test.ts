@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 
-import { createBackendRunner } from 'src/dev/backend-runner'
+import { createBackendRunner, runnerTraitsFor } from 'src/dev/backend-runner'
 import type { BackendRunnerHooks } from 'src/dev/backend-runner'
+import { MixedRun } from 'src/dev/mixed-run'
 import type { IApiAppConfig } from 'src/dev/runner-types'
 import { ServerlessLocalRun } from 'src/dev/serverless-local-run'
 import { WebFunctionRun } from 'src/dev/web-function-run'
+
+import { createTempTracker } from './fixtures'
 
 const hooks: BackendRunnerHooks = {
   sink: { write: () => {} },
@@ -12,11 +18,24 @@ const hooks: BackendRunnerHooks = {
   onUnexpectedExit: () => {},
 }
 
-const app = (runtime: IApiAppConfig['runtime']): IApiAppConfig => {
+const temp = createTempTracker()
+
+afterAll(() => {
+  temp.cleanup()
+})
+
+const HTTP_YML = 'functions:\n  f:\n    handler: dist/h.run\n    events:\n      - http: { method: get, path: x }\n'
+const QUEUE_YML = 'functions:\n  f:\n    handler: dist/h.run\n    events:\n      - sqs: arn:q\n'
+
+const app = (runtime: IApiAppConfig['runtime'], yml?: string): IApiAppConfig => {
+  const dir = temp.register(fs.mkdtempSync(path.join(os.tmpdir(), 'ik-runner-')))
+
+  if (yml !== undefined) fs.writeFileSync(path.join(dir, 'serverless.yml'), yml)
+
   return {
     name: 'svc',
     packageName: 'svc-api',
-    path: '/repo/apps/svc/api',
+    path: dir,
     preferredPort: undefined,
     appScopedPort: undefined,
     prefixUrl: runtime === 'event' ? '/api/v1' : '',
@@ -25,21 +44,19 @@ const app = (runtime: IApiAppConfig['runtime']): IApiAppConfig => {
 }
 
 describe('createBackendRunner', () => {
-  it('runs an Event Function package in the in-process emulator, which reloads in place', () => {
-    const runner = createBackendRunner(app('event'), hooks)
+  it.each([
+    ['an event package', app('event', HTTP_YML), ServerlessLocalRun, true, false],
+    ['a web package', app('web'), WebFunctionRun, false, true],
+    ['a mixed package without http events', app('mixed', QUEUE_YML), WebFunctionRun, false, true],
+    ['a mixed package with http events', app('mixed', HTTP_YML), MixedRun, true, true],
+    // MixedRun then fails the start with the parse error.
+    ['a mixed package whose manifest does not parse', app('mixed', 'functions: [\n'), MixedRun, true, true],
+  ] as const)('picks the runner of %s', (_label, target, expected, reloadsInPlace, ownsChild) => {
+    const runner = createBackendRunner(target, hooks)
 
-    expect(runner).toBeInstanceOf(ServerlessLocalRun)
-    expect(runner.reloadsInPlace).toBe(true)
+    expect(runner).toBeInstanceOf(expected)
+    expect(runner).toMatchObject({ reloadsInPlace, ownsChild })
+    expect(runnerTraitsFor(target)).toEqual({ reloadsInPlace, ownsChild })
+    expect(runner.getRegisteredRoutes()).toEqual([])
   })
-
-  it.each(['web', 'mixed'] as const)(
-    'runs a %s package as a Web Function child, which does not reload in place',
-    (runtime) => {
-      const runner = createBackendRunner(app(runtime), hooks)
-
-      expect(runner).toBeInstanceOf(WebFunctionRun)
-      expect(runner.reloadsInPlace).toBe(false)
-      expect(runner.getRegisteredRoutes()).toEqual([])
-    },
-  )
 })

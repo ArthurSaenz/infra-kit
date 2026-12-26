@@ -338,5 +338,9 @@ describe('hasHttpEvents', () => {
     expect(hasHttpEvents(path.join(root, 'apps', 'classic', 'api'))).toBe(true)
     expect(hasHttpEvents(queueDir)).toBe(false)
     expect(hasHttpEvents(path.join(root, 'apps', 'weby', 'api'))).toBe(false)
+
+    fs.writeFileSync(path.join(queueDir, 'serverless.yml'), 'functions: [\n')
+
+    expect(hasHttpEvents(queueDir), 'a file that does not parse proves nothing').toBe(null)
   })
 })

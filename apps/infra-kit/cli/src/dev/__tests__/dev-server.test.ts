@@ -5145,30 +5145,81 @@ describe('devServerRunner — Web Function backends', () => {
     }
   }, 30000)
 
-  it('fails the run, instead of exiting 0, when every selected app is refused', async () => {
-    // `makeMonorepo` writes a serverless.yml with an `http` event, so this mixed package is refused.
-    const root = fs.realpathSync(temp.register(makeMonorepo([{ name: 'mixy', packageName: 'mixy-api', web: true }])))
-
+  const makeMixedRunner = (root: string, logs: string[], painted: ReadySummary[]): DevServerRunner => {
     process.chdir(root)
 
-    const runner = new DevServerRunner(
-      {},
+    return new DevServerRunner(
+      { routes: true },
       async () => {},
       undefined,
       undefined,
       undefined,
-      capturingRenderer([], []),
+      capturingRenderer(logs, painted),
       undefined,
       workingProxy(),
     )
+  }
+
+  it('fails a mixed package with an unreadable serverless.yml by its parse error, and starts the others', async () => {
+    const root = fs.realpathSync(
+      temp.register(
+        makeMonorepo([
+          { name: 'mixy', packageName: 'mixy-api', web: true },
+          { name: 'classic', packageName: 'classic-api', withHandler: true },
+        ]),
+      ),
+    )
+
+    fs.writeFileSync(path.join(root, 'apps', 'mixy', 'api', 'serverless.yml'), 'functions: [\n')
+
+    const logs: string[] = []
+    const painted: ReadySummary[] = []
+    const runner = makeMixedRunner(root, logs, painted)
+
+    await runner.start()
 
     try {
-      await expect(runner.start()).rejects.toThrow(
-        /no app started \(1 of 1 failed\)\. First failure: mixy-api: mixed package with http events: one local server per package/,
-      )
+      expect(painted.at(-1)?.failed).toMatchObject([
+        { tag: 'mixy/api', reason: expect.stringContaining('serverless.yml') as string },
+      ])
+
+      expect(
+        painted.at(-1)?.endpoints.map((e) => {
+          return e.tag
+        }),
+      ).toEqual(['classic/api'])
     } finally {
       await runner.shutdown()
     }
+  }, 15000)
+
+  it('serves a mixed package with http events at one address and reaps its child', async () => {
+    const root = fs.realpathSync(
+      temp.register(makeMonorepo([{ name: 'mixy', packageName: 'mixy-api', web: true, withHandler: true }])),
+    )
+
+    const logs: string[] = []
+    const painted: ReadySummary[] = []
+    const runner = makeMixedRunner(root, logs, painted)
+
+    await runner.start()
+
+    let web: WebHealth | undefined
+
+    try {
+      const port = readFragmentOf(root, 'mixy').port as number
+
+      expect(painted.at(-1)?.endpoints).toMatchObject([{ tag: 'mixy/api', health: 'ok' }])
+      expect(logs.join('\n')).toMatch(/mixy \(\d+\): .*GET \/api\/v1\/ping.* \(the Web Function owns the rest\)/)
+      expect((await fetch(`http://127.0.0.1:${port}/api/v1/ping`)).status).toBe(200)
+
+      web = await webHealth(port)
+    } finally {
+      await runner.shutdown()
+    }
+
+    expect(hasLiveProcess(web.pid)).toBe(false)
+    expect(hasLiveProcess(web.grandchild)).toBe(false)
   }, 15000)
 
   it('shutdown() during a pending Web Function boot leaves no live child', async () => {

@@ -91,10 +91,14 @@ export function discoverApiApps(root: string): DiscoveredApiApp[] {
   return apps
 }
 
-/** True when `<apiPath>/serverless.yml` declares at least one `http` event. A missing or unreadable file is `false`. */
-export function hasHttpEvents(apiPath: string): boolean {
+/** Whether `<apiPath>/serverless.yml` declares an `http` event: `false` for a missing file, `null` for one that does not parse. */
+export function hasHttpEvents(apiPath: string): boolean | null {
+  const manifest = path.join(apiPath, EVENT_FUNCTIONS_MANIFEST)
+
+  if (!fs.existsSync(manifest)) return false
+
   try {
-    const data = parseYaml(fs.readFileSync(path.join(apiPath, EVENT_FUNCTIONS_MANIFEST), 'utf8')) as {
+    const data = parseYaml(fs.readFileSync(manifest, 'utf8')) as {
       functions?: Record<string, { events?: Array<{ http?: unknown }> } | null>
     } | null
 
@@ -104,7 +108,7 @@ export function hasHttpEvents(apiPath: string): boolean {
       })
     })
   } catch {
-    return false
+    return null
   }
 }
 

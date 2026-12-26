@@ -86,7 +86,9 @@ A Web Function is one long-running HTTP server per package (AWS Lambda Web Funct
   `.node-version`. A dist change restarts it.
 - The package `build` is plain `tsc`. The deploy toolkit bundles the entry itself
   (`deployWebFunction` in `deploy.ts`); the package carries no bundle script and no `esbuild`.
-- A mixed package runs one local server: its `serverless.yml` must not declare `http` events.
+- A mixed package has one local address. The `http` events of its `serverless.yml` answer under `/api/v1`, and the
+  Web Function gets every other request, `/__health` included. A CORS preflight goes to the backend that serves the
+  method it asks about. `infra-kit dev` does not forward WebSocket upgrades in such a package.
 
 ### Run a background Lambda locally
 

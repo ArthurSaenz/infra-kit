@@ -1,12 +1,13 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   canHotReload,
   describeStaleFiles,
   filesServedInPlace,
+  matchesNewChildOnly,
   readHandlerEntries,
   resetHandlerEntryCache,
 } from 'src/dev/reload-scope'
@@ -110,8 +111,8 @@ describe('describeStaleFiles', () => {
 })
 
 describe('filesServedInPlace', () => {
-  const web = { appPath: '/r/apps/web/api', reloadsInPlace: false }
-  const event = { appPath: '/r/apps/event/api', reloadsInPlace: true }
+  const web = { appPath: '/r/apps/web/api', reloadsInPlace: false, ownsChild: true }
+  const event = { appPath: '/r/apps/event/api', reloadsInPlace: true, ownsChild: false }
   const webFile = '/r/apps/web/api/dist/controllers_server/server.js'
   const eventFile = '/r/apps/event/api/dist/handler.js'
   const packageFile = '/r/packages/shared/dist/index.js'
@@ -130,5 +131,73 @@ describe('filesServedInPlace', () => {
 
   it('does not treat a sibling path with the same prefix as inside the target', () => {
     expect(filesServedInPlace(['/r/apps/web/api-2/dist/x.js'], [web, event])).toEqual(['/r/apps/web/api-2/dist/x.js'])
+  })
+})
+
+describe('matchesNewChildOnly', () => {
+  /** An app whose `serverless.yml` declares one entry, `dist/handler.js`. */
+  const target = (name: string, ownsChild: boolean) => {
+    const appPath = path.join(root, 'apps', name, 'api')
+
+    fs.mkdirSync(appPath, { recursive: true })
+    fs.writeFileSync(path.join(appPath, 'serverless.yml'), 'functions:\n  f:\n    handler: dist/handler.run\n')
+
+    return { appPath, reloadsInPlace: true, ownsChild }
+  }
+
+  let root = ''
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'new-child-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+
+  const always = (): boolean => {
+    return true
+  }
+
+  const never = (): boolean => {
+    return false
+  }
+
+  it('vouches for a Web Function file when the hook re-resolved an entry of the same package', () => {
+    const mixed = target('mixed', true)
+    const file = path.join(mixed.appPath, 'dist/controllers_server/server.js')
+
+    expect(matchesNewChildOnly(file, [mixed], always)).toBe(true)
+    expect(matchesNewChildOnly(file, [mixed, target('event', false)], always)).toBe(true)
+  })
+
+  it('vouches for nothing when the hook did nothing', () => {
+    const mixed = target('mixed', true)
+
+    expect(matchesNewChildOnly(path.join(mixed.appPath, 'dist/x.js'), [mixed], never)).toBe(false)
+  })
+
+  it('vouches for nothing when a boot-failed target re-resolved no entry', () => {
+    const [recovered, failed] = [target('one', true), target('two', true)]
+
+    const bustedUnder = (entry: string): boolean => {
+      return entry.startsWith(recovered.appPath)
+    }
+
+    expect(matchesNewChildOnly('/r/packages/shared/dist/index.js', [recovered, failed], bustedUnder)).toBe(false)
+  })
+
+  it('vouches for a shared package only while no event target could have loaded it', () => {
+    const file = path.join(root, 'packages/shared/dist/index.js')
+    const mixed = target('mixed', true)
+
+    expect(matchesNewChildOnly(file, [mixed], always)).toBe(true)
+    expect(matchesNewChildOnly(file, [mixed, target('event', false)], always)).toBe(false)
+  })
+
+  it('never vouches for a file of an event package', () => {
+    const event = target('event', false)
+
+    expect(matchesNewChildOnly(path.join(event.appPath, 'dist/x.js'), [event], always)).toBe(false)
   })
 })

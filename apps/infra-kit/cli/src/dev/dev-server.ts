@@ -40,7 +40,7 @@ import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config'
 
 import { AtlasRuntime } from './atlas/atlas-state.js'
 import type { AtlasUiInput } from './atlas/atlas-state.js'
-import { createBackendRunner, reloadsInPlaceFor } from './backend-runner.js'
+import { createBackendRunner, runnerTraitsFor } from './backend-runner.js'
 import { buildClosureMap, selectPackageRestartTargets } from './dep-closure.js'
 import type { ClosureMap, DryRunner } from './dep-closure.js'
 import { DevContextStore } from './dev-context-store.js'
@@ -87,7 +87,8 @@ import {
 } from './proxy/portless-driver.js'
 import type { PortlessDriver } from './proxy/portless-driver.js'
 import { serviceInstallCommand } from './proxy/portless-link.js'
-import { canHotReload, describeStaleFiles, filesServedInPlace } from './reload-scope.js'
+import { canHotReload, describeStaleFiles, filesServedInPlace, matchesNewChildOnly } from './reload-scope.js'
+import type { RestartScope } from './reload-scope.js'
 import { DevRenderer, resolveEndpointUrl } from './render.js'
 import type { DegradedRow, EndpointRow, HealthState, LogLevel, ProxyRouteRow, ReadySummary, UiRef } from './render.js'
 import { RestartScheduler } from './restart-scheduler.js'
@@ -337,8 +338,8 @@ export class DevServerRunner {
   /** Every `<release>.<package>.<repo>` alias this runner registered; removed one-by-one in {@link shutdown}. */
   private readonly registeredAliases = new Set<string>()
   /**
-   * Child-process runners whose `start()` has not settled. Shutdown closes them: a detached child outlives
-   * this process, while an in-process emulator dies with it, so only the former is tracked.
+   * Runners with a child process whose `start()` has not settled. Shutdown closes them: a detached child
+   * outlives this process, while an in-process emulator alone dies with it, so only the former is tracked.
    */
   private readonly bootingRunners = new Set<BackendRunner>()
   /**
@@ -482,7 +483,7 @@ export class DevServerRunner {
       this.renderer.narrate('👀 Watch mode: will rebuild and restart on file save')
     }
 
-    const { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy, refused } = await resolveRunPlan(
+    const { apps, uiApps, apiAppsAll, uiAppsAll, wantedLocalPkgs, presetProxy } = await resolveRunPlan(
       {
         options: this.options,
         monorepoRoot: this.monorepoRoot,
@@ -492,14 +493,6 @@ export class DevServerRunner {
       },
       include,
     )
-
-    for (const refusal of refused) {
-      this.renderer.log(`❌ Failed to start ${refusal.app.name}: ${refusal.reason}`, 'error')
-      this.failedApps.push(refusal)
-    }
-
-    // Refused apps were asked for, so they count in every "N of M" the run reports.
-    const planned = apps.length + refused.length
 
     if (await this.endsBeforeBoot(apps, uiApps)) return
 
@@ -521,11 +514,11 @@ export class DevServerRunner {
       this.renderer.narrate(
         this.failedApps.length === 0
           ? '🎉 All servers started!'
-          : `⚠️  ${this.appServers.length}/${planned} servers started — ${this.failedApps.length} failed`,
+          : `⚠️  ${this.appServers.length}/${apps.length} servers started — ${this.failedApps.length} failed`,
       )
 
       this.renderer.narrate(`📝 Logs → ${homeShorten(this.sink.dir)} (one file per service)`)
-      this.assertNoBootFailuresWhenReusing(planned)
+      this.assertNoBootFailuresWhenReusing(apps.length)
     }
 
     // The label for what the user asked to run. Derived from the post-`--app` sets — not from
@@ -593,7 +586,7 @@ export class DevServerRunner {
     // without `--watch` it is gone for the session, which is why a broken local pairing refuses above.
     if (this.appServers.length === 0 && uiApps.length === 0 && this.failedApps.length > 0) {
       throw new Error(
-        `infra-kit dev: no app started (${this.failedApps.length} of ${planned} failed). ` +
+        `infra-kit dev: no app started (${this.failedApps.length} of ${apps.length} failed). ` +
           `First failure: ${this.failedApps[0]?.reason ?? 'unknown'}`,
       )
     }
@@ -1157,7 +1150,7 @@ export class DevServerRunner {
       },
     })
 
-    if (!server.reloadsInPlace) this.bootingRunners.add(server)
+    if (server.ownsChild) this.bootingRunners.add(server)
 
     try {
       return await this.bindRunner(app, server)
@@ -1366,7 +1359,7 @@ export class DevServerRunner {
     // Only an in-place reload grows this process. A target with no runner yet (boot-failed) is judged by the
     // runner it will get.
     const reloadsHere = targets.some(({ idx, app }) => {
-      return this.appServers[idx]?.server.reloadsInPlace ?? reloadsInPlaceFor(app)
+      return this.appServers[idx]?.server.reloadsInPlace ?? runnerTraitsFor(app).reloadsInPlace
     })
 
     const budget = reloadsHere ? (this.moduleGeneration?.budgetState() ?? 'ok') : 'ok'
@@ -1526,10 +1519,12 @@ export class DevServerRunner {
 
     // Judged by the runner each target got back, so a recovering boot-failed target counts as what it now is.
     const scopes = outcomes.map(({ app, entry }) => {
-      return { appPath: app.path, reloadsInPlace: entry?.server.reloadsInPlace ?? reloadsInPlaceFor(app) }
+      const { reloadsInPlace, ownsChild } = entry?.server ?? runnerTraitsFor(app)
+
+      return { appPath: app.path, reloadsInPlace, ownsChild }
     })
 
-    const stale = anyRestarted ? this.resolveStaleFiles(filesServedInPlace(staleFiles, scopes), targets) : []
+    const stale = anyRestarted ? this.resolveStaleFiles(filesServedInPlace(staleFiles, scopes), scopes) : []
 
     // NOT `✅ Restarted`. The fastify server really was replaced — but the changed module was not
     // re-evaluated, so Node's registry still holds the version first loaded and this app is serving the
@@ -1566,20 +1561,23 @@ export class DevServerRunner {
    *   for this generation, so a changed file whose directory is absent was genuinely not re-evaluated.
    *   This is what catches the hook silently doing nothing (a mis-anchored root, a passed cap): the
    *   busted set is empty, every changed file reports stale, and the runner says so instead of ✅.
+   *   A file only a mixed package's new child loads is never re-resolved here, and is not stale.
    * - **No hook** — fall back to entry-ness, the narrower contract that mode actually offers.
    */
-  private resolveStaleFiles(changed: string[], targets: Array<{ app: IApiAppConfig }>): string[] {
+  private resolveStaleFiles(changed: string[], targets: RestartScope[]): string[] {
     const generation = this.moduleGeneration
 
     if (generation) {
       return changed.filter((file) => {
-        return !generation.bustedUnder(path.dirname(file))
+        return (
+          !generation.bustedUnder(path.dirname(file)) && !matchesNewChildOnly(file, targets, generation.bustedUnder)
+        )
       })
     }
 
     return changed.filter((file) => {
       return !targets.some((t) => {
-        return canHotReload(file, t.app.path)
+        return canHotReload(file, t.appPath)
       })
     })
   }
@@ -2188,16 +2186,6 @@ export class DevServerRunner {
    */
   private async endsBeforeBoot(apps: IApiAppConfig[], uiApps: DiscoveredUiApp[]): Promise<boolean> {
     if (apps.length === 0 && uiApps.length === 0) {
-      // Every selected app was refused: that is a failure to report, not an empty plan to exit 0 on.
-      const [first] = this.failedApps
-
-      if (first) {
-        throw new Error(
-          `infra-kit dev: no app started (${this.failedApps.length} of ${this.failedApps.length} failed). ` +
-            `First failure: ${first.reason}`,
-        )
-      }
-
       this.renderer.log('⚠️  No API or UI apps to run', 'warn')
 
       return true
@@ -2484,8 +2472,9 @@ export class DevServerRunner {
       }
 
       const routes = server.getRegisteredRoutes()
+      const rest = server.ownsChild ? ' (the Web Function owns the rest)' : ''
 
-      this.renderer.log(`   ${app.name} (${routes.length}): ${routes.length > 0 ? routes.join(', ') : '(none)'}`)
+      this.renderer.log(`   ${app.name} (${routes.length}): ${routes.length > 0 ? routes.join(', ') : '(none)'}${rest}`)
     }
   }
 

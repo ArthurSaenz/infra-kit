@@ -124,6 +124,7 @@ const delay = (ms: number): Promise<void> => {
 // registry reaches it on a second Ctrl-C.
 export class WebFunctionRun implements BackendRunner {
   public readonly reloadsInPlace = false
+  public readonly ownsChild = true
 
   private readonly spawn: SpawnWebFunction
   private readonly pickFreePort: () => Promise<number>
