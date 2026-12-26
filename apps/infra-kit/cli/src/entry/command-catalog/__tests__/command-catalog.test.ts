@@ -424,6 +424,7 @@ describe('command catalog — CLI/MCP name parity', () => {
     'config-get': 'config-get',
     'dev-status': 'dev-status',
     e2e: 'e2e',
+    invoke: 'invoke',
     setup: 'setup',
   }
 

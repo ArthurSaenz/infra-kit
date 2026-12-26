@@ -88,6 +88,15 @@ A Web Function is one long-running HTTP server per package (AWS Lambda Web Funct
   (`deployWebFunction` in `deploy.ts`); the package carries no bundle script and no `esbuild`.
 - A mixed package runs one local server: its `serverless.yml` must not declare `http` events.
 
+### Run a background Lambda locally
+
+`infra-kit dev` serves `http` only. `infra-kit invoke <app> <function>` runs one cron or SQS function once, from the
+built `dist`, on the loaded env, after a confirmation.
+
+- A scheduled function gets a generated event. An SQS function needs `--body '<json>'` or `--event <file>`.
+- The process ends when the handler returns, so work the handler does not await is lost, as in Lambda.
+- The literal variables of `serverless.yml` (`STAGE: dev`) are not set, and `missingEnv` does not list them.
+
 The `src/` root holds only entry/glue files. No flat files in `services/`, and no `services/__tests__/`:
 a test belongs to a domain or to `src/__tests__/`.
 

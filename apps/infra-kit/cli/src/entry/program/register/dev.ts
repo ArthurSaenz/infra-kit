@@ -5,10 +5,11 @@ import { devStatus, devStatusMcpTool } from 'src/commands/dev-status'
 import { e2e, e2eMcpTool } from 'src/commands/e2e'
 import { heavy } from 'src/commands/heavy'
 import { heavyStatus } from 'src/commands/heavy-status'
+import { invoke, invokeMcpTool } from 'src/commands/invoke'
 import type { CommandCatalogEntry } from 'src/entry/command-catalog/catalog-entry'
 import { emit, jsonOutput } from 'src/lib/json-output'
 
-/** `dev`, `dev-status`, `heavy`, `heavy-status` and `e2e`. */
+/** `dev`, `dev-status`, `heavy`, `heavy-status`, `e2e` and `invoke`. */
 export const registerDevCommands = (program: Command): void => {
   program
     .command('dev')
@@ -94,6 +95,20 @@ export const registerDevCommands = (program: Command): void => {
         await e2e({ app: options.app, dryRun: options.dryRun, yes: options.yes, cloud: options.cloud, playwrightArgs }),
       )
     })
+
+  // The background half of a backend: `dev` serves http, and a schedule or SQS Lambda has no request to
+  // answer. One run per call, because the handler does its real work on the loaded env.
+  program
+    .command('invoke')
+    .description('Run one Lambda once from dist, on the loaded env (cron and SQS functions `dev` does not serve)')
+    .argument('[app]', 'App folder whose apps/<app>/api has the function')
+    .argument('[function]', 'Function name in its serverless.yml')
+    .option('--body <json>', 'Body of one SQS message')
+    .option('--event <file>', 'JSON file with the whole event')
+    .option('-y, --yes', 'Skip the confirmation')
+    .action(async (app: string | undefined, functionName: string | undefined, options) => {
+      emit(await invoke({ app, function: functionName, body: options.body, event: options.event, yes: options.yes }))
+    })
 }
 
 /** Cross-surface metadata of the commands registered above, in palette order. */
@@ -141,6 +156,15 @@ export const devCatalog: CommandCatalogEntry[] = [
     mcpExposed: false,
     mutating: true,
     groupPath: ['e2e'],
+  },
+  // Out of the palette: it dispatches a bare group path, and `invoke` without names only refuses.
+  {
+    cliName: 'invoke',
+    menuGroup: null,
+    mcpTool: invokeMcpTool,
+    mcpExposed: false,
+    mutating: true,
+    groupPath: ['invoke'],
   },
   // Out of the palette on purpose: the palette dispatches a bare group path with no flags, and `heavy`
   // without `--` and a command only prints usage. `mutating` because the wrapped command may write anything;

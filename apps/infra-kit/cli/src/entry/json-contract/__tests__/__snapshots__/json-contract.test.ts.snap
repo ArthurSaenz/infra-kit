@@ -2225,6 +2225,106 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
       ],
       "type": "object",
     },
+    "invoke": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "app": {
+          "type": "string",
+        },
+        "batchItemFailures": {
+          "description": "SQS items the handler reported as failed.",
+          "items": {},
+          "type": "array",
+        },
+        "command": {
+          "description": "The grouped command path that ran, e.g. \`release create\`",
+          "type": "string",
+        },
+        "durationMs": {
+          "description": "From the start of the child process to its exit.",
+          "type": "number",
+        },
+        "env": {
+          "description": "INFRA_KIT_ENV of the run; null when no env is loaded.",
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "error": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "type": "string",
+                },
+                "name": {
+                  "type": "string",
+                },
+              },
+              "required": [
+                "name",
+                "message",
+              ],
+              "type": "object",
+            },
+            {
+              "type": "null",
+            },
+          ],
+        },
+        "exceededTimeout": {
+          "description": "The handler ran longer than its Lambda timeout; AWS would have stopped it.",
+          "type": "boolean",
+        },
+        "function": {
+          "type": "string",
+        },
+        "handler": {
+          "type": "string",
+        },
+        "missingEnv": {
+          "description": "Variables the deploy sets from outside serverless.yml and the env lacks.",
+          "items": {
+            "type": "string",
+          },
+          "type": "array",
+        },
+        "ok": {
+          "description": "The handler returned and reported no failed batch items.",
+          "type": "boolean",
+        },
+        "packageName": {
+          "type": "string",
+        },
+        "result": {
+          "description": "The handler’s return value; null when it returned nothing or failed.",
+        },
+        "schemaVersion": {
+          "const": 1,
+          "type": "number",
+        },
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "app",
+        "packageName",
+        "function",
+        "handler",
+        "env",
+        "missingEnv",
+        "ok",
+        "result",
+        "error",
+        "batchItemFailures",
+        "exceededTimeout",
+        "durationMs",
+      ],
+      "type": "object",
+    },
     "local deploy-all": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,

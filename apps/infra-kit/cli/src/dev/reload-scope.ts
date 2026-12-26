@@ -17,6 +17,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 
+import { splitHandler } from './serverless-manifest.js'
+
 /** Memoised entry set for one app, invalidated when its `serverless.yml` mtime moves. */
 interface CachedEntries {
   entries: Set<string>
@@ -34,8 +36,8 @@ export const resetHandlerEntryCache = (): void => {
  * Parse `serverless.yml` into the absolute paths of the compiled handler files it declares.
  *
  * The `handler` string is `<filepath>.<exportName>` (e.g. `dist/handler.ping`), and the runtime imports
- * `<appPath>/<filepath>.js` — so the `split('.')` here mirrors what `ServerlessLocalRun` actually loads.
- * Mirroring it is the point: if the two ever disagreed, this module would vouch for a file the runtime
+ * `<appPath>/<filepath>.js` — so {@link splitHandler} is shared with `ServerlessLocalRun`.
+ * Sharing it is the point: if the two ever disagreed, this module would vouch for a file the runtime
  * never re-imports. Unreadable or malformed YAML yields an empty set, which is the conservative answer
  * (nothing is hot-reloadable → the runner warns rather than claiming a reload it cannot back).
  */
@@ -55,7 +57,7 @@ const parseHandlerEntries = (ymlPath: string, appPath: string): Set<string> => {
 
     if (typeof handler !== 'string') continue
 
-    const filepath = handler.split('.')[0] ?? ''
+    const { filepath } = splitHandler(handler)
 
     if (filepath === '') continue
 

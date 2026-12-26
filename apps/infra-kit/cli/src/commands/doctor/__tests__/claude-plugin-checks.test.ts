@@ -617,9 +617,7 @@ describe('checkAgentAllowlist', () => {
 
     expect(check.status).toBe('warn')
 
-    expect(check.message).toMatch(
-      /reaches \d+ mutating infra-kit commands \(dev, e2e, heavy, release merge-dev \+\d+ more\)/,
-    )
+    expect(check.message).toMatch(/reaches \d+ mutating infra-kit commands \(dev, e2e, invoke, heavy \+\d+ more\)/)
   })
 
   it('reports every offending pattern across both files, checked-in file first', () => {

@@ -26,7 +26,7 @@ skills or guards. The root `CLAUDE.md` block says so, and `infra-kit doctor` rep
 - **Every call carries `--json --agent`.** `--json` puts the structured result on stdout (human logs
   stay on stderr); `--agent` tells the CLI a model is reading, so it never opens a prompt.
 - **A confirm-site command without `--yes` executes nothing** (`release create|remove|edit|merge-dev|deploy-all|deploy-selected`,
-  `feature create`, `worktrees add|remove|sync`, `local deploy-all|deploy-selected`, `vendor sync`). It exits 2 with
+  `feature create`, `worktrees add|remove|sync`, `local deploy-all|deploy-selected`, `vendor sync`, `invoke`). It exits 2 with
   `{"status": "confirmation_required", "message", "plan", "rerun": [...]}`. The skill shows the plan
   to the human, and only after their go-ahead runs exactly `infra-kit <rerun>` — the same argv with
   `--yes` appended. That second call is deliberately absent from every `allowed-tools`, so the host
@@ -56,7 +56,7 @@ each resolving to a `mutating: false` row of the CLI's command catalog, never ca
 the plugin's own bundled scripts (`${CLAUDE_PLUGIN_ROOT}/skills/<skill>/scripts/…`). Every mutating
 argv (`infra-kit env-load`, `infra-kit env-clear`, `infra-kit setup`,
 `infra-kit release create|remove|edit|merge-dev|deploy-*`, `infra-kit feature create`, `infra-kit worktrees add|remove|sync`,
-`infra-kit vendor sync`)
+`infra-kit vendor sync`, `infra-kit invoke`)
 is unlisted on purpose: the host prompts the human with it, and the `--yes` argv keeps the destructive
 intent in the transcript. The manifest suite pins this against the catalog (`__tests__/manifest.test.mjs`).
 One consequence to know: a "don't ask again" answer to a mutating prompt creates a prefix allow for the

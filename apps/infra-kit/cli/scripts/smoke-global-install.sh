@@ -150,6 +150,12 @@ check_sh "dist/update-check.js has no hashbang" \
   "! head -1 '$INSTALLED/dist/update-check.js' | grep -q '^#!'"
 
 check "dist/update-check.js was published" test -f "$INSTALLED/dist/update-check.js"
+
+# `ik invoke` spawns it as `node dist/invoke-child.js`.
+check_sh "dist/invoke-child.js has no hashbang" \
+  "! head -1 '$INSTALLED/dist/invoke-child.js' | grep -q '^#!'"
+
+check "dist/invoke-child.js was published" test -f "$INSTALLED/dist/invoke-child.js"
 check "dist/claude-hooks/ik-hook-launcher.mjs was published" test -f "$INSTALLED/dist/claude-hooks/ik-hook-launcher.mjs"
 
 # The real proof the hashbang works: exec the bin target itself, as a shell would through a symlink.

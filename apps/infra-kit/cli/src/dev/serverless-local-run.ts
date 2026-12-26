@@ -9,8 +9,10 @@ import { parse as parseYaml } from 'yaml'
 
 import { createDevLogger } from './dev-logger.js'
 import type { ILogger } from './interfaces.js'
+import { createLambdaContext, readTimeoutOverrideMs } from './lambda-context.js'
 import { enterAttribution, runAttributed } from './log-attribution.js'
 import type { BackendRunner } from './runner-types.js'
+import { splitHandler } from './serverless-manifest.js'
 
 export interface IServerConfig {
   controllersPath: string
@@ -65,18 +67,10 @@ const parseBody = (body: string | undefined): unknown => {
 /** Default simulated Lambda timeout; overridable via `DEV_SERVER_TIMEOUT_MS`. */
 const DEFAULT_LAMBDA_TIMEOUT_MS = 30_000
 
-/** Resolve the simulated Lambda timeout (ms), honoring `DEV_SERVER_TIMEOUT_MS` when it parses. */
-const resolveLambdaTimeoutMs = (): number => {
-  const raw = Number.parseInt(process.env.DEV_SERVER_TIMEOUT_MS ?? '', 10)
-
-  return Number.isNaN(raw) ? DEFAULT_LAMBDA_TIMEOUT_MS : raw
-}
-
 /**
  * Whether to emit a one-line `<method> <url> → <status> <ms>ms` log per request.
  * Off by default; opt in with `DEV_SERVER_REQUEST_LOG=1` (kept out of the JSON
- * dev logger so the line stays terminal-readable). Mirrors the env-reader precedent
- * of {@link resolveLambdaTimeoutMs}.
+ * dev logger so the line stays terminal-readable).
  */
 const hasRequestLogEnabled = (): boolean => {
   return process.env.DEV_SERVER_REQUEST_LOG === '1'
@@ -302,10 +296,7 @@ export class ServerlessLocalRun implements BackendRunner {
     }
     this.registeredRouteKeys.add(routeKey)
 
-    const handlerStr = funcDef.handler ?? ''
-    const parts = handlerStr.split('.')
-    const filepath = parts[0] ?? ''
-    const handler = parts[1] ?? ''
+    const { filepath, exportName: handler } = splitHandler(funcDef.handler ?? '')
 
     const controllerPath = path.join(this.serverConfig.controllersPath, `${filepath}.js`)
     const fileUrl = pathToFileURL(controllerPath)
@@ -360,7 +351,10 @@ export class ServerlessLocalRun implements BackendRunner {
         if (!handlerFn) throw new Error(`No handler ${controller.handler} for ${urlAction}`)
         const retVal = await handlerFn(
           this.getEventObj(request.body, request.query, request.params, request.headers, method, urlAction),
-          this.getContext(),
+          createLambdaContext({
+            functionName: 'local-dev',
+            timeoutMs: readTimeoutOverrideMs() ?? DEFAULT_LAMBDA_TIMEOUT_MS,
+          }),
           traceLogger,
         )
 
@@ -427,28 +421,5 @@ export class ServerlessLocalRun implements BackendRunner {
     ;(retVal as APIGatewayProxyEvent & { source: string }).source = 'aws.events'
 
     return retVal as APIGatewayProxyEvent
-  }
-
-  private getContext(): Context {
-    const startTime = Date.now()
-    const timeoutMs = resolveLambdaTimeoutMs()
-    const datePart = new Date().toISOString().split('T')[0] ?? ''
-
-    return {
-      callbackWaitsForEmptyEventLoop: false,
-      functionName: 'local-dev',
-      functionVersion: '1.0.0',
-      invokedFunctionArn: 'arn:aws:lambda:local:000000000000:function:local-dev',
-      memoryLimitInMB: '1024',
-      awsRequestId: `local-${Date.now()}`,
-      logGroupName: '/aws/lambda/local-dev',
-      logStreamName: `${datePart}/local`,
-      getRemainingTimeInMillis: (): number => {
-        return Math.max(0, timeoutMs - (Date.now() - startTime))
-      },
-      done: (_error?: Error, _result?: unknown): void => {},
-      fail: (_error: string | Error): void => {},
-      succeed: (_messageOrObject: unknown): void => {},
-    }
   }
 }
