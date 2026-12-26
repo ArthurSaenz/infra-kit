@@ -220,9 +220,12 @@ describe('buildRootBody', () => {
     const architectureLines = [
       '## Architecture',
       'Everything is a package, a feature, or a service — there is no fourth kind.',
-      '- **Repo → packages.** All code lives in a workspace package: `apps/<app>/<role>` (`ui`, `api`, …) or `packages/<name>`. Never add code at the repo root or in a new top-level folder; the only exceptions are infrastructure and tooling in `devops/`, `scripts/` and `.claude/`.',
+      '- **Repo → packages.** All code lives in a workspace package: `apps/<app>/<role>` (`ui`, `api`, …) or `packages/<name>`. Never add code at the repo root or create a new top-level folder; the only exception is agent tooling in `.claude/`.',
       '- **Frontend → features.** Every piece of UI behaviour is a feature in `src/features/<name>/`. Routes/pages and `app/` only compose features; `components/` and `lib/` hold shared, domain-free primitives.',
       '- **Backend → services.** Every piece of backend behaviour is a service in `src/services/<name>`. Controllers only parse the request and call a service; `lib/` holds shared, domain-free helpers.',
+      '- **Libraries and CLIs → the package itself.** A package that is neither frontend nor backend has no features or services: follow the `src/` folders it already has.',
+      '- **Boundaries.** Import a feature or a service only through its `index.ts`. Imports go down the layers, never up: `app` → `pages`/`routes` → `features` → `components`/`lib`; controllers → services.',
+      '- Layout details: the `/infra-kit:fe-architect` and `/infra-kit:be-architect` skills. ESLint enforces the folder and import rules.',
       '- Before writing code, name the package and the feature or service it belongs to; extend the one that already owns the domain before creating a new one. If it fits none, stop and ask — never invent another kind of folder.',
       '- The rule governs new code. Do not move existing code to satisfy it unless asked.',
     ]
@@ -237,12 +240,12 @@ describe('buildRootBody', () => {
     expect(lines.indexOf('## Architecture')).toBeLessThan(lines.indexOf('## Writing code'))
   })
 
-  it('renders exactly 58 lines', () => {
+  it('renders exactly 61 lines', () => {
     // Same net as the per-type counts, extended to the two resources `PACKAGE_TYPES`
     // does not reach. The root body carries no placeholder today, so this count is the
     // ONLY net against the prettier-inserts-a-line class here — the alternative backstop
     // is a snapshot whose update path is `vitest -u`.
-    expect(rendered.split('\n')).toHaveLength(58)
+    expect(rendered.split('\n')).toHaveLength(61)
   })
 
   it('keeps the pre-existing command and convention text', () => {
