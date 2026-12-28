@@ -24,7 +24,7 @@ import { logger } from 'src/lib/logger'
 import { readRecord, recordPath } from 'src/lib/merge-dev-records/merge-dev-records'
 import { parseBranchName, parseReleaseRef } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import { parseJiraVersionIdFromPrBody } from 'src/lib/release-utils/release-utils'
+import { parseJiraVersionIdFromPrBody } from 'src/lib/release-pr-body'
 
 import { STEP_ORDER } from './rename-classifier'
 import type { RenameClassification, RenamePlaces, RenameProbe, RenameStep } from './rename-classifier'

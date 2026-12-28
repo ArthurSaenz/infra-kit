@@ -12,13 +12,9 @@ import { withEscape } from 'src/lib/prompts/escapable-context'
 import { pickReleaseBranch as pickReleaseBranchPrompt } from 'src/lib/prompts/release-picker'
 import { assertIsoDate, isoDateOrClearSchema, validateOptionalIsoDate } from 'src/lib/release-date'
 import { displayLabel, formatJiraName, parseBranchName } from 'src/lib/release-id'
-import {
-  buildReleasePrBody,
-  formatBranchPickerItems,
-  getJiraDescriptions,
-  resolveReleaseBranch,
-} from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
+import { buildReleasePrBody } from 'src/lib/release-pr-body'
+import type { ReleaseType } from 'src/lib/release-type'
+import { formatBranchPickerItems, getJiraDescriptions, resolveReleaseBranch } from 'src/lib/release-utils'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 

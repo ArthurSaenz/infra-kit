@@ -113,8 +113,7 @@ vi.mock('src/integrations/jira/remove-version', () => {
   return { getVersionRelatedIssueCounts: vi.fn(), removeJiraVersion: vi.fn() }
 })
 
-// `resolveReleaseBranch`, `getBaseBranch` and `detectReleaseType` stay REAL so the version→branch
-// and PR-title→base-branch derivations are exercised as in production.
+// `resolveReleaseBranch` stays REAL so the version→branch derivation is exercised as in production.
 vi.mock('src/lib/release-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('src/lib/release-utils')>()
 

@@ -8,6 +8,7 @@
 ## Source layers
 
 - `src/` is layered, lowest first: `lib` + `integrations` → `dev` → `tui` → `commands` → `entry`. A folder imports only its own level or below; `@ik/layer-imports` in `eslint.config.js` enforces it (dynamic `import()` included, type-only imports exempt, tests exempt).
+- No runtime import cycles: between files, or between the subfolders of `lib`, `integrations` and `commands`. `@ik/no-import-cycle` enforces it and prints the chain. Move the shared code into a module both sides import. If a fixed cycle is still reported, run `pnpm run clean-cache`: the ESLint cache kept it.
 - One command never imports another (`isolate: ['commands']`). Code two commands share moves down into `lib/` (or `integrations/`, `dev/proxy/` when it needs those); a command-specific piece such as an argument form lives under its command.
 - `entry/` is the composition root: `entry/program` and `entry/command-catalog` import every command. When a lower layer needs something only a higher one can build, the higher one passes it in — `doctor({ catalog })`, `run(options, createDevUi)`, `registerBranchPickers(...)` in `entry/cli.ts`.
 - Moves are `git mv` with no re-export shim left behind.

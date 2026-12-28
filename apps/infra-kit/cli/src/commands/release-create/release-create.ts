@@ -21,14 +21,8 @@ import { withEscape } from 'src/lib/prompts/escapable-context'
 import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'
 import { isoDateSchema, validateOptionalIsoDate } from 'src/lib/release-date'
 import { InvalidReleaseNameError, displayLabel, validateName } from 'src/lib/release-id'
-import {
-  createSingleRelease,
-  getBaseBranch,
-  prepareGitForRelease,
-  releaseTypesOf,
-  returnToIntegrationBranch,
-} from 'src/lib/release-utils'
-import type { ReleaseCreationResult, ReleaseType } from 'src/lib/release-utils'
+import { getBaseBranch, releaseTypesOf } from 'src/lib/release-type'
+import type { ReleaseType } from 'src/lib/release-type'
 import {
   NoPriorVersionsError,
   formatReleaseSpec,
@@ -41,6 +35,9 @@ import {
 import type { ReleaseEntry, ReleaseInput, SemVer } from 'src/lib/version-utils'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
+
+import { createSingleRelease, prepareGitForRelease, returnToIntegrationBranch } from './cut-release'
+import type { ReleaseCreationResult } from './cut-release'
 
 interface ReleaseCreateArgs extends RequiredConfirmedOptionArg {
   releases?: ReleaseInput[]

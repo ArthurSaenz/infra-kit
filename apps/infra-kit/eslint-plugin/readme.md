@@ -840,6 +840,50 @@ outside, so the public API is the right entry for them.
 | `rootAlias` | `string`   | `'#root'` | The alias that maps to `src/`.                 |
 | `ignore`    | `string[]` | `[]`      | Globs; the rule is skipped for matching files. |
 
+### `no-import-cycle`
+
+Forbid **runtime import cycles** inside a package's `src/`. A cycle can hand back `undefined` during
+module evaluation, and it means that neither side can be read, tested or moved without the other.
+
+A cycle between files is always reported, with the whole chain:
+
+```
+`../b` closes an import cycle: lib/a/a.ts → lib/b/b.ts → lib/a/a.ts. Move the shared code into a file both sides import, or pass it in as an argument.
+```
+
+`modules` adds cycles between **folders**, which can exist with no file cycle: `lib/a/one.ts` imports
+`lib/b`, and `lib/b` imports `lib/a/two.ts`. It lists the folders under `src/` whose subfolders are
+modules; every other top-level folder is one module.
+
+```
+`src/integrations/gh` closes an import cycle between modules: lib/release → integrations/gh → lib/release. Move the shared code into a module both sides import, or pass it in as an argument.
+```
+
+Static imports, re-exports and `import('…')` make an edge. Type-only imports do not, and test files are
+neither checked nor part of the graph. `require()`, `import x = require()` and a template-literal
+`import()` are not seen. The other files are read from disk with the parser of the linted file. The
+recommended preset does not enable this rule.
+
+`eslint --cache` never hides a new cycle: its new import is in a changed, so re-linted, file. It can keep
+reporting a **fixed** one, because every file of the cycle was reported and only one of them changed.
+Delete the cache file when that happens.
+
+```js
+{
+  rules: {
+    '@wl/no-import-cycle': ['error', { modules: ['lib', 'features'] }],
+  },
+}
+```
+
+#### Options
+
+| Option      | Type       | Default   | Description                                                       |
+| ----------- | ---------- | --------- | ----------------------------------------------------------------- |
+| `modules`   | `string[]` | `[]`      | Folders under `src/` whose subfolders are modules without cycles. |
+| `rootAlias` | `string`   | `'#root'` | The alias that maps to `src/`.                                    |
+| `ignore`    | `string[]` | `[]`      | Globs; the rule is skipped for matching files.                    |
+
 ### `atom-naming`
 
 Jotai atoms declared at module top level follow the fe-architect naming rules:

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GitFlow } from 'src/lib/git-flow'
 import { zxCommandMock } from 'src/lib/git-utils/__tests__/zx-command-mock'
 
-import { returnToIntegrationBranch } from '../release-utils'
+import { returnToIntegrationBranch } from '../cut-release'
 
 const state = vi.hoisted(() => {
   return {

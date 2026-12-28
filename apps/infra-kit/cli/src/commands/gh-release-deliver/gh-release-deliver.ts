@@ -30,14 +30,9 @@ import { logger } from 'src/lib/logger'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
 import { displayLabel, formatJiraName, formatRcTitle, parseBranchName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import {
-  formatBranchPickerItems,
-  getBaseBranch,
-  getJiraDescriptions,
-  releaseTypeFromBase,
-  resolveReleaseBranch,
-} from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
+import { getBaseBranch, releaseTypeFromBase } from 'src/lib/release-type'
+import type { ReleaseType } from 'src/lib/release-type'
+import { formatBranchPickerItems, getJiraDescriptions, resolveReleaseBranch } from 'src/lib/release-utils'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'

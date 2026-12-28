@@ -126,3 +126,18 @@ describe('eslint layer boundary composes with the no-React boundary', () => {
     COLD_CONFIG_LOAD_BUDGET_MS,
   )
 })
+
+describe('eslint import-cycle ban', () => {
+  it.each(['src/lib/release-utils/release-utils.ts', 'src/integrations/gh/index.ts', 'src/tui/boot.tsx'])(
+    'is an error on %s, with the module folders listed',
+    async (file) => {
+      const config = await eslint.calculateConfigForFile(path.join(PROJECT, file))
+
+      expect(config?.rules?.['@ik/no-import-cycle']).toEqual([
+        2,
+        { modules: ['lib', 'integrations', 'commands'], rootAlias: 'src' },
+      ])
+    },
+    COLD_CONFIG_LOAD_BUDGET_MS,
+  )
+})

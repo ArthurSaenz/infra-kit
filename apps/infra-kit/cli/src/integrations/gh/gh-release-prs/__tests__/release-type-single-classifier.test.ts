@@ -16,7 +16,7 @@ const sourceFiles = (dir: string): string[] => {
 }
 
 const CLASSIFIER = path.join(SRC, 'integrations/gh/gh-release-prs/gh-release-prs.ts')
-const DEFINITION = path.join(SRC, 'lib/release-utils/release-utils.ts')
+const DEFINITION = path.join(SRC, 'lib/release-type/release-type.ts')
 
 /**
  * The release type is decided once, from the PR's base branch, in `classifyReleasePR`. Every

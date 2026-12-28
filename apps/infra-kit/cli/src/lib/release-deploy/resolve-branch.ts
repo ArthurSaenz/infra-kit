@@ -3,8 +3,8 @@ import { commandEcho } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
+import type { ReleaseType } from 'src/lib/release-type'
 import { formatBranchPickerItems, getJiraDescriptions, resolveReleaseBranch } from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
 
 /**
  * Resolve the release branch a workflow dispatch should target.

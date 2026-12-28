@@ -24,6 +24,7 @@ import { maxJsdocSummaryLines } from './max-jsdoc-summary-lines'
 import { maxJsxReturnSize } from './max-jsx-return-size'
 import { noFeatureSelfImport } from './no-feature-self-import'
 import { noHooksInServices } from './no-hooks-in-services'
+import { noImportCycle } from './no-import-cycle'
 import { noInlineConstructorArgs } from './no-inline-constructor-args'
 import { noIsFunctionPrefix } from './no-is-function-prefix'
 import { noPublicApiExportAll } from './no-public-api-export-all'
@@ -59,6 +60,7 @@ export const rules: Record<string, Rule.RuleModule> = {
   'layer-imports': layerImports,
   'feature-public-api': featurePublicApi,
   'no-feature-self-import': noFeatureSelfImport,
+  'no-import-cycle': noImportCycle,
   'e2e-file-layout': e2eFileLayout,
   'e2e-file-order': e2eFileOrder,
   'e2e-page-object-member-order': e2ePageObjectMemberOrder,

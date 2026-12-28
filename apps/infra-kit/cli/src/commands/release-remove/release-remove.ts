@@ -42,12 +42,8 @@ import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
 import { displayLabel, formatJiraName, parseBranchName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import {
-  formatBranchPickerItems,
-  getBaseBranch,
-  getJiraDescriptions,
-  resolveReleaseBranch,
-} from 'src/lib/release-utils'
+import { getBaseBranch } from 'src/lib/release-type'
+import { formatBranchPickerItems, getJiraDescriptions, resolveReleaseBranch } from 'src/lib/release-utils'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 import { defineMcpTool, textContent } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'

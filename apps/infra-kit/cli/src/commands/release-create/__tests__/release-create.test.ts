@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { OperationError } from 'src/lib/errors/operation-error'
-import type { ReleaseType } from 'src/lib/release-utils'
+import type { ReleaseType } from 'src/lib/release-type'
 import type { ReleaseEntry } from 'src/lib/version-utils'
 
 import { assertHomogeneousReleaseType, releaseCreateMcpTool } from '../release-create'

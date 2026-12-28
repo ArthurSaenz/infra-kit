@@ -4,6 +4,7 @@ import {
   DEFAULT_ROOT_ALIAS,
   IMPORT_SELECTORS,
   fileDirsUnderSrc,
+  matchesTestFile,
   readImportSource,
   resolveUnderSrc,
   srcDirOf,
@@ -26,14 +27,6 @@ export interface Options {
 }
 
 // `renderer` and `mobile` are entry points like `app`: they mount pages, nothing imports them.
-// A test assembles its own environment (global styles, app providers) the way an entry point does,
-// and it is not part of the runtime graph the layers protect.
-const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
-
-const matchesTestFile = (filename: string): boolean => {
-  return filename.includes('/__tests__/') || TEST_FILE.test(filename)
-}
-
 export const DEFAULT_LAYERS: string[][] = [
   ['lib', 'components', 'shared', 'assets', 'styles', 'data'],
   ['core', 'entities'],

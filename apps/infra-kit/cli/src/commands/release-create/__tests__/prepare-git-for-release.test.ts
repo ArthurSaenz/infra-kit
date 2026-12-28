@@ -4,7 +4,7 @@ import { $ } from 'zx'
 import { expectRejection } from 'src/lib/errors/__tests__/expect-rejection'
 import { OperationError } from 'src/lib/errors/operation-error'
 
-import { prepareGitForRelease } from '../release-utils'
+import { prepareGitForRelease } from '../cut-release'
 
 const HEAD_SHA = 'f'.repeat(40)
 

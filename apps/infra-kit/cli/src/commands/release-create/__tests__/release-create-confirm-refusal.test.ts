@@ -37,11 +37,8 @@ vi.mock('src/lib/git-guard', () => {
   }
 })
 
-vi.mock('src/lib/release-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/release-utils')>()
-
+vi.mock('../cut-release', () => {
   return {
-    ...actual,
     prepareGitForRelease: mocks.prepareGitForRelease,
     createSingleRelease: mocks.createSingleRelease,
     returnToIntegrationBranch: mocks.returnToIntegrationBranch,

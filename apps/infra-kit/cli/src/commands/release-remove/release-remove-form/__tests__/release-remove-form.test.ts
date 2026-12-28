@@ -14,8 +14,8 @@ vi.mock('src/integrations/gh', async (importOriginal) => {
   return { ...(await importOriginal<object>()), getReleasePRsWithInfo: vi.fn() }
 })
 
-// Spread over the real module: `parseBranchChoices` and `detectReleaseType` stay real, so the rows
-// are derived the way the CLI picker derives them; only the Jira read is stubbed.
+// Spread over the real module: `parseBranchChoices` stays real, so the rows are
+// derived the way the CLI picker derives them; only the Jira read is stubbed.
 vi.mock('src/lib/release-utils', async (importOriginal) => {
   return { ...(await importOriginal<object>()), getJiraDescriptions: vi.fn() }
 })

@@ -21,7 +21,7 @@ import process from 'node:process'
 import { KILL_SWITCHES } from 'src/__tests__/helpers/build-cli-bundle'
 import { buildJiraVersionUrl } from 'src/integrations/jira'
 import { formatJiraName, formatPrTitle, parseBranchName } from 'src/lib/release-id'
-import { buildReleasePrBody } from 'src/lib/release-utils'
+import { buildReleasePrBody } from 'src/lib/release-pr-body'
 
 import { runCli as spawnCli } from './agent-cli-fixture'
 import type { AgentCliFixture, SpawnedRun } from './agent-cli-fixture'

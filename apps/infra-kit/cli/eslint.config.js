@@ -187,6 +187,23 @@ const layerBoundary = {
   },
 }
 
+/**
+ * No runtime import cycles under `src/`: between files, and between the subfolders of `lib`,
+ * `integrations` and `commands`. `@ik/layer-imports` cannot see those — `lib` and `integrations` share a level.
+ *
+ * `eslint --cache` never hides a new cycle: the file that holds its new import has changed. It can keep
+ * reporting a FIXED one in the cycle's unchanged files; `pnpm run clean-cache` clears that.
+ */
+const noImportCycles = {
+  files: ['src/**/*.{ts,tsx}'],
+  plugins: {
+    '@ik': ikPlugin,
+  },
+  rules: {
+    '@ik/no-import-cycle': ['error', { modules: ['lib', 'integrations', 'commands'], rootAlias: 'src' }],
+  },
+}
+
 // `config()` returns a Promise resolving to the flat-config array; ESLint awaits
 // the default export, so resolve it and append our local boundary rules.
 /**
@@ -236,6 +253,7 @@ export default config().then((base) => {
     enableMaxJsdocLines,
     enableMaxJsdocSummaryLines,
     layerBoundary,
+    noImportCycles,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
     nodeOwnedIsNames,

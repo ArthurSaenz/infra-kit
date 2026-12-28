@@ -12,7 +12,7 @@ import type { WorktreeEntry } from 'src/lib/git-utils/git-utils'
 import { lsRemoteHead, revParseVerify } from 'src/lib/git-utils/merge-refs'
 import { displayLabel, formatBranchName, formatJiraName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import { parseJiraVersionIdFromPrBody } from 'src/lib/release-utils/release-utils'
+import { parseJiraVersionIdFromPrBody } from 'src/lib/release-pr-body'
 import { classifyDirectory } from 'src/lib/worktrees/sweep-leftover'
 import type { DirectoryState } from 'src/lib/worktrees/sweep-leftover'
 

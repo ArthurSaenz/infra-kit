@@ -7,8 +7,9 @@ import { assertCleanCheckout } from 'src/lib/git-guard'
 import { logger } from 'src/lib/logger'
 import { compareReleaseIds, formatBranchName, formatPrTitle, parseBranchName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import { buildReleasePrBody, detectReleaseType, getBaseBranch, releaseTypeFromBase } from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
+import { buildReleasePrBody } from 'src/lib/release-pr-body'
+import { detectReleaseType, getBaseBranch, releaseTypeFromBase } from 'src/lib/release-type'
+import type { ReleaseType } from 'src/lib/release-type'
 
 interface ReleasePR {
   headRefName: string

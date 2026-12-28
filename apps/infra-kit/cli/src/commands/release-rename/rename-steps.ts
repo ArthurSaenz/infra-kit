@@ -22,7 +22,7 @@ import { moveWorktree, renameLocalBranch, setUpstream } from 'src/lib/git-utils/
 import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/lib/git-utils/merge-refs'
 import { logger } from 'src/lib/logger'
 import { formatPrTitle } from 'src/lib/release-id'
-import type { ReleaseType } from 'src/lib/release-utils/release-utils'
+import type { ReleaseType } from 'src/lib/release-type'
 
 import { STEP_ORDER, mergeOldIntoNewRemediation, supersededComment } from './rename-classifier'
 import type { RenamePlaces, RenameProbe, RenameStep } from './rename-classifier'

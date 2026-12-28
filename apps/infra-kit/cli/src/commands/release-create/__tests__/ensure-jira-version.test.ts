@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { expectRejection } from 'src/lib/errors/__tests__/expect-rejection'
 import { OperationError } from 'src/lib/errors/operation-error'
 
-import { createSingleRelease } from '../release-utils'
+import { createSingleRelease } from '../cut-release'
 
 const mocks = vi.hoisted(() => {
   return {

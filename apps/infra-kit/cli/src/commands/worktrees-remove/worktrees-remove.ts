@@ -15,8 +15,8 @@ import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
+import type { ReleaseType } from 'src/lib/release-type'
 import { formatBranchPickerItems, getJiraDescriptions, releaseBranchLabels } from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
 import {
   logRemovalResults,
   removeWorktrees,

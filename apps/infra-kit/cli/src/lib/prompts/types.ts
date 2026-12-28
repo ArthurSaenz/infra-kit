@@ -16,6 +16,6 @@ export interface BranchPickerItem {
   label: string
   /** Dimmed secondary text (Jira description); filtered on alongside `label`. */
   description?: string
-  /** Release type, used for colouring. Kept a plain string to avoid coupling to release-utils. */
+  /** Release type, used for colouring. Kept a plain string to avoid coupling to release-type. */
   type?: string
 }

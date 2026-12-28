@@ -5,8 +5,8 @@ import { getCurrentWorktrees } from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { displayLabel, formatJiraName, parseBranchName } from 'src/lib/release-id'
+import type { ReleaseType } from 'src/lib/release-type'
 import { formatVersionLabel, getJiraDescriptions } from 'src/lib/release-utils'
-import type { ReleaseType } from 'src/lib/release-utils'
 import { defineMcpTool, textContent } from 'src/types'
 
 interface WorktreeInfo {

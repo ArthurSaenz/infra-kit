@@ -1,7 +1,7 @@
 import { assertIsoDate } from 'src/lib/release-date'
 import { parseReleaseRef, validateName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import type { ReleaseType } from 'src/lib/release-utils'
+import type { ReleaseType } from 'src/lib/release-type'
 
 import { parseVersion, sortVersions } from './version-utils'
 

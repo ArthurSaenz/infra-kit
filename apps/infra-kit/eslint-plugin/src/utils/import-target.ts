@@ -166,3 +166,11 @@ export const matchesLayeredFile = (filename: string, ignore: readonly string[]):
 
   return packageRoot === null || !UNLAYERED_TYPES.has(resolvePackageType(packageRoot))
 }
+
+// A test assembles its own environment (global styles, app providers) the way an entry point does,
+// and it is not part of the runtime graph the import rules protect.
+const TEST_FILE = /\.(?:test|spec)\.[cm]?[jt]sx?$/
+
+export const matchesTestFile = (filename: string): boolean => {
+  return filename.includes('/__tests__/') || TEST_FILE.test(filename)
+}
