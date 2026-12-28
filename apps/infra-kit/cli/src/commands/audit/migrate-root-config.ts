@@ -11,7 +11,7 @@ import {
   writeConfigFileText,
 } from 'src/lib/config-migrations'
 import { SUPPORTED_CONFIG_VERSION, resolveSchemaStamp } from 'src/lib/infra-kit-config'
-import { PACKAGE_CONFIG_FILE, loadAuthoredPackageConfig } from 'src/lib/package-validator/loader'
+import { PACKAGE_CONFIG_FILE, loadAuthoredPackageConfig } from 'src/lib/workspace-packages'
 
 const PROJECT_CONFIG_FILE = 'infra-kit.json'
 

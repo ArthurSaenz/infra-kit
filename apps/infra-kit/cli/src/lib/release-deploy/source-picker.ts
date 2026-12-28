@@ -4,8 +4,8 @@ import process from 'node:process'
 import { runsHeadless } from 'src/lib/agent-mode'
 import { withEscape } from 'src/lib/prompts/escapable-context'
 
-import { DEPLOY_SOURCES } from './deploy-source'
-import type { DeploySource } from './deploy-source'
+import { DEPLOY_SOURCES } from './deploy-sources'
+import type { DeploySource } from './deploy-sources'
 
 /**
  * Whether `--from` may be asked for rather than demanded.

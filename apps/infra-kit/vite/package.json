@@ -68,7 +68,7 @@
     "@wl/vitest-config": "workspace:*",
     "esbuild": "^0.28.2",
     "typescript": "^6.0.3",
-    "vite": "^8.3.0",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }

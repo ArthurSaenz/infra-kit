@@ -3,10 +3,10 @@ import { z } from 'zod'
 
 import { getDopplerProject } from 'src/integrations/doppler/doppler-project'
 import { INFRA_KIT_ENV_TOKEN_VAR } from 'src/integrations/doppler/token-resolver'
-import { buildEnvTokenStatus, readTokenStore } from 'src/lib/env-tokens'
-import type { EnvTokenStatus } from 'src/lib/env-tokens'
+import { readTokenStore } from 'src/lib/env-tokens'
 import { logger } from 'src/lib/logger'
-import { listProjectEnvs, readDefaultEnv } from 'src/lib/project-envs'
+import { buildEnvTokenStatus, listProjectEnvs, readDefaultEnv } from 'src/lib/project-envs'
+import type { EnvTokenStatus } from 'src/lib/project-envs'
 import { defineMcpTool, textContent } from 'src/types'
 
 /** Column headers for the environments table, in render order. */

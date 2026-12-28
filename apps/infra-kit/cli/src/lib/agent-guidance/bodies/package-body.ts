@@ -1,5 +1,6 @@
+import type { PackageType } from 'src/lib/workspace-packages'
+
 import { PACKAGE_VERSION_PREFIX } from '../markers'
-import type { PackageType } from '../package-type'
 import { RESOURCES } from '../resources'
 import { renderTemplate } from '../template'
 

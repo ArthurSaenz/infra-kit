@@ -1,4 +1,6 @@
 import { extractVersion, hasManagedBlock } from 'src/lib/managed-block'
+import { PACKAGE_TYPES } from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
 
 import {
   PACKAGE_MARKER_END,
@@ -7,8 +9,6 @@ import {
   ROOT_MARKER_END,
   ROOT_MARKER_START,
 } from './markers'
-import { PACKAGE_TYPES } from './package-type'
-import type { PackageType } from './package-type'
 
 /**
  * What a package's `CLAUDE.md` currently holds.

@@ -13,7 +13,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
-import { resolveGitRoot } from 'src/lib/init/agent-files'
+import { resolveGitRoot } from 'src/lib/git-root'
 import { liesWithin, safeRealpath } from 'src/lib/install-manager'
 import { tildify } from 'src/lib/path-display'
 

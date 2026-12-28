@@ -7,13 +7,13 @@ import {
   ENV_LOAD_FILE,
   ENV_LOAD_ROOT_FILE,
   INFRA_KIT_SESSION_VAR,
+  PROTECTED_CHILD_ENV_NAMES,
   getSessionCacheDir,
   liesInEnvLoadScope,
   parseUnsetNamesFromEnvFile,
   parseVarsFromEnvFile,
 } from 'src/lib/constants'
 import { logger } from 'src/lib/logger'
-import { PROTECTED_CHILD_ENV_NAMES } from 'src/lib/mcp-proxy/protected-env'
 
 /**
  * What the session dir says is loaded right now, read the way `~/.zshenv` reads it

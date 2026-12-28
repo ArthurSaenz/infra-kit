@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildManagedBlock } from 'src/lib/managed-block'
+import { PACKAGE_TYPES } from 'src/lib/workspace-packages'
 
 import { buildPackageBody } from '../bodies/package-body'
 import { buildRootBody } from '../bodies/root-body'
 import { inspectPackageGuidance } from '../inspect'
 import { PACKAGE_MARKER_END, PACKAGE_MARKER_START, ROOT_MARKER_END, ROOT_MARKER_START } from '../markers'
-import { PACKAGE_TYPES } from '../package-type'
 
 const packageFile = (bodyText: string): string => {
   return `# hand-authored\n\n${buildManagedBlock(PACKAGE_MARKER_START, bodyText, PACKAGE_MARKER_END)}\n`

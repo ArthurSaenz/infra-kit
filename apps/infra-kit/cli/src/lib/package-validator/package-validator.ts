@@ -1,9 +1,15 @@
 import path from 'node:path'
 
-import type { AdoptionState } from 'src/lib/agent-guidance/adoption'
-import { detectPackageType } from 'src/lib/agent-guidance/package-type'
+import type { AdoptionState } from 'src/lib/agent-guidance'
 import { DEFAULT_RULES } from 'src/lib/package-config'
 import type { ResolvedPackageRules } from 'src/lib/package-config'
+import {
+  detectPackageType,
+  loadAuthoredPackageConfig,
+  matchesVendorPackage,
+  readDeclaredPackageType,
+  readPackageJson,
+} from 'src/lib/workspace-packages'
 
 import {
   checkAgentGuidance,
@@ -16,12 +22,8 @@ import {
   checkScripts,
   checkTurbo,
 } from './checks'
-import { loadAuthoredPackageConfig, matchesVendorPackage, readDeclaredPackageType, readPackageJson } from './loader'
 import type { PackageCheck, PackageValidationResult } from './types'
 
-// Re-exported on the historical import path so consumers and tests that reach
-// for the loader through `package-validator` keep resolving after the split.
-export { discoverPackages, loadPackageConfig } from './loader'
 export type { PackageCheck, PackageValidationResult } from './types'
 
 const checkPackageConfig = async (

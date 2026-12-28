@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { extractVersion } from 'src/lib/managed-block'
 import { E2E_SCRIPTS, E2E_SLOW_MO_DEMO_MS } from 'src/lib/package-config'
+import { PACKAGE_TYPES } from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
 
 import { buildDesignSkeleton } from '../bodies/design-skeleton'
 import { buildPackageBody } from '../bodies/package-body'
@@ -14,8 +16,6 @@ import {
   ROOT_MARKER_START,
   ROOT_VERSION_PREFIX,
 } from '../markers'
-import { PACKAGE_TYPES } from '../package-type'
-import type { PackageType } from '../package-type'
 
 const VERSION = '0.4.0'
 const PACKAGE_NAME = '@hulyo/client-ui'

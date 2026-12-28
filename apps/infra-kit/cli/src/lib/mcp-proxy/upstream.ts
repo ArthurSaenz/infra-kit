@@ -5,9 +5,10 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
+import { PROTECTED_CHILD_ENV_NAMES } from 'src/lib/constants'
+
 import type { ProxyVars } from './env-vars'
 import { onEachLine } from './line-stream'
-import { PROTECTED_CHILD_ENV_NAMES } from './protected-env'
 
 export interface JsonRpcMessage {
   jsonrpc?: string

@@ -1,5 +1,6 @@
 export { confirmDeploy } from './confirm-deploy'
-export { assertFlagsMatchSource, DEPLOY_SOURCES, parseDeploySource, resolveDeploySource } from './deploy-source'
-export type { DeploySource } from './deploy-source'
+export { assertFlagsMatchSource, parseDeploySource, resolveDeploySource } from './deploy-source'
+export { DEPLOY_SOURCES } from './deploy-sources'
+export type { DeploySource } from './deploy-sources'
 export { resolveDeployBranch } from './resolve-branch'
 export { canPromptForDeploySource, pickDeploySource } from './source-picker'

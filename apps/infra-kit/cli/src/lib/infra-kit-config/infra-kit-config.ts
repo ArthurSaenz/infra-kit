@@ -7,11 +7,10 @@ import { z } from 'zod'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { assertNever } from 'src/lib/assert-never'
 import { tryAutoMigrateLayer } from 'src/lib/config-migrations'
-import { USER_CONFIG_DIR_NAME } from 'src/lib/constants'
+import { PROTECTED_CHILD_ENV_NAMES, USER_CONFIG_DIR_NAME } from 'src/lib/constants'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import { PROTECTED_CHILD_ENV_NAMES } from 'src/lib/mcp-proxy/protected-env'
-import { hasNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/semver'
 
 const INFRA_KIT_CONFIG_FILE = 'infra-kit.json'
 

@@ -4,7 +4,8 @@ import { agentMode } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { jsonOutput } from 'src/lib/json-output'
 
-import { DEPLOY_SOURCES, assertFlagsMatchSource, parseDeploySource } from '../deploy-source'
+import { assertFlagsMatchSource, parseDeploySource } from '../deploy-source'
+import { DEPLOY_SOURCES } from '../deploy-sources'
 
 afterEach(() => {
   agentMode.source = null

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import yaml from 'yaml'
 
-import { pathExists } from '../fs-utils'
+import { pathExists } from './fs-utils'
 
 const WORKSPACE_FILE = 'pnpm-workspace.yaml'
 

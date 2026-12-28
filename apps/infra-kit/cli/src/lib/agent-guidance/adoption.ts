@@ -1,10 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-// Deep loader path, NOT the `src/lib/package-validator` barrel. That barrel pulls in
-// `package-validator.ts` → `checks/index` → `agent-guidance-check` → this module, a real
-// runtime cycle. The loader subtree imports nothing from `agent-guidance`, so this edge is safe.
-import { discoverPackages } from 'src/lib/package-validator/loader'
+import { discoverPackages } from 'src/lib/workspace-packages'
 
 import { inspectPackageGuidance } from './inspect'
 import { readGuidanceFile } from './read-guidance-file'

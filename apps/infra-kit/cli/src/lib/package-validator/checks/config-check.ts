@@ -3,9 +3,8 @@ import path from 'node:path'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { DEFAULT_RULES, ROOT_DEFAULT_RULES, resolvePackageConfig } from 'src/lib/package-config'
 import type { ResolvedPackageRules } from 'src/lib/package-config'
+import { PACKAGE_CONFIG_FILE, loadPackageConfig, pathExists } from 'src/lib/workspace-packages'
 
-import { pathExists } from '../fs-utils'
-import { PACKAGE_CONFIG_FILE, loadPackageConfig } from '../loader'
 import type { PackageCheck } from '../types'
 
 /**

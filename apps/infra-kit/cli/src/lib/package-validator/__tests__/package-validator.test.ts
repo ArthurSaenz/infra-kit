@@ -4,8 +4,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { DEFAULT_RULES, E2E_SCRIPTS, ROOT_DEFAULT_RULES } from 'src/lib/package-config'
+import { discoverPackages, loadPackageConfig } from 'src/lib/workspace-packages'
 
-import { discoverPackages, loadPackageConfig, validatePackage } from '../package-validator'
+import { validatePackage } from '../package-validator'
 
 const tmpDirs: string[] = []
 

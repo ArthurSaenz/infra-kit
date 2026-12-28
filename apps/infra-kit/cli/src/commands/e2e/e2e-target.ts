@@ -23,7 +23,7 @@ import { readDevContext } from 'src/lib/dev-context'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { getProjectRoot } from 'src/lib/git-utils'
-import { loadAuthoredPackageConfig, readPackageJson } from 'src/lib/package-validator/loader'
+import { loadAuthoredPackageConfig, readPackageJson } from 'src/lib/workspace-packages'
 
 import { e2eRefusal } from './e2e-refusal'
 

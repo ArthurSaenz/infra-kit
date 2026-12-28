@@ -3,8 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DeploySkipped, createDeployToolkit, removeNodeModules, resolveApp, turboVersion } from '../deploy-toolkit'
-import type { ToolkitDeps } from '../deploy-toolkit'
+import { DeploySkipped, createDeployToolkit, removeNodeModules, turboVersion } from '../deploy-toolkit'
+import { resolveApp } from '../resolve-app'
+import type { ToolkitDeps } from '../toolkit-deps'
 
 interface Call {
   command: string

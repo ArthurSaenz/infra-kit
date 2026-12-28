@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { createDeployToolkit } from '../deploy-toolkit'
-import type { ToolkitDeps } from '../deploy-toolkit'
+import type { ToolkitDeps } from '../toolkit-deps'
 
 const ENV_SECRET = 'env-secret-value-77'
 const ACCESS_KEY = 'AKIAFAKEACCESSKEY01'

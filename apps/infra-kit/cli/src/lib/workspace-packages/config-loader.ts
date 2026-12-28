@@ -5,14 +5,12 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 
-// Deep path, never the `agent-guidance` barrel: that barrel reaches `adoption.ts`, which
-// imports this loader subtree back. `package-type.ts` itself imports nothing but `node:path`.
-import { PACKAGE_TYPES } from 'src/lib/agent-guidance/package-type'
-import type { PackageType } from 'src/lib/agent-guidance/package-type'
 import { DEFAULT_RULES, resolvePackageConfig } from 'src/lib/package-config'
 import type { ResolvedPackageRules } from 'src/lib/package-config'
 
-import { pathExists } from '../fs-utils'
+import { pathExists } from './fs-utils'
+import { PACKAGE_TYPES } from './package-type'
+import type { PackageType } from './package-type'
 
 /** Per-package config filename every validated package must provide. */
 export const PACKAGE_CONFIG_FILE = 'infra-kit.config.ts'

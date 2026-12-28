@@ -27,8 +27,6 @@ export {
   ROOT_MARKER_START,
   ROOT_VERSION_PREFIX,
 } from './markers'
-export { detectPackageType, PACKAGE_TYPES } from './package-type'
-export type { DetectPackageTypeArgs, PackageType, PackageTypeManifest } from './package-type'
 export { readGuidanceFile } from './read-guidance-file'
 export { assertBlockPresent, assertNotSymlink, assertOutsideMarkersUnchanged, writeManaged } from './write-managed-file'
 export type { WriteAction } from './write-managed-file'

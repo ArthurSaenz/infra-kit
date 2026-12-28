@@ -1,4 +1,5 @@
-import { PROTECTED_CHILD_ENV_NAMES } from './protected-env'
+import { PROTECTED_CHILD_ENV_NAMES } from 'src/lib/constants'
+
 import type { ProxySpec } from './upstream'
 
 /** Mirrors the config schema's name rule; re-checked here because the name becomes a cache subdir. */

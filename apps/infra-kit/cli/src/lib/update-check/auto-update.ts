@@ -21,9 +21,9 @@ import type { AutoSetupRecord } from 'src/lib/auto-setup/record'
 import { formatUpdateCommand, safeRealpath } from 'src/lib/install-manager'
 import { logger } from 'src/lib/logger'
 import { tildify } from 'src/lib/path-display'
+import { hasNewerVersion } from 'src/lib/semver'
 
 import { autoUpdateSkipReason } from './guards'
-import { hasNewerVersion } from './semver'
 import { hasStaleLock, readUpdateCache } from './update-cache'
 import type { UpdateCache } from './update-cache'
 

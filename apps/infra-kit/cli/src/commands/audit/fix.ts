@@ -9,20 +9,18 @@ import {
   syncRootGuidance,
   writeManaged,
 } from 'src/lib/agent-guidance'
-import type { GuidanceWrite, PackageType, WriteAction } from 'src/lib/agent-guidance'
+import type { GuidanceWrite, WriteAction } from 'src/lib/agent-guidance'
 import { getProjectRoot } from 'src/lib/git-utils'
 import { wrapHeavyScripts } from 'src/lib/heavy-wrap'
 import { logger } from 'src/lib/logger'
-// Deep loader path, NOT the `src/lib/package-validator` barrel: that barrel reaches
-// `checks/index` → `agent-guidance-check` → `lib/agent-guidance`, and this module already
-// imports that subtree. The loader imports nothing from `agent-guidance`, so this edge is safe.
 import {
   findPackageRoot,
   matchesVendorPackage,
   partitionPackages,
   readAuditExclude,
   readDeclaredPackageType,
-} from 'src/lib/package-validator/loader'
+} from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
 
 import packageJson from '../../../package.json' with { type: 'json' }
 import { migrateRootAuditConfig, stampRootConfig } from './migrate-root-config'

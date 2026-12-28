@@ -3,7 +3,7 @@ import path from 'node:path'
 import yaml from 'yaml'
 
 import type { PackageCheck } from 'src/lib/package-validator'
-import { discoverPackages } from 'src/lib/package-validator/loader'
+import { discoverPackages } from 'src/lib/workspace-packages'
 
 import packageJson from '../../../package.json' with { type: 'json' }
 

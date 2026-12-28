@@ -20,3 +20,4 @@ export {
   WORKTREE_SUBDIRS,
   WORKTREES_DIR_SUFFIX,
 } from './constants'
+export { PROTECTED_CHILD_ENV_NAMES } from './protected-child-env'

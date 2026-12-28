@@ -14,11 +14,11 @@ import { homedir } from 'node:os'
 import process from 'node:process'
 
 import { PACKAGE_NAME, defaultLazyNpmRoot, detectInstallManager, safeRealpath } from 'src/lib/install-manager'
+import { hasNewerVersion } from 'src/lib/semver'
 
 import { installChildEnv } from './install-env'
 import { acquireUpdateLock } from './lock'
 import { fetchLatestVersion } from './registry'
-import { hasNewerVersion } from './semver'
 import { startAutoSetup } from './start-auto-setup'
 import type { StartAutoSetupDeps } from './start-auto-setup'
 import { writeUpdateCache } from './update-cache'

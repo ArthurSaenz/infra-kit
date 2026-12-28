@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "source": "starter-workspace",
-  "commit": "d5c18efec00ce0c823f8c5faf0118f505a05c791",
-  "syncedAt": "2026-12-23T09:51:14.193Z",
+  "commit": "d54cbf69038af47f38726efd4a98a1b37cd1b7e7",
+  "syncedAt": "2026-12-23T13:42:57.309Z",
   "fileCount": 72,
   "files": {
     "README.md": "0bed88c32d333f3f57105c60aaf0540b562652ef10ee2f31cc3192b3d9d6592e",
@@ -31,7 +31,7 @@
     "configs/eslint-config/__tests__/root-alias-resolver.test.ts": "c0b5049c490b58f126458f64e6e717337dd0216ac0a11312ca8d1aba65471c30",
     "configs/eslint-config/__tests__/shadcn.test.ts": "ee4c14685bfba3075a30630872011b758f2297f6847338ebce1c72fe8f0a7fb8",
     "configs/eslint-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
-    "configs/eslint-config/package.json": "08a2d906e3d518eeb8768362fdba2a4983957ce7accecf7e58ac52fb62db5e38",
+    "configs/eslint-config/package.json": "2e769ee66b6c076a2fd9bedc2aa79162b912cdd31780bb106420d3ce3405d4d1",
     "configs/eslint-config/resolvers/root-alias.cjs": "e601535de0dc573edf6f87772a8f9ac03ef46118dec6710c12ac170bcabeb300",
     "configs/eslint-config/src/configs/architecture.ts": "2cc1e64c8743b125bef87be03ce937342b28a482d8619c2af30433f8bb0e9f62",
     "configs/eslint-config/src/configs/base.ts": "20f049d2a30c2bd2c603b21abd10abd0d2edfe72204c0f23c20db9a37e3dbde6",
@@ -58,7 +58,7 @@
     "configs/prettier-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
     "configs/prettier-config/package.json": "e0491d6dc7adb4f42d0e3976dfc81e374886f2b9ec2f99dc6cb3f598bf9e454a",
     "configs/storybook-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
-    "configs/storybook-config/package.json": "4329502346d57d096634a239acd239250f379afcadb2ba80a114e1d6d7ec7e4b",
+    "configs/storybook-config/package.json": "cd6a0435e54eadffc473ad4eb7bc432c6f333364ff3bdebb5edbec08b67cf6fd",
     "configs/ts-config/bin/tsgo.mjs": "fb5b0c8f16f7580cab0141fa588acb0f897053c26747c2616b4eab79fef93da8",
     "configs/ts-config/infra-kit.config.ts": "027ce858f85a51e5672f840ea90f418fe65bf09882641df033fc941733220176",
     "configs/ts-config/package.json": "8fe6c19f8faf47b1ef8ce807f0845751dfa6009d0b272d3a7f03f65045a5f852",

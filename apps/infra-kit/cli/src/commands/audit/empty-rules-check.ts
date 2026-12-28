@@ -2,7 +2,7 @@ import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { DEFAULT_RULES, ROOT_DEFAULT_RULES } from 'src/lib/package-config'
 import type { ResolvedPackageRules } from 'src/lib/package-config'
 import type { PackageCheck } from 'src/lib/package-validator'
-import { loadAuthoredPackageConfig } from 'src/lib/package-validator/loader'
+import { loadAuthoredPackageConfig } from 'src/lib/workspace-packages'
 
 const EMPTY_RULES_CHECK = 'empty-rules'
 

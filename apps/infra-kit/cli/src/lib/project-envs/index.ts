@@ -1,3 +1,5 @@
 export { readDefaultEnv } from './default-env'
+export { buildEnvTokenStatus } from './env-token-status'
+export type { EnvTokenStatus } from './env-token-status'
 export type { ProjectEnv, ProjectEnvSource } from './project-envs'
 export { listProjectEnvNames, listProjectEnvs } from './project-envs'

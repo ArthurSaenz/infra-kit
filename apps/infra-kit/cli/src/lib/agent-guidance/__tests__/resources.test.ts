@@ -3,8 +3,9 @@ import path from 'node:path'
 import prettier from 'prettier'
 import { describe, expect, it } from 'vitest'
 
-import { PACKAGE_TYPES } from '../package-type'
-import type { PackageType } from '../package-type'
+import { PACKAGE_TYPES } from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
+
 import { PLACEHOLDERS, RESOURCES } from '../resources'
 import type { ResourceKey } from '../resources'
 import { RESOURCES_DIR, SENTINELS } from './helpers/resource-sentinels'

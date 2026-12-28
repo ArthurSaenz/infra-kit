@@ -23,18 +23,19 @@ import type { ProbeDeps } from 'src/lib/dependency-probe'
 // tool for its version", `setup-dependency*` owns "what would fix it", and the direction is one-way.
 import { specFor } from 'src/lib/dependency-registry'
 import type { DependencyId } from 'src/lib/dependency-registry'
+// `resolveGitRoot` is the WRITER's gate, imported rather than re-derived so the reader's row set and
+// the writer's reach cannot drift apart (see the gate comment beside the plugin rows below).
+import { resolveGitRoot } from 'src/lib/git-root'
 import { getProjectRoot } from 'src/lib/git-utils/git-utils'
 import { getInfraKitConfigPaths } from 'src/lib/infra-kit-config'
 import { buildZshenvBlock } from 'src/lib/init'
-// `resolveGitRoot` is the WRITER's gate, imported rather than re-derived so the reader's row set and
-// the writer's reach cannot drift apart (see the gate comment beside the plugin rows below).
-import { AGENTS_MARKER_END, AGENTS_MARKER_START, resolveGitRoot } from 'src/lib/init/agent-files'
+import { AGENTS_MARKER_END, AGENTS_MARKER_START } from 'src/lib/init/agent-files'
 import { MARKER_END, MARKER_START, buildShellBlock } from 'src/lib/init/init'
 import { extractVersion, hasManagedBlock } from 'src/lib/managed-block'
-import { discoverPackages } from 'src/lib/package-validator/loader'
 import { tildify } from 'src/lib/path-display'
-import { hasNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/semver'
 import { sortVersions } from 'src/lib/version-utils'
+import { discoverPackages } from 'src/lib/workspace-packages'
 import { defineMcpTool, textContent } from 'src/types'
 
 import packageJson from '../../../package.json' with { type: 'json' }

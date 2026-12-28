@@ -244,7 +244,7 @@ export const initCore = async (onStep?: InitStepSink): Promise<InitReport> => {
   record(...gateDisagreementEntries(gitRoot, guidanceRoot))
 
   // Same root as the plugin steps above (never `getProjectRoot`'s worktree-local toplevel — see
-  // resolveGitRoot's comment in agent-files.ts) — gitRoot === null means the shared gate already
+  // resolveGitRoot's comment in lib/git-root) — gitRoot === null means the shared gate already
   // refused and announced the four-step skip, so this step contributes nothing of its own.
   await withStep('worktrees', async () => {
     record(...(await syncWorktreeScaffold(gitRoot)))
@@ -1059,7 +1059,7 @@ const resolveCliStaleness = async (): Promise<CliStaleness> => {
  * scaffold already there instead of racing their own `mkdir -p` against it.
  *
  * Keyed on the MAIN repo root, not `gitRoot` itself: `gitRoot` is `resolveGitRootForWrites`'s
- * worktree-local toplevel (see the comment on `resolveGitRoot` in `agent-files.ts`), but the
+ * worktree-local toplevel (see the comment on `resolveGitRoot` in `lib/git-root`), but the
  * `<repo>-worktrees` scaffold is shared by every worktree of a repo, so a run from inside a linked
  * worktree must still converge on the one directory beside the main checkout.
  *

@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { pathExists } from '../fs-utils'
+import { pathExists } from './fs-utils'
 
 /**
  * Walk upward from `start` to the nearest directory containing a package.json.

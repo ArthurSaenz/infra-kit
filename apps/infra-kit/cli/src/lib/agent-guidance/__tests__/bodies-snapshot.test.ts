@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { PACKAGE_TYPES } from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
+
 import { buildDesignSkeleton } from '../bodies/design-skeleton'
 import { buildPackageBody } from '../bodies/package-body'
 import { buildRootBody } from '../bodies/root-body'
-import { PACKAGE_TYPES } from '../package-type'
-import type { PackageType } from '../package-type'
 
 /**
  * Characterization snapshot of every string the guidance builders render — the

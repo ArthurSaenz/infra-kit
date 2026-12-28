@@ -20,7 +20,7 @@ import {
 import type { PluginInstallState } from 'src/lib/plugin-pointer'
 import { readMarketplacePluginVersion } from 'src/lib/plugin-pointer/install-state'
 import { MCP_FILE_NAME, SERVERS_KEY } from 'src/lib/plugin-pointer/mcp-registration'
-import { hasNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/semver'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
 import type { CheckResult } from '../check-result'

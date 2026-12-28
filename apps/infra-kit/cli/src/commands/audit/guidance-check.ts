@@ -14,8 +14,8 @@ import {
 } from 'src/lib/agent-guidance'
 import { buildManagedBlock, extractVersion, hasManagedBlock } from 'src/lib/managed-block'
 import type { PackageCheck } from 'src/lib/package-validator'
-import { readDeclaredPackageType } from 'src/lib/package-validator/loader'
-import { hasNewerVersion } from 'src/lib/update-check/semver'
+import { hasNewerVersion } from 'src/lib/semver'
+import { readDeclaredPackageType } from 'src/lib/workspace-packages'
 
 import packageJson from '../../../package.json' with { type: 'json' }
 

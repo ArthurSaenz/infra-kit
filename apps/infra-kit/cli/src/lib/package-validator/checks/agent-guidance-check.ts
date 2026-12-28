@@ -1,15 +1,13 @@
 import path from 'node:path'
 
-// Deep `agent-guidance` paths, never the `src/lib/agent-guidance` barrel: that barrel
-// re-exports `adoption.ts`, which imports the package-validator loader, and this module is
-// itself reached from the package-validator barrel. `inspect.ts`, `markers.ts` and
-// `read-guidance-file.ts` import nothing from package-validator, so these runtime edges
-// cannot close a cycle. The `AdoptionState` reference is `import type`, so it adds no edge at all.
-import type { AdoptionState } from 'src/lib/agent-guidance/adoption'
-import { inspectPackageGuidance } from 'src/lib/agent-guidance/inspect'
-import type { GuidanceState } from 'src/lib/agent-guidance/inspect'
-import { PACKAGE_MARKER_END, PACKAGE_MARKER_START, ROOT_MARKER_START } from 'src/lib/agent-guidance/markers'
-import { readGuidanceFile } from 'src/lib/agent-guidance/read-guidance-file'
+import {
+  PACKAGE_MARKER_END,
+  PACKAGE_MARKER_START,
+  ROOT_MARKER_START,
+  inspectPackageGuidance,
+  readGuidanceFile,
+} from 'src/lib/agent-guidance'
+import type { AdoptionState, GuidanceState } from 'src/lib/agent-guidance'
 
 import type { PackageCheck } from '../types'
 

@@ -2,15 +2,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { removeManagedBlock, upsertManagedBlock } from 'src/lib/managed-block'
-// Deep loader path, not the `package-validator` barrel — see the note in `adoption.ts`.
-import { readPackageJson } from 'src/lib/package-validator/loader'
+import { detectPackageType, readPackageJson } from 'src/lib/workspace-packages'
+import type { PackageType } from 'src/lib/workspace-packages'
 
 import { buildDesignSkeleton } from './bodies/design-skeleton'
 import { E2E_DOC_PATH, buildPackageBody } from './bodies/package-body'
 import { buildRootBody } from './bodies/root-body'
 import { PACKAGE_MARKER_END, PACKAGE_MARKER_START, ROOT_MARKER_END, ROOT_MARKER_START } from './markers'
-import type { PackageType } from './package-type'
-import { detectPackageType } from './package-type'
 import {
   assertBlockPresent,
   assertNotSymlink,

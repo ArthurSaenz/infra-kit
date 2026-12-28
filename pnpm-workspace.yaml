@@ -28,15 +28,15 @@ catalog:
   '@tanstack/router-devtools': ^1.166.11
   '@tanstack/router-plugin': ^1.167.12
   '@tanstack/router-vite-plugin': 1.166.27
-  '@types/aws-lambda': ^8.10.165
-  '@types/node': ^26.6.11
-  '@types/react': 19.3.3
+  '@types/aws-lambda': ^8.10.166
+  '@types/node': ^26.6.12
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   '@vitejs/plugin-react': 6.3.1
-  '@vitest/browser': ^5.0.0
-  '@vitest/browser-playwright': ^5.0.0
-  '@vitest/coverage-v8': ^5.0.0
-  '@vitest/ui': ^5.0.0
+  '@vitest/browser': ^5.1.2
+  '@vitest/browser-playwright': ^5.1.2
+  '@vitest/coverage-v8': ^5.1.2
+  '@vitest/ui': ^5.1.2
   chalk: ^6.0.0
   chokidar: ^6.0.0
   class-variance-authority: ^0.7.1
@@ -48,11 +48,11 @@ catalog:
   ink: ^8.0.0
   ink-testing-library: ^4.0.0
 
-  jotai: 3.0.0
+  jotai: 3.1.0
   lucide-react: ^1.17.0
   pino: ^10.3.1
   pino-pretty: ^13.1.3
-  playwright: ^1.60.0
+  playwright: ^1.66.1
   portless: ^0.15.1
   # react and react-dom must be the EXACT same version — react-dom throws
   # "Incompatible React versions" at runtime otherwise, which is how this surfaced
@@ -69,9 +69,9 @@ catalog:
   # The native compiler, for `ts-check` only (the `tsgo` bin of @wl/ts-config). `typescript` stays on 6:
   # typescript-eslint and vite-plugin-dts need the JS compiler API that 7 does not ship.
   tsgo-native: npm:typescript@^7.0.2
-  typescript-plugin-css-modules: ^5.2.0
+  typescript-plugin-css-modules: ^5.3.1
 
-  vite: 8.3.0
+  vite: 8.4.5
   vite-plugin-dts: ^5.1.2
   vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
@@ -132,104 +132,59 @@ allowBuilds:
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # Exact versions from the starter sync (73f4815), younger than the cooldown until 2026-12-15; drop after.
-  - '@eslint-react/ast@5.30.9'
-  - '@eslint-react/core@5.30.9'
-  - '@eslint-react/eslint-plugin@5.30.9'
-  - '@eslint-react/eslint@5.30.9'
-  - '@eslint-react/jsx@5.30.9'
-  - '@eslint-react/shared@5.30.9'
-  - '@eslint-react/var@5.30.9'
-  - '@storybook/addon-docs@11.0.5'
-  - '@storybook/addon-links@11.0.5'
-  - '@storybook/builder-vite@11.0.5'
-  - '@storybook/react-vite@11.0.5'
-  - '@storybook/react@11.0.5'
+  - '@eslint-react/ast@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/core@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/eslint-plugin@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/eslint@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/jsx@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/shared@5.28.1 || 5.30.4 || 5.30.9'
+  - '@eslint-react/var@5.28.1 || 5.30.4 || 5.30.9'
+  - '@storybook/addon-docs@11.0.5 || 11.0.8'
+  - '@storybook/addon-links@11.0.5 || 11.0.8'
+  - '@storybook/builder-vite@11.0.5 || 11.0.8'
+  - '@storybook/react-vite@11.0.5 || 11.0.8'
+  - '@storybook/react@11.0.5 || 11.0.8'
   - '@trivago/prettier-plugin-sort-imports@7.0.0'
-  - 'eslint-plugin-react-dom@5.30.9'
-  - 'eslint-plugin-react-jsx@5.30.9'
-  - 'eslint-plugin-react-naming-convention@5.30.9'
-  - 'eslint-plugin-react-rsc@5.30.9'
-  - 'eslint-plugin-react-web-api@5.30.9'
-  - 'eslint-plugin-react-x@5.30.9'
+  - eslint-plugin-react-dom@5.28.1 || 5.30.4 || 5.30.9
+  - eslint-plugin-react-jsx@5.28.1 || 5.30.4 || 5.30.9
+  - eslint-plugin-react-naming-convention@5.28.1 || 5.30.4 || 5.30.9
+  - eslint-plugin-react-rsc@5.28.1 || 5.30.4 || 5.30.9
+  - eslint-plugin-react-web-api@5.28.1 || 5.30.4 || 5.30.9
+  - eslint-plugin-react-x@5.28.1 || 5.30.4 || 5.30.9
   - 'eslint-scope@9.1.3'
-  - 'eslint@10.17.0'
-  - 'storybook@11.0.5'
-  # Exact versions of the docs engine (apps/infra-kit/docs, from starter 90700de), younger than the cooldown until 2026-12-06; drop after.
-  - 'fumadocs-core@16.19.10'
-  - 'fumadocs-mdx@15.6.5'
-  - 'fumadocs-ui@16.19.10'
-  # Exact versions from the starter sync (7662d5a), younger than the cooldown until 2026-12-02; drop after.
-  - '@tanstack/react-start@1.170.0'
-  - '@tanstack/react-start-rsc@0.1.69'
-  - '@tanstack/router-generator@1.169.0'
-  - '@tanstack/router-plugin@1.170.0'
-  - '@tanstack/start-plugin-core@1.173.0'
+  - eslint@10.13.0 || 10.14.0 || 10.17.0
+  - storybook@11.0.5 || 11.0.8
+  - fumadocs-core@16.17.10 || 16.19.3 || 16.19.4 || 16.19.10
+  - fumadocs-mdx@15.6.2 || 15.6.3 || 15.6.5
+  - fumadocs-ui@16.17.10 || 16.19.3 || 16.19.4 || 16.19.10
+  - '@tanstack/react-start@1.169.3 || 1.170.0'
+  - '@tanstack/react-start-rsc@0.1.64 || 0.1.69'
+  - '@tanstack/router-generator@1.167.45 || 1.169.0'
+  - '@tanstack/router-plugin@1.168.47 || 1.170.0'
+  - '@tanstack/start-plugin-core@1.171.54 || 1.173.0'
   - '@slip-stream-kit/*'
   - infra-kit
-  # Exact versions from the starter sync (d7fc07b), younger than the cooldown until 2026-11-20; drop after.
-  - '@eslint-react/ast@5.30.4'
-  - '@eslint-react/core@5.30.4'
-  - '@eslint-react/eslint@5.30.4'
-  - '@eslint-react/eslint-plugin@5.30.4'
-  - '@eslint-react/jsx@5.30.4'
-  - '@eslint-react/shared@5.30.4'
-  - '@eslint-react/var@5.30.4'
-  - 'eslint-plugin-react-dom@5.30.4'
-  - 'eslint-plugin-react-jsx@5.30.4'
-  - 'eslint-plugin-react-naming-convention@5.30.4'
-  - 'eslint-plugin-react-rsc@5.30.4'
-  - 'eslint-plugin-react-web-api@5.30.4'
-  - 'eslint-plugin-react-x@5.30.4'
-  - 'fumadocs-core@16.19.4'
-  - 'fumadocs-mdx@15.6.3'
-  - 'fumadocs-ui@16.19.4'
   - 'prettier-plugin-svelte@4.2.0'
   # Exact versions from the starter sync (3fc421e), younger than the cooldown until 2026-11-18; drop after.
   - 'eslint-plugin-react-refresh@0.5.8'
-  - 'fumadocs-core@16.19.3'
-  - 'fumadocs-mdx@15.6.2'
-  - 'fumadocs-ui@16.19.3'
   # Exact versions from the starter sync (f5e6f4c), younger than the cooldown until 2026-11-05; drop after.
   - '@boundaries/config@1.0.0'
   - '@boundaries/elements@3.3.1'
   - '@boundaries/policies@1.0.0'
-  - '@shadcn/lint@0.2.4'
+  - '@shadcn/lint@0.2.4 || 0.2.5'
   - 'eslint-plugin-boundaries@7.4.1'
   # Exact versions from the starter sync (38e03d6), younger than the cooldown until 2026-11-06; drop after.
   - '@fumadocs/tailwind@0.1.5'
-  - '@shadcn/lint@0.2.5'
   - 'eslint-plugin-playwright@2.12.2'
-  - 'fumadocs-core@16.17.10'
-  - 'fumadocs-ui@16.17.10'
   - 'nitro@3.0.261102-rc'
-  # Exact versions from the starter sync (fcf4d22), younger than the cooldown until 2026-10-20; drop after.
-  - '@eslint-react/ast@5.28.1'
-  - '@eslint-react/core@5.28.1'
-  - '@eslint-react/eslint-plugin@5.28.1'
-  - '@eslint-react/eslint@5.28.1'
-  - '@eslint-react/jsx@5.28.1'
-  - '@eslint-react/shared@5.28.1'
-  - '@eslint-react/var@5.28.1'
   - '@tanstack/react-start-client@1.168.43'
-  - '@tanstack/react-start-rsc@0.1.64'
   - '@tanstack/react-start-server@1.167.51'
-  - '@tanstack/react-start@1.169.3'
   - '@tanstack/react-router@1.170.45'
   - '@tanstack/router-core@1.171.38'
-  - '@tanstack/router-generator@1.167.45'
-  - '@tanstack/router-plugin@1.168.47'
   - '@tanstack/start-client-core@1.170.38'
-  - '@tanstack/start-plugin-core@1.171.54'
   - '@tanstack/start-server-core@1.169.44'
   - '@tanstack/start-static-server-functions@1.167.43'
   - '@tanstack/start-storage-context@1.167.40'
-  - eslint-plugin-react-dom@5.28.1
-  - eslint-plugin-react-jsx@5.28.1
-  - eslint-plugin-react-naming-convention@5.28.1
-  - eslint-plugin-react-rsc@5.28.1
-  - eslint-plugin-react-web-api@5.28.1
-  - eslint-plugin-react-x@5.28.1
-  - eslint@10.13.0 || 10.14.0
   - tslib@2.9.1
 catalogs:
   conflicts_zod_h4_4_3:

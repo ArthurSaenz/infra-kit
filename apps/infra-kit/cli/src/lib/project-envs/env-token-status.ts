@@ -1,5 +1,6 @@
 import { readTokenConfig } from 'src/lib/doppler-token-config'
-import type { ProjectEnv, ProjectEnvSource } from 'src/lib/project-envs'
+
+import type { ProjectEnv, ProjectEnvSource } from './project-envs'
 
 /** One row of the token column: an env, where we learned it exists, and whether a token resolves. */
 export interface EnvTokenStatus {
