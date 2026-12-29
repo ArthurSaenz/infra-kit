@@ -1569,6 +1569,34 @@ checked; `describe` and `test.step` titles are not. The recommended preset enabl
 }
 ```
 
+### `e2e-env-prefix`
+
+Require the `E2E_` prefix on every environment variable an **e2e package** uses, its
+`playwright.config.ts` included. The prefix shows who owns the variable, and it stops a suite from
+depending on app config:
+
+```
+Environment variable `CLIENT_URL` has no `E2E_` prefix. An e2e package uses only `E2E_*` variables, so a suite never depends on app config; rename it here and in the env provider.
+```
+
+`CI` and `INFRA_KIT_E2E` are always allowed: the runner and infra-kit set them. The rule judges
+`process.env.NAME`, `process.env['NAME']` and `const { NAME } = process.env`. It does not resolve a
+computed name (`process.env[name]`). No autofix: the env provider must rename the variable too.
+
+```js
+{
+  rules: {
+    '@wl/e2e-env-prefix': ['error', { allow: ['THIRD_PARTY_API_KEY'] }],
+  },
+}
+```
+
+#### Options
+
+| Option  | Type       | Default | Description                                                                 |
+| ------- | ---------- | ------- | --------------------------------------------------------------------------- |
+| `allow` | `string[]` | `[]`    | Exact names allowed without the prefix, on top of `CI` and `INFRA_KIT_E2E`. |
+
 ### `max-jsdoc-lines`
 
 Cap the height of a JSDoc block. The block's **prose** and its **`@example` bodies**

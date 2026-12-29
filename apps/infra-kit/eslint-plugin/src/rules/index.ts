@@ -9,6 +9,7 @@ import { componentFileOrder } from './component-file-order'
 import { componentNameMatchesFile } from './component-name-matches-file'
 import { dumbComponentPurity } from './dumb-component-purity'
 import { e2eDescribeOrder } from './e2e-describe-order'
+import { e2eEnvPrefix } from './e2e-env-prefix'
 import { e2eFileLayout } from './e2e-file-layout'
 import { e2eFileOrder } from './e2e-file-order'
 import { e2ePageObjectMemberOrder } from './e2e-page-object-member-order'
@@ -68,6 +69,7 @@ export const rules: Record<string, Rule.RuleModule> = {
   'e2e-top-level-describe': e2eTopLevelDescribe,
   'e2e-test-tags': e2eTestTags,
   'e2e-test-title': e2eTestTitle,
+  'e2e-env-prefix': e2eEnvPrefix,
   'atom-naming': atomNaming,
   'no-hooks-in-services': noHooksInServices,
   'feature-files': featureFiles,

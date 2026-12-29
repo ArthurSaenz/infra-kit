@@ -113,7 +113,8 @@ For a spec that fails. The package's `CLAUDE.md` Repair section is the policy; t
    `@wl/e2e-test-tags` and `@wl/e2e-test-title` lint the layout; the in-file order (imports, then
    the class / `extend` / `test.*` calls / mock function / `lib/` exports, constants below); class
    members (fields → constructor → getters → public → private methods); one top-level describe with
-   setup → hooks → tests inside it; tags and titles.
+   setup → hooks → tests inside it; tags and titles. Environment variables start with `E2E_`
+   (`@wl/e2e-env-prefix`; only `CI` and `INFRA_KIT_E2E` are exempt).
 
 For full rationale and the reference implementation, read `references/conventions.md`.
 

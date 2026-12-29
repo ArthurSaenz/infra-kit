@@ -46,6 +46,11 @@ Run categories are tags on the `describe` or `test` details object, never file n
 exist — `@smoke`, `@readonly`, `@mocked`, `@slow` — and `@wl/e2e-test-tags` rejects any other.
 Browsers, devices and environments are Playwright projects, not tags.
 
+## Environment variables
+
+Every variable the suite reads starts with `E2E_`, so it never depends on app config (`CLIENT_URL`,
+`VITE_*`). Only `CI` and `INFRA_KIT_E2E` are exempt; `@wl/e2e-env-prefix` rejects any other name.
+
 ## The five rules
 
 ### 1. One Page Object per feature — selectors live nowhere else

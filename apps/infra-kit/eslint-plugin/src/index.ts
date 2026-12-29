@@ -208,6 +208,7 @@ plugin.configs.recommended = [
       [`${PLUGIN_NAME}/e2e-top-level-describe`]: 'error',
       [`${PLUGIN_NAME}/e2e-test-tags`]: 'error',
       [`${PLUGIN_NAME}/e2e-test-title`]: 'error',
+      [`${PLUGIN_NAME}/e2e-env-prefix`]: 'error',
     },
   },
 ]

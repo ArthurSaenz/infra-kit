@@ -51,7 +51,7 @@ const LINE_COUNTS: Readonly<Record<PackageType, number>> = {
   frontend: 26,
   backend: 26,
   lib: 24,
-  e2e: 70,
+  e2e: 71,
   mobile: 25,
 }
 
