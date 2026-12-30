@@ -1835,7 +1835,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           ],
         },
         "sessionLoadedCount": {
-          "description": "Number of cached vars active in the current session",
+          "description": "Number of cached vars infra-kit commands in this session get",
           "type": "number",
         },
         "sessionProject": {
@@ -1849,6 +1849,17 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
           "description": "Total number of cached var names",
           "type": "number",
         },
+        "shellConfig": {
+          "description": "Environment name the calling shell itself has; null when none",
+          "type": [
+            "string",
+            "null",
+          ],
+        },
+        "shellLoadedCount": {
+          "description": "Number of cached vars present in the calling shell itself",
+          "type": "number",
+        },
       },
       "required": [
         "schemaVersion",
@@ -1860,6 +1871,8 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
         "sessionDopplerConfig",
         "sessionProject",
         "sessionLoadedAt",
+        "shellConfig",
+        "shellLoadedCount",
       ],
       "type": "object",
     },

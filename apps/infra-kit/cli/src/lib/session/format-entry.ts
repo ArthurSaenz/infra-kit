@@ -47,8 +47,7 @@ const T = {
   sep: ' · ',
   reproPrefix: '$ ',
   nonReproPrefix: '≈ ',
-  envNotice:
-    'Applies to infra-kit commands in this terminal and to new shells; this zsh prompt itself needs the env-load function.',
+  envNotice: 'Applies to infra-kit commands now, and to this zsh prompt once you quit the menu (check: env-status).',
 }
 
 /**

@@ -68,6 +68,14 @@ export const resetSessionEnvForTests = (): void => {
   noSession = false
 }
 
+/**
+ * The environment the calling shell handed this process, before {@link applySessionEnv} overlaid the
+ * session file on it — the only evidence of what that shell itself has.
+ */
+export const readShellEnv = (): NodeJS.ProcessEnv => {
+  return baseline ?? process.env
+}
+
 const statOrNull = (file: string): fs.Stats | null => {
   try {
     return fs.statSync(file)
