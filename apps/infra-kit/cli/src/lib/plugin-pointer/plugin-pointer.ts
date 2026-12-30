@@ -9,9 +9,9 @@ import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 /**
  * @fileoverview
  *
- * The two-key POINTER `infra-kit setup` writes into a consumer repo's `.claude/settings.json`
+ * The POINTER `infra-kit setup` writes into a consumer repo's `.claude/settings.json`
  * so Claude Code knows where the `infra-kit` plugin marketplace lives and that the plugin is
- * enabled for that project.
+ * enabled for that project — plus the permission rules the plugin's merge-dev skill works under.
  *
  * Why a pointer and not a copy: the keys name a marketplace and a repo — nothing that can go
  * stale — whereas a copied skill body rots the moment the CLI surface moves.
@@ -21,7 +21,7 @@ import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
  * `extraKnownMarketplaces` entries — all hand-maintained. So this module ADDS each key only when
  * it is absent, never overwrites an existing value (a `false` there is a deliberate per-machine
  * opt-out), touches no other key, preserves key order and the file's own indentation, and writes
- * nothing at all when both keys are already present. A file it cannot parse is reported and left
+ * nothing at all when everything is already present. A file it cannot parse is reported and left
  * byte-for-byte alone: rewriting what we could not read would destroy hand-written config.
  */
 
@@ -46,6 +46,17 @@ export const PLUGIN_UPDATE_COMMAND = `claude plugin marketplace update ${MARKETP
  */
 export const MARKETPLACE_ADD_COMMAND = `claude plugin marketplace add ${MARKETPLACE_REPO}`
 
+/**
+ * Let the merge-dev skill edit its CLI-owned resolution worktrees, which sit outside the launch
+ * directory, without a prompt per file. They live in settings and not in the skill's `allowed-tools`
+ * because that grant is gone once a background run finishes and wakes the agent, which is exactly when
+ * the edits start. `Edit` covers `Write` too; `//` anchors at the filesystem root.
+ */
+export const MERGE_DEV_ALLOW_RULES = [
+  'Read(//**/*-worktrees/merge-dev/**)',
+  'Edit(//**/*-worktrees/merge-dev/**)',
+] as const
+
 /** Indentation used for a file we create ourselves, and the fallback when detection finds none. */
 const DEFAULT_INDENT = '  '
 
@@ -66,14 +77,6 @@ type JsonObject = Record<string, unknown>
 /** The `extraKnownMarketplaces` value, minted fresh per call so no caller can alias our constant. */
 const buildMarketplaceEntry = (): JsonObject => {
   return { source: { source: 'github', repo: MARKETPLACE_REPO } }
-}
-
-/** The whole file, for the absent-file path: exactly the two keys and nothing else. */
-const buildInitialSettings = (): JsonObject => {
-  return {
-    extraKnownMarketplaces: { [MARKETPLACE_NAME]: buildMarketplaceEntry() },
-    enabledPlugins: { [PLUGIN_KEY]: true },
-  }
 }
 
 const hasPlainObjectShape = (value: unknown): value is JsonObject => {
@@ -116,16 +119,49 @@ const addMissingKey = (settings: JsonObject, container: string, key: string, val
   return `${container}.${key}`
 }
 
-/** Both pointer keys, added in place. Returns the dotted paths actually added. */
+/**
+ * Append the missing {@link MERGE_DEV_ALLOW_RULES} to `permissions.allow`. Skipped where the plugin is
+ * not enabled (a `false` opt-out has no skill to serve) and where either container has an unexpected shape.
+ */
+const addMergeDevAllowRules = (settings: JsonObject): string[] => {
+  const plugins = settings.enabledPlugins
+
+  if (!hasPlainObjectShape(plugins) || plugins[PLUGIN_KEY] !== true) return []
+
+  const permissions = settings.permissions ?? {}
+
+  if (!hasPlainObjectShape(permissions)) return []
+
+  const allow = permissions.allow ?? []
+
+  if (!Array.isArray(allow)) return []
+
+  const missing = MERGE_DEV_ALLOW_RULES.filter((rule) => {
+    return !allow.includes(rule)
+  })
+
+  if (missing.length === 0) return []
+
+  permissions.allow = [...allow, ...missing]
+  settings.permissions = permissions
+
+  return missing.map((rule) => {
+    return `permissions.allow ${rule}`
+  })
+}
+
+/** Both pointer keys and the allow rules, added in place. Returns what was actually added. */
 const addPointerKeys = (settings: JsonObject): string[] => {
   const added = [
     addMissingKey(settings, 'extraKnownMarketplaces', MARKETPLACE_NAME, buildMarketplaceEntry()),
     addMissingKey(settings, 'enabledPlugins', PLUGIN_KEY, true),
   ]
 
-  return added.filter((entry): entry is string => {
+  const addedKeys = added.filter((entry): entry is string => {
     return entry !== null
   })
+
+  return [...addedKeys, ...addMergeDevAllowRules(settings)]
 }
 
 const readSettingsFile = (settingsPath: string): string | null => {
@@ -136,25 +172,28 @@ const readSettingsFile = (settingsPath: string): string | null => {
   }
 }
 
-/** Create the file (and its `.claude/` directory) with only the two keys. */
+/** Create the file (and its `.claude/` directory) with only the pointer's own content. */
 const createSettingsFile = (settingsPath: string): PluginPointerResult => {
+  const settings: JsonObject = {}
+  const added = addPointerKeys(settings)
+
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
-  atomicWriteFileSync(settingsPath, `${JSON.stringify(buildInitialSettings(), null, DEFAULT_INDENT)}\n`)
+  atomicWriteFileSync(settingsPath, `${JSON.stringify(settings, null, DEFAULT_INDENT)}\n`)
 
   return {
     status: 'created',
     path: settingsPath,
-    added: [`extraKnownMarketplaces.${MARKETPLACE_NAME}`, `enabledPlugins.${PLUGIN_KEY}`],
+    added,
   }
 }
 
 /**
- * Ensure the two plugin-pointer keys exist in `.claude/settings.json`. Additive, idempotent, and
+ * Ensure the plugin-pointer keys and the merge-dev allow rules exist in `.claude/settings.json`. Additive, idempotent, and
  * order-preserving; never overwrites an existing value and never touches another key.
  *
  * @example
  * ensurePluginPointer('/repo/.claude/settings.json')
- * // first run:  { status: 'added', added: ['extraKnownMarketplaces.infra-kit', 'enabledPlugins.infra-kit@infra-kit'] }
+ * // first run:  { status: 'added', added: ['extraKnownMarketplaces.infra-kit', 'enabledPlugins.infra-kit@infra-kit', 'permissions.allow Read(…)', …] }
  * // second run: { status: 'unchanged', added: [] }  — no write, mtime untouched
  */
 export const ensurePluginPointer = (

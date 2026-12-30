@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MARKETPLACE_NAME, PLUGIN_KEY } from '../names'
-import { ensurePluginPointer } from '../plugin-pointer'
+import { MERGE_DEV_ALLOW_RULES, ensurePluginPointer } from '../plugin-pointer'
 
 /**
  * I7/I8 — `initCore`'s merge into a consumer's `.claude/settings.json` must be additive and nothing else.
@@ -133,6 +133,10 @@ const FIXTURE = `{
 }
 `
 
+const ALLOW_ADDED = MERGE_DEV_ALLOW_RULES.map((rule) => {
+  return `permissions.allow ${rule}`
+})
+
 let dir: string
 let settingsPath: string
 
@@ -156,7 +160,7 @@ const read = (): string => {
 }
 
 /**
- * The fixture's exact bytes with the two additions spliced in by hand — commas, indentation and
+ * The fixture's exact bytes with the additions spliced in by hand — commas, indentation and
  * position included. Comparing against this rather than against a re-serialization is what makes the
  * assertion a byte test: a run that reindented the file, resorted a key, or moved the trailing comma
  * fails here and passes any parsed comparison.
@@ -164,30 +168,48 @@ const read = (): string => {
 const EXPECTED = FIXTURE.replace(
   '    "typescript-lsp@claude-plugins-official": true\n  }',
   '    "typescript-lsp@claude-plugins-official": true,\n    "infra-kit@infra-kit": true\n  }',
-).replace(
-  '        "url": "https://github.com/Yeachan-Heo/oh-my-claudecode.git"\n      }\n    }\n  }',
-  [
-    '        "url": "https://github.com/Yeachan-Heo/oh-my-claudecode.git"',
-    '      }',
-    '    },',
-    '    "infra-kit": {',
-    '      "source": {',
-    '        "source": "github",',
-    '        "repo": "ArthurSaenz/infra-kit"',
-    '      }',
-    '    }',
-    '  }',
-  ].join('\n'),
 )
+  .replace(
+    '      "Bash(ik release deliver:*)"\n    ]\n  }',
+    [
+      '      "Bash(ik release deliver:*)"',
+      '    ],',
+      '    "allow": [',
+      '      "Read(//**/*-worktrees/merge-dev/**)",',
+      '      "Edit(//**/*-worktrees/merge-dev/**)"',
+      '    ]',
+      '  }',
+    ].join('\n'),
+  )
+  .replace(
+    '        "url": "https://github.com/Yeachan-Heo/oh-my-claudecode.git"\n      }\n    }\n  }',
+    [
+      '        "url": "https://github.com/Yeachan-Heo/oh-my-claudecode.git"',
+      '      }',
+      '    },',
+      '    "infra-kit": {',
+      '      "source": {',
+      '        "source": "github",',
+      '        "repo": "ArthurSaenz/infra-kit"',
+      '      }',
+      '    }',
+      '  }',
+    ].join('\n'),
+  )
 
 describe('ensurePluginPointer — the fixture merge (I7)', () => {
-  it('adds exactly the two keys and changes nothing else', () => {
+  it('adds exactly the two keys and the allow rules, and changes nothing else', () => {
     write(FIXTURE)
 
     const result = ensurePluginPointer(settingsPath)
 
     expect(result.status).toBe('added')
-    expect(result.added).toEqual(['extraKnownMarketplaces.infra-kit', 'enabledPlugins.infra-kit@infra-kit'])
+
+    expect(result.added).toEqual([
+      'extraKnownMarketplaces.infra-kit',
+      'enabledPlugins.infra-kit@infra-kit',
+      ...ALLOW_ADDED,
+    ])
 
     const after = JSON.parse(read()) as Record<string, Record<string, unknown>>
 
@@ -197,13 +219,16 @@ describe('ensurePluginPointer — the fixture merge (I7)', () => {
       source: { source: 'github', repo: 'ArthurSaenz/infra-kit' },
     })
 
+    expect(after.permissions?.allow).toEqual([...MERGE_DEV_ALLOW_RULES])
+
     // Every other key, parsed, is untouched.
     delete after.enabledPlugins?.[PLUGIN_KEY]
     delete after.extraKnownMarketplaces?.[MARKETPLACE_NAME]
+    delete after.permissions?.allow
     expect(after).toEqual(JSON.parse(FIXTURE))
   })
 
-  it('produces the original bytes plus the two additions, and nothing else', () => {
+  it('produces the original bytes plus the additions, and nothing else', () => {
     // Guard the guard: a fixture edit that breaks either splice would otherwise make this vacuous.
     expect(EXPECTED).not.toBe(FIXTURE)
     expect(EXPECTED).toContain('"infra-kit@infra-kit": true')
@@ -321,8 +346,38 @@ describe('ensurePluginPointer — idempotence', () => {
   })
 })
 
+describe('ensurePluginPointer — merge-dev allow rules', () => {
+  const enabled = { [PLUGIN_KEY]: true }
+
+  it('appends only the missing rule and keeps existing ones first', () => {
+    write(JSON.stringify({ enabledPlugins: enabled, permissions: { allow: ['Bash(ls:*)', MERGE_DEV_ALLOW_RULES[0]] } }))
+    ensurePluginPointer(settingsPath)
+
+    const parsed = JSON.parse(read()) as { permissions: { allow: string[] } }
+
+    expect(parsed.permissions.allow).toEqual(['Bash(ls:*)', ...MERGE_DEV_ALLOW_RULES])
+  })
+
+  it.each([{ permissions: 'nope' }, { permissions: { allow: 'nope' } }])(
+    'leaves an unexpected shape alone: %j',
+    (shape) => {
+      write(JSON.stringify({ enabledPlugins: enabled, ...shape }))
+      ensurePluginPointer(settingsPath)
+
+      expect(JSON.parse(read())).toMatchObject(shape)
+    },
+  )
+
+  it('grants nothing where the plugin is opted out', () => {
+    write(JSON.stringify({ enabledPlugins: { [PLUGIN_KEY]: false } }))
+    ensurePluginPointer(settingsPath)
+
+    expect(JSON.parse(read())).not.toHaveProperty('permissions')
+  })
+})
+
 describe('ensurePluginPointer — file creation and formatting', () => {
-  it('creates an absent file with only the two keys', () => {
+  it('creates an absent file with only the two keys and the allow rules', () => {
     const result = ensurePluginPointer(settingsPath)
 
     expect(result.status).toBe('created')
@@ -340,6 +395,12 @@ describe('ensurePluginPointer — file creation and formatting', () => {
         '  },',
         '  "enabledPlugins": {',
         '    "infra-kit@infra-kit": true',
+        '  },',
+        '  "permissions": {',
+        '    "allow": [',
+        '      "Read(//**/*-worktrees/merge-dev/**)",',
+        '      "Edit(//**/*-worktrees/merge-dev/**)"',
+        '    ]',
         '  }',
         '}',
         '',
@@ -416,7 +477,13 @@ describe('ensurePluginPointer — write: false (setup --unattended)', () => {
     const result = ensurePluginPointer(settingsPath, { write: false })
 
     expect(result.status).toBe('withheld')
-    expect(result.added).toEqual([`extraKnownMarketplaces.${MARKETPLACE_NAME}`, `enabledPlugins.${PLUGIN_KEY}`])
+
+    expect(result.added).toEqual([
+      `extraKnownMarketplaces.${MARKETPLACE_NAME}`,
+      `enabledPlugins.${PLUGIN_KEY}`,
+      ...ALLOW_ADDED,
+    ])
+
     expect(read()).toBe(FIXTURE)
   })
 
@@ -424,7 +491,7 @@ describe('ensurePluginPointer — write: false (setup --unattended)', () => {
     const result = ensurePluginPointer(settingsPath, { write: false })
 
     expect(result.status).toBe('withheld')
-    expect(result.added).toHaveLength(2)
+    expect(result.added).toHaveLength(2 + ALLOW_ADDED.length)
     expect(fs.existsSync(settingsPath)).toBe(false)
   })
 

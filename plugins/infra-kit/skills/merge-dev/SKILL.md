@@ -113,11 +113,13 @@ hand-off like any other.
 | `verify-failed` | A clean merge whose verify failed; `conflictPaths` is `[]`. | Fix it within `editablePaths` — section 4, last part.                                                                    |
 | `exists`        | A hand-off for this branch was left unfinished by a run.    | Resume it with `--continue` (section 5) as if you had just handed it off — its scope is `editablePaths` when it has one. |
 
-## 3. Permissions, once
+## 3. Permissions
 
-Edits inside `<root>-worktrees/merge-dev/` are outside the launch directory, so each write prompts.
-If any branch is `needs-agent` or `verify-failed`, tell the human once, before the first edit, to run
-`/add-dir <root>-worktrees/merge-dev` (with the real path), then carry on.
+`<root>-worktrees/merge-dev/` is outside the launch directory. `infra-kit setup` puts the `Read` and
+`Edit` allow rules for it in the repo's `.claude/settings.json`, so edits there do not prompt. Use the
+`Read`, `Edit` and `Write` tools for every resolution edit, not `sed` or a heredoc through `Bash`: the
+rules do not cover `Bash`. Never ask the human to run `/add-dir`. If `.claude/settings.json` has no such
+rules, carry on, and name `infra-kit setup` once in the final report as the fix.
 
 ## 4. Resolving conflicts in the worktree
 
