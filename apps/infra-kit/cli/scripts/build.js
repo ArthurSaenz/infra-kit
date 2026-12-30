@@ -13,13 +13,16 @@ const PKG_DIR = resolve(__dirname, '..')
 const OUT_DIR = resolve(PKG_DIR, 'dist')
 const ENTRY_DIR = resolve(PKG_DIR, 'src/entry')
 
+/** Built by {@link eventChildBuildOptions}, not with the entries that share chunks. */
+const EVENT_CHILD_ENTRY = 'event-child.ts'
+
 // 1. Bundle the JavaScript with esbuild (fast, but cannot emit .d.ts files).
 //    Only the `.ts` files are entries — `src/entry/__tests__/` is a directory and
 //    esbuild cannot resolve one as an entry point.
 const entryPoints = fs
   .readdirSync(ENTRY_DIR)
   .filter((file) => {
-    return file.endsWith('.ts')
+    return file.endsWith('.ts') && file !== EVENT_CHILD_ENTRY
   })
   .map((file) => {
     return resolve(ENTRY_DIR, file)
@@ -75,6 +78,22 @@ export const buildOptions = {
   define: { __INFRA_KIT_VERSION__: JSON.stringify(packageJson.version) },
 }
 
+/**
+ * `dist/event-child.js`, the process `ik dev` runs a backend in. One file that needs nothing beside it: the
+ * runner copies it out of `dist` and spawns the copy, so it has no shared chunk and no external dependency.
+ *
+ * @type {import('esbuild').BuildOptions}
+ */
+export const eventChildBuildOptions = {
+  entryPoints: [resolve(ENTRY_DIR, EVENT_CHILD_ENTRY)],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outdir: OUT_DIR,
+  // Bundled CommonJS dependencies call `require` for Node's own modules, and ESM has none.
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+}
+
 const ATLAS_PAGE_DIR = resolve(PKG_DIR, 'atlas-page')
 const ATLAS_OUT_DIR = resolve(OUT_DIR, 'atlas')
 
@@ -107,8 +126,9 @@ const isMain = process.argv[1] != null && import.meta.url === pathToFileURL(proc
 
 if (isMain) {
   await esbuild.build(buildOptions)
+  await esbuild.build(eventChildBuildOptions)
 
-  for (const entryPoint of entryPoints) {
+  for (const entryPoint of [...entryPoints, ...eventChildBuildOptions.entryPoints]) {
     const bundlePath = `${OUT_DIR}${entryPoint.replace(ENTRY_DIR, '').replace('.ts', '.js')}`
 
     const stat = fs.statSync(bundlePath)
@@ -137,6 +157,7 @@ if (isMain) {
   // Copied byte-for-byte, never bundled: the launcher is written into consumer repos as-is and its
   // header pins its own sha256 (`hooks-revision.test.ts`), so esbuild must not touch it.
   fs.mkdirSync(resolve(OUT_DIR, 'claude-hooks'), { recursive: true })
+
   fs.copyFileSync(
     resolve(PKG_DIR, 'resources/claude-hooks/ik-hook-launcher.mjs'),
     resolve(OUT_DIR, 'claude-hooks/ik-hook-launcher.mjs'),

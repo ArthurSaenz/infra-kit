@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PORT } from 'src/dev/ports'
 import { ServerlessLocalRun } from 'src/dev/serverless-local-run'
 
-import { PREFIX, boot, canBind, getFreePort, handlerSource, makeApiFixture, spyStdoutWrite } from './fixtures'
+import { PREFIX, boot, canBind, getFreePort, makeApiFixture, spyStdoutWrite } from './fixtures'
 
 /** Overwrite the compiled handler in an api fixture with custom source. */
 const writeHandler = (apiDir: string, source: string): void => {
@@ -292,54 +292,6 @@ describe('serverlessLocalRun — close releases the port', () => {
     running.splice(running.indexOf(server), 1)
 
     expect(await canBind(port)).toBe(true)
-  })
-})
-
-describe('serverlessLocalRun — reload picks up a changed handler on a fresh instance', () => {
-  // The reload mechanism is per-INSTANCE ESM cache-busting: each ServerlessLocalRun
-  // sets a `?v=<timestamp>` query on the handler import, so a NEW instance loads the
-  // rewritten dist file while the OLD instance keeps its already-imported module.
-  it('serves v2 from a new instance after the dist handler is overwritten, while the old instance still serves v1', async () => {
-    const original = await boot(apiDir, port)
-
-    running.push(original)
-
-    const v1 = (await (await fetch(`http://127.0.0.1:${port}${PREFIX}/ping`)).json()) as { version: number }
-
-    expect(v1.version).toBe(1)
-
-    // Overwrite the compiled handler in place (simulates a rebuild writing new dist output).
-    writeHandler(apiDir, handlerSource(2))
-
-    // Poll: boot a fresh instance (new cache-bust) until it serves v2, bounded to 3s.
-    // The served response is the assertion — no fixed sleep stands in for it.
-    const deadline = Date.now() + 3000
-    let sawV2 = false
-
-    while (Date.now() < deadline && !sawV2) {
-      const reloadPort = await getFreePort()
-      const reloaded = await boot(apiDir, reloadPort)
-
-      const body = (await (await fetch(`http://127.0.0.1:${reloadPort}${PREFIX}/ping`)).json()) as { version: number }
-
-      await reloaded.close()
-
-      if (body.version === 2) {
-        sawV2 = true
-        break
-      }
-
-      await new Promise((r) => {
-        return setTimeout(r, 50)
-      })
-    }
-
-    expect(sawV2).toBe(true)
-
-    // The original instance imported v1 once at start() and does NOT hot-reload.
-    const stillV1 = (await (await fetch(`http://127.0.0.1:${port}${PREFIX}/ping`)).json()) as { version: number }
-
-    expect(stillV1.version).toBe(1)
   })
 })
 

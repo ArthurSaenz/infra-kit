@@ -13,7 +13,7 @@ Everything here runs inside the normal `pnpm run qa`.
   debounced `runRestart`. UI: `turbo run dev` child; vite's own watcher sees rebuilt lib `dist/`.
 - Covered well: dist `change`/`add`/`unlink` → restart, package→app double-event dedup
   (`dev-server.test.ts` "collapses a shared-lib edit into ONE restart"), closure-map late arrival,
-  boot-failed recovery, stale-file warning (no-hook mode), budget stop, shutdown ordering, filter vectors.
+  boot-failed recovery, shutdown ordering, filter vectors.
 - 7 of 8 watch tests force `DEV_SERVER_CHOKIDAR_POLL=1`; only the boot-failed recovery test uses native events.
 
 ## Gaps — P1
@@ -36,7 +36,6 @@ Everything here runs inside the normal `pnpm run qa`.
 | U9 | `--watch` fixture with no `dist/` anywhere → `No app or package dist directories found` warn, `watcher` stays null, engine still spawned | dev-server.test.ts | `setupWatch` early return |
 | U10 | Boot build command contains ` --force` iff `watch: true` | dev-server.test.ts (runBuild spy) | `buildApps` |
 | U11 | `buildUiApps` rejection → warn (not error), `startUiDev` still called | dev-server.test.ts | `buildUiApps` catch |
-| U12 | `budgetState()` → `'warn'` → `Reload memory … after N reload(s)` line, restart proceeds | dev-server.test.ts | `reportGenerationBudgetWarn` |
 | U13 | Full argv snapshot of `defaultTurboWatchFactory` and `defaultUiDevFactory` (incl. `--env-mode=loose`, `--output-logs=new-only`, `--no-update-notifier`) — `spawn` mocked | turbo-watch.test.ts, ui-dev.test.ts | spawn argv |
 | U14 | UI-only `--watch` session (no API app) still arms the engine with `<ui>^...` filters and no dep-inclusive filter | dev-server.test.ts | `armWatch` |
 

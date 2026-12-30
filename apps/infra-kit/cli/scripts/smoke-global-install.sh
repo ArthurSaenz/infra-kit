@@ -156,6 +156,12 @@ check_sh "dist/invoke-child.js has no hashbang" \
   "! head -1 '$INSTALLED/dist/invoke-child.js' | grep -q '^#!'"
 
 check "dist/invoke-child.js was published" test -f "$INSTALLED/dist/invoke-child.js"
+
+# `ik dev` spawns a copy of it as `node event-child.mjs`; `dist-shebang.test.ts` proves the file is self-contained.
+check_sh "dist/event-child.js has no hashbang" \
+  "! head -1 '$INSTALLED/dist/event-child.js' | grep -q '^#!'"
+
+check "dist/event-child.js was published" test -f "$INSTALLED/dist/event-child.js"
 check "dist/claude-hooks/ik-hook-launcher.mjs was published" test -f "$INSTALLED/dist/claude-hooks/ik-hook-launcher.mjs"
 
 # The real proof the hashbang works: exec the bin target itself, as a shell would through a symlink.

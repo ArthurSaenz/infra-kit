@@ -54,16 +54,8 @@ export interface BackendRunner {
   close: () => Promise<void>
   /** `METHOD /path` keys the runner itself registered; empty when the backend owns its routes. */
   getRegisteredRoutes: () => string[]
-  /**
-   * True when a restart re-imports modules inside THIS process, so a changed file can still be served
-   * from the old module. False when a restart replaces the whole process, which always loads new code.
-   */
-  readonly reloadsInPlace: boolean
-  /**
-   * True when the runner spawns a detached child, which outlives this process unless `close()` runs. A mixed
-   * package sets both flags: its Lambdas reload in place and its Web Function is the child.
-   */
-  readonly ownsChild: boolean
+  /** Who knows the package's routes: the runner (Event Functions), its Web Function, or each a part of them. */
+  readonly routeOwner: 'runner' | 'web' | 'both'
 }
 
 /**
@@ -160,11 +152,10 @@ export interface DevServerOptions {
    * Ask the entry point to terminate the process, with the code to exit on.
    *
    * The runner has no business calling `process.exit` itself — `shutdown()` deliberately stops at
-   * releasing resources and leaves the process's fate to whoever owns it. But the reload budget's stop
-   * has nowhere else to go: it reaches neither the signal handler nor the fatal handler, and teardown
-   * alone would leave a live terminal with every server already dead. The entry wires this to the SAME
-   * `exit` seam `registerSignalShutdown` receives, so a budget stop and a Ctrl-C end the process
-   * through one path. Absent (tests, embedded callers) the runner tears down and returns.
+   * releasing resources and leaves the process's fate to whoever owns it. But a `--reuse` run whose
+   * frontend died has nowhere else to go: it reaches neither the signal handler nor the fatal handler, and
+   * the test runner that waits on this process would wait for ever. Absent (tests, embedded callers) the
+   * runner tears down and returns.
    */
   onExitRequest?: (code: number) => void
 }

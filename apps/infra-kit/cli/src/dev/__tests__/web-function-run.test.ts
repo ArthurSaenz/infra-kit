@@ -9,6 +9,7 @@ import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultHealthProbe } from 'src/dev/health-probe'
+import { parentWatchArgs } from 'src/dev/parent-watch'
 import type { LogLevel } from 'src/dev/render'
 import { WebFunctionRun } from 'src/dev/web-function-run'
 import type { WebFunctionRunDeps, WebFunctionRunOptions } from 'src/dev/web-function-run'
@@ -163,14 +164,17 @@ describe('webFunctionRun — spawn contract', () => {
     const [call] = h.spawns
 
     expect(call!.command).toBe(process.execPath)
-    expect(call!.args).toHaveLength(1)
-    expect(call!.args[0]).toMatch(/[/\\]dist[/\\]controllers_server[/\\]server\.js$/)
-    expect(path.isAbsolute(call!.args[0]!)).toBe(true)
+
+    const entry = call!.args.at(-1)!
+
+    expect(call!.args.slice(0, -1)).toEqual(parentWatchArgs(process.pid))
+    expect(entry).toMatch(/[/\\]dist[/\\]controllers_server[/\\]server\.js$/)
+    expect(path.isAbsolute(entry)).toBe(true)
     expect(call!.options.detached).toBe(true)
     expect(call!.options.stdio).toEqual(['ignore', 'pipe', 'pipe'])
-    expect(call!.options.cwd).toBe(path.dirname(path.dirname(path.dirname(call!.args[0]!))))
+    expect(call!.options.cwd).toBe(path.dirname(path.dirname(path.dirname(entry))))
     expect(endpointOf(call!)).toBe('127.0.0.1:5101')
-    expect(h.run.reloadsInPlace).toBe(false)
+    expect(h.run.routeOwner).toBe('web')
     expect(h.run.getRegisteredRoutes()).toEqual([])
   })
 

@@ -117,7 +117,7 @@ export interface CommandCatalogEntry {
    * consequences are deliberately carried by ONE flag — they must never be set apart:
    *
    * 1. **It produces no verdict.** Its Commander action RESOLVES seconds after boot (the process stays
-   *    alive on fastify/chokidar handles, not on a pending promise), so `postAction` would write a
+   *    alive on its own timers and watchers, not on a pending promise), so `postAction` would write a
    *    session report while the server is merely *starting*. Report-presence means "the command produced
    *    a verdict" (see `session/report.ts`), so the report is suppressed for it entirely.
    * 2. **It exits `128 + signo`, not 0.** It installs its own SIGINT handler and exits 130 on a Ctrl-C

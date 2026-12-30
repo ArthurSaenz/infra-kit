@@ -3,17 +3,20 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
-import { createBackendRunner, runnerTraitsFor } from 'src/dev/backend-runner'
+import { createBackendRunner } from 'src/dev/backend-runner'
 import type { BackendRunnerHooks } from 'src/dev/backend-runner'
+import { EventRun } from 'src/dev/event-run'
 import { MixedRun } from 'src/dev/mixed-run'
 import type { IApiAppConfig } from 'src/dev/runner-types'
-import { ServerlessLocalRun } from 'src/dev/serverless-local-run'
 import { WebFunctionRun } from 'src/dev/web-function-run'
 
 import { createTempTracker } from './fixtures'
 
 const hooks: BackendRunnerHooks = {
   sink: { write: () => {} },
+  childPath: '/nowhere/event-child.mjs',
+  capturesOutput: true,
+  onFault: () => {},
   onRequestLog: () => {},
   onUnexpectedExit: () => {},
 }
@@ -45,18 +48,17 @@ const app = (runtime: IApiAppConfig['runtime'], yml?: string): IApiAppConfig => 
 
 describe('createBackendRunner', () => {
   it.each([
-    ['an event package', app('event', HTTP_YML), ServerlessLocalRun, true, false],
-    ['a web package', app('web'), WebFunctionRun, false, true],
-    ['a mixed package without http events', app('mixed', QUEUE_YML), WebFunctionRun, false, true],
-    ['a mixed package with http events', app('mixed', HTTP_YML), MixedRun, true, true],
+    ['an event package', app('event', HTTP_YML), EventRun, 'runner'],
+    ['a web package', app('web'), WebFunctionRun, 'web'],
+    ['a mixed package without http events', app('mixed', QUEUE_YML), WebFunctionRun, 'web'],
+    ['a mixed package with http events', app('mixed', HTTP_YML), MixedRun, 'both'],
     // MixedRun then fails the start with the parse error.
-    ['a mixed package whose manifest does not parse', app('mixed', 'functions: [\n'), MixedRun, true, true],
-  ] as const)('picks the runner of %s', (_label, target, expected, reloadsInPlace, ownsChild) => {
+    ['a mixed package whose manifest does not parse', app('mixed', 'functions: [\n'), MixedRun, 'both'],
+  ] as const)('picks the runner of %s', (_label, target, expected, routeOwner) => {
     const runner = createBackendRunner(target, hooks)
 
     expect(runner).toBeInstanceOf(expected)
-    expect(runner).toMatchObject({ reloadsInPlace, ownsChild })
-    expect(runnerTraitsFor(target)).toEqual({ reloadsInPlace, ownsChild })
+    expect(runner.routeOwner).toBe(routeOwner)
     expect(runner.getRegisteredRoutes()).toEqual([])
   })
 })

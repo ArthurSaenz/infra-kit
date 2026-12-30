@@ -18,6 +18,11 @@ import {
   workingProxy,
 } from './fixtures'
 
+// No built bundle lies beside the source under vitest; see the helper.
+vi.mock('src/dev/event-child-file', () => {
+  return import('./session/pin-event-child')
+})
+
 /**
  * Story 2 — the dev-context fragment WRITE side. Each runner writes its own
  * `.infra-kit/dev-context/<app>.json` recording the ACTUAL bound port, atomically
@@ -81,7 +86,7 @@ const gitInit = (dir: string, branch: string): void => {
 /** Minimal structural view of the runner internals a restart test needs. */
 interface RunnerInternals {
   appServers: Array<{ app: unknown; boundPort: number }>
-  restart: (apps: unknown[]) => Promise<void>
+  restart: (apps: unknown[], changed: string[]) => Promise<void>
 }
 
 describe('dev-context fragment — T1: records the ACTUAL bound ephemeral port', () => {
@@ -231,7 +236,7 @@ describe('dev-context fragment — M2: a restart refreshes the recorded port', (
       // Restart via the shared runRestart path (rebinds an ephemeral port, rewrites the fragment).
       const internal = runner as unknown as RunnerInternals
 
-      await internal.restart([internal.appServers[0]!.app])
+      await internal.restart([internal.appServers[0]!.app], ['/changed.js'])
 
       const after = readFragment('omega')
 

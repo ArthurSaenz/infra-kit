@@ -38,7 +38,7 @@ export const registerDevCommands = (program: Command): void => {
       'Do not probe the frontends’ liveness (vite’s HMR ping); their rows carry no health dot (also: INFRA_KIT_NO_UI_HEALTH=1)',
     )
     .action(async (appName, options) => {
-      // Lazy import so fastify/chokidar (and the whole dev stack, plus the wizard's inquirer/config
+      // Lazy import so chokidar (and the whole dev stack, plus the wizard's inquirer/config
       // graph) never load on the eager cli graph — they land in a split chunk reached only for `dev`.
       const { runDevServerCli } = await import('src/entry/dev-server')
 

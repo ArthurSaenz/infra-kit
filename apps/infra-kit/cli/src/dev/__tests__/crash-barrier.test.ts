@@ -171,7 +171,7 @@ describe('crashBarrier — terminal death is fatal, and nothing else is', () => 
    * THE test that stops the code-sniff design.
    *
    * `EIO`/`EPIPE` are right there in the incident report, and keying on them is simpler than owning a stream's
-   * `'error'` channel. But an in-process handler writing to a client socket that hung up throws `EPIPE` too —
+   * `'error'` channel. But a handler writing to a client socket that hung up throws `EPIPE` too —
    * so under a code-sniff, ONE user closing a browser tab mid-request kills every backend. Devs would see
    * "the dev server randomly dies under load", blame the watcher, and the barrier would be dead with no
    * failing test. This is that failing test.

@@ -54,6 +54,11 @@ vi.mock('node:child_process', async (importOriginal) => {
   return { ...actual, spawn: spawnMock }
 })
 
+// No built bundle lies beside the source under vitest; see the helper.
+vi.mock('src/dev/event-child-file', () => {
+  return import('./session/pin-event-child')
+})
+
 /** One `tsc` error split mid-token across two writes, then a second line; stays alive until reaped. */
 const WATCH_CHILD = [
   "process.stdout.write('shop-api:build: src/a.ts(1,1): error TS23')",

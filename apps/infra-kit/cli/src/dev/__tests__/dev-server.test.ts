@@ -24,7 +24,7 @@ import type { ProbeOutcome, ProbeTarget } from 'src/dev/health-probe'
 import { DevLogSink, logFileName } from 'src/dev/log-sink'
 import type { ReadySummary } from 'src/dev/render'
 import { stripAnsi } from 'src/dev/render'
-import type { DevServerOptions } from 'src/dev/runner-types'
+import type { BackendRunner, DevServerOptions } from 'src/dev/runner-types'
 import { registerSignalShutdown } from 'src/dev/signal-shutdown'
 import type { TurboWatchOptions } from 'src/dev/turbo-watch'
 import type { UiDevOptions } from 'src/dev/ui-dev'
@@ -52,9 +52,13 @@ import {
 } from './fixtures'
 import type { FakeProxy, FakeProxyOptions } from './fixtures'
 
+// No built bundle lies beside the source under vitest; see the helper.
+vi.mock('src/dev/event-child-file', () => {
+  return import('./session/pin-event-child')
+})
+
 /**
- * Deterministic orchestration tier: a real monorepo fixture + the REAL ServerlessLocalRun
- * spawn, but the turbo build is replaced with an injected fake (2nd constructor arg) that
+ * Deterministic orchestration tier: a real monorepo fixture + the REAL backend processes, but the turbo build is replaced with an injected fake (2nd constructor arg) that
  * records its calls and refreshes each app's dist output. No chokidar, no watch, no timers
  * — start() then shutdown() is the whole lifecycle under test.
  */
@@ -3096,7 +3100,7 @@ describe('devServerRunner — shutdown ordering (aliases before the child reap)'
 interface RunnerTeardownPrivates {
   appServers: Array<{ app: unknown }>
   restarts: { debounce: (key: string, work: () => Promise<void>) => void }
-  restart: (apps: unknown[]) => Promise<void>
+  restart: (apps: unknown[], changed: string[]) => Promise<void>
   registeredAliases: Set<string>
   watcher: unknown
   closureMap: unknown
@@ -3104,6 +3108,20 @@ interface RunnerTeardownPrivates {
 }
 
 const noopBuild = async (): Promise<void> => {}
+
+let savedVersion = 1
+
+/** Give every app a handler with new bytes and return the changed files, as the watcher would report them. */
+const saveHandlers = (apps: unknown[]): string[] => {
+  return apps.map((app) => {
+    const file = path.join((app as { path: string }).path, 'dist', 'handler.js')
+
+    savedVersion += 1
+    fs.writeFileSync(file, handlerSource(savedVersion))
+
+    return file
+  })
+}
 
 describe('devServerRunner — the watcher never waits on the dependency-closure map', () => {
   it('arms the watcher before the closure map resolves, scoping restarts only once it lands', async () => {
@@ -3211,7 +3229,7 @@ describe('devServerRunner — teardown re-entry (a restart must never resurrect 
 
     // Arm a restart exactly as a `dist/` change would, then tear down before it fires.
     priv.restarts.debounce('shop', () => {
-      return priv.restart(apps)
+      return priv.restart(apps, saveHandlers(apps))
     })
 
     await runner.shutdown()
@@ -3248,7 +3266,7 @@ describe('devServerRunner — teardown re-entry (a restart must never resurrect 
     })
 
     await runner.shutdown()
-    await priv.restart(apps)
+    await priv.restart(apps, saveHandlers(apps))
 
     expect(priv.registeredAliases.size).toBe(0)
     expect(registered).toHaveLength(removed.length)
@@ -3333,320 +3351,6 @@ describe('devServerRunner — reportFault must never touch a disposed renderer',
     // And shutdown still completes cleanly — the guard must never hang teardown.
     await teardown
   })
-})
-
-describe('devServerRunner — watch must not claim a reload it did not perform', () => {
-  /**
-   * These exercise the NO-HOOK contract, pinned explicitly rather than left to chance.
-   *
-   * Under vitest every `import()` is rewritten to vite-node's loader, so Node's ESM resolver — the only
-   * thing `module.registerHooks` can hook — is never consulted and the generation hook would bust
-   * nothing. Left implicit, these tests would pass because the hook is inert in the harness, i.e. they
-   * would look like coverage of the reporting logic while actually proving the harness's limitation.
-   * Setting the opt-out makes the mode under test a stated fact. The hook itself is proven against a
-   * real `node` in `module-generation.test.ts`; no test covers both together in-process, and the manual
-   * repro in the plan is what closes that gap.
-   */
-  beforeEach(() => {
-    process.env.INFRA_KIT_DEV_NO_GENERATION = '1'
-  })
-
-  const temp = createTempTracker()
-  let envSnapshot: NodeJS.ProcessEnv
-  let cwdSnapshot: string
-
-  beforeEach(() => {
-    envSnapshot = snapshotEnv()
-    cwdSnapshot = snapshotCwd()
-  })
-
-  afterEach(() => {
-    restoreEnv(envSnapshot)
-    restoreCwd(cwdSnapshot)
-    temp.cleanup()
-  })
-
-  /**
-   * Build a one-app monorepo with a shared package `appx` depends on, plus a log-capturing renderer.
-   * Mirrors the cascade fixture above; returns everything a stale-reporting assertion needs.
-   */
-  const setup = (): {
-    appxDistHandler: string
-    logs: string[]
-    makeRunner: () => DevServerRunner
-    root: string
-    sharedIndex: string
-  } => {
-    const root = temp.register(makeMonorepo([{ name: 'appx', packageName: 'appx-api', withHandler: true }]))
-    const realRoot = fs.realpathSync(root)
-    const appxDistHandler = path.join(realRoot, 'apps', 'appx', 'api', 'dist', 'handler.js')
-    const sharedDist = path.join(realRoot, 'packages', 'shared', 'dist')
-
-    fs.mkdirSync(sharedDist, { recursive: true })
-    fs.writeFileSync(path.join(realRoot, 'packages', 'shared', 'package.json'), JSON.stringify({ name: 'shared' }))
-    fs.writeFileSync(path.join(sharedDist, 'index.js'), 'export const v = 1\n')
-
-    process.env.DEV_SERVER_CHOKIDAR_POLL = '1'
-
-    const logs: string[] = []
-    const noop = (): void => {}
-
-    const renderer: DevUi = {
-      narrate: noop,
-      log: (message) => {
-        logs.push(message)
-      },
-      logFn: noop,
-      bootStep: noop,
-      ready: noop,
-      dispose: noop,
-    }
-
-    const makeRunner = (): DevServerRunner => {
-      process.chdir(root)
-
-      return new DevServerRunner(
-        { watch: true },
-        async (): Promise<void> => {
-          fs.writeFileSync(appxDistHandler, handlerSource(1))
-        },
-        noopTurboChild,
-        undefined,
-        (): Promise<string[]> => {
-          return Promise.resolve(['appx-api', 'shared'])
-        },
-        renderer,
-        undefined,
-        workingProxy(),
-      )
-    }
-
-    return { appxDistHandler, logs, makeRunner, root: realRoot, sharedIndex: path.join(sharedDist, 'index.js') }
-  }
-
-  /** Poll until a restart summary line (✅ or the stale ⚠️) appears, or the deadline passes. */
-  const awaitSummary = async (logs: string[]): Promise<string | undefined> => {
-    const find = (): string | undefined => {
-      return logs.find((l) => {
-        return l.includes('Restarted appx')
-      })
-    }
-
-    const deadline = Date.now() + 8000
-
-    while (Date.now() < deadline && !find()) {
-      await new Promise((r) => {
-        return setTimeout(r, 100)
-      })
-    }
-
-    return find()
-  }
-
-  it('reports a shared-package edit as STALE instead of printing a green restart', async () => {
-    /**
-     * The bug this exists to prevent: a shared-lib edit rebuilds the package, the runner restarts the
-     * backend, and prints `✅ Restarted appx` — but the backend is in-process and a restart only
-     * re-`import()`s handler ENTRY modules, so Node's registry still holds the OLD shared package. The
-     * green line sent people hunting for "where that stale copy is loaded from" instead of restarting.
-     */
-    const { logs, makeRunner, sharedIndex } = setup()
-    const runner = makeRunner()
-
-    await runner.start()
-
-    try {
-      await new Promise((r) => {
-        return setTimeout(r, 1200)
-      })
-
-      fs.writeFileSync(sharedIndex, 'export const v = 2\n')
-
-      const summary = await awaitSummary(logs)
-
-      expect(summary, 'the package edit never produced a restart summary at all').toBeDefined()
-      // The restart DID happen and is reported honestly…
-      expect(summary).toContain('still serving the OLD')
-      expect(summary).toContain('index.js')
-      expect(summary).toContain('Re-run `infra-kit dev`')
-      // …and critically, the unearned green is gone.
-      expect(summary).not.toContain('✅')
-    } finally {
-      await runner.shutdown()
-    }
-  }, 20000)
-
-  it('still prints the green restart for a handler entry edit, which DOES reload', async () => {
-    // The honest green must survive: an entry file is the one thing a restart genuinely re-imports.
-    // Without this, "fixing" the false green by warning on everything would be its own kind of lie.
-    const { appxDistHandler, logs, makeRunner } = setup()
-    const runner = makeRunner()
-
-    await runner.start()
-
-    try {
-      await new Promise((r) => {
-        return setTimeout(r, 1200)
-      })
-
-      fs.writeFileSync(appxDistHandler, handlerSource(2))
-
-      const summary = await awaitSummary(logs)
-
-      expect(summary, 'the entry edit never produced a restart summary at all').toBeDefined()
-      expect(summary).toContain('✅')
-      expect(summary).not.toContain('still serving the OLD')
-    } finally {
-      await runner.shutdown()
-    }
-  }, 20000)
-
-  it('keeps the stale verdict when the package edit cascades into an entry rebuild', async () => {
-    /**
-     * The subtle case, and the reason the stale set is accumulated on the runner rather than carried in
-     * the debounced closure. One shared-lib save produces TWO events on the same debounce key: the
-     * package's own dist FIRST, then the dependent app's rebuilt dist. `RestartScheduler.debounce` replaces the
-     * closure for a key it sees again, so a closure-carried flag would be overwritten by the second
-     * (entry, reloadable) event — and the burst would print green even though the shared lib is stale.
-     */
-    const { appxDistHandler, logs, makeRunner, sharedIndex } = setup()
-    const runner = makeRunner()
-
-    await runner.start()
-
-    try {
-      await new Promise((r) => {
-        return setTimeout(r, 1200)
-      })
-
-      // Exactly the real cascade: package dist first, app dist moments later, inside one debounce window.
-      fs.writeFileSync(sharedIndex, 'export const v = 2\n')
-      fs.writeFileSync(appxDistHandler, handlerSource(2))
-
-      const summary = await awaitSummary(logs)
-
-      expect(summary, 'the cascade never produced a restart summary at all').toBeDefined()
-      expect(summary).toContain('still serving the OLD')
-      expect(summary).not.toContain('✅')
-    } finally {
-      await runner.shutdown()
-    }
-  }, 20000)
-})
-
-describe('devServerRunner — the reload budget stops the session rather than hanging it', () => {
-  it('asks the entry to exit, once, with a non-zero code, and claims no restart it did not do', async () => {
-    /**
-     * Teardown alone is not a stop. `doShutdown` releases every resource and unmounts Ink but contains no
-     * `process.exit`, and this path reaches neither the signal handler nor the fatal one — so without an
-     * explicit exit request the user is left staring at a live terminal with every server already dead.
-     * A criterion that only checked "the engines were killed" cannot tell that apart from a stop, which is
-     * why this one watches `onExitRequest` instead.
-     *
-     * `INFRA_KIT_DEV_STOP_BYTES=1` puts every real sample over budget, and the two-sample hysteresis then
-     * makes the FIRST save a normal restart and the SECOND the stop — the driver and the guard agreeing.
-     */
-    const root = temp.register(makeMonorepo([{ name: 'budget', packageName: 'budget-api', withHandler: true }]))
-    const realRoot = fs.realpathSync(root)
-    const distHandler = path.join(realRoot, 'apps', 'budget', 'api', 'dist', 'handler.js')
-
-    process.env.DEV_SERVER_CHOKIDAR_POLL = '1'
-    process.env.INFRA_KIT_DEV_STOP_BYTES = '1'
-    process.env.BUDGET_PORT = String(await getFreePort())
-
-    const bootBuild = async (): Promise<void> => {
-      fs.writeFileSync(distHandler, handlerSource(1))
-    }
-
-    const logs: string[] = []
-    const noop = (): void => {}
-
-    const renderer: DevUi = {
-      narrate: noop,
-      log: (message) => {
-        logs.push(message)
-      },
-      logFn: noop,
-      bootStep: noop,
-      ready: noop,
-      dispose: noop,
-    }
-
-    const exitCodes: number[] = []
-
-    process.chdir(root)
-    const runner = new DevServerRunner(
-      {
-        watch: true,
-        onExitRequest: (code) => {
-          exitCodes.push(code)
-        },
-      },
-      bootBuild,
-      noopTurboChild,
-      undefined,
-      undefined,
-      renderer,
-      undefined,
-      workingProxy(),
-    )
-
-    await runner.start()
-
-    try {
-      await new Promise((r) => {
-        return setTimeout(r, 1200)
-      })
-
-      // Save one: over budget but only one sample deep, so this is a warn and a real restart.
-      fs.writeFileSync(distHandler, handlerSource(2))
-
-      const firstDeadline = Date.now() + 8000
-
-      while (Date.now() < firstDeadline && !logs.some(matchesRestartLine)) {
-        await new Promise((r) => {
-          return setTimeout(r, 100)
-        })
-      }
-
-      expect(logs.filter(matchesRestartLine), 'the first save should still restart normally').toHaveLength(1)
-
-      // Save two: the streak reaches two and the session stops instead of reloading.
-      fs.writeFileSync(distHandler, handlerSource(3))
-
-      const stopDeadline = Date.now() + 10000
-
-      while (Date.now() < stopDeadline && exitCodes.length === 0) {
-        await new Promise((r) => {
-          return setTimeout(r, 100)
-        })
-      }
-
-      expect(exitCodes, 'the budget stop tore down but never asked to exit — a hang, not a stop').toHaveLength(1)
-      expect(exitCodes[0]).not.toBe(0)
-
-      // Nothing green was claimed over a reload that never happened: the abort precedes `bump()`.
-      expect(logs.filter(matchesRestartLine)).toHaveLength(1)
-
-      expect(
-        logs.filter((line) => {
-          return /Restarted/.test(line)
-        }),
-        'a Restarted line was printed on the stop path',
-      ).toHaveLength(1)
-
-      const stopLine = logs.find((line) => {
-        return line.includes('exceeds')
-      })
-
-      expect(stopLine, 'no stop line naming the observed size').toBeDefined()
-      expect(stopLine).toMatch(/\d MB/)
-      expect(stopLine).toContain('INFRA_KIT_DEV_STOP_BYTES')
-      expect(stopLine).toContain('infra-kit dev')
-    } finally {
-      await runner.shutdown()
-    }
-  }, 30000)
 })
 
 describe('devServerRunner — the module-scoped log sink is unhooked only by its OWNER', () => {
@@ -3750,7 +3454,7 @@ const closureOfSelf = (pkg: string): Promise<string[]> => {
 
 /** {@link RunnerTeardownPrivates} plus the restart-chain internals the tests below drive or observe. */
 interface RunnerRestartPrivates extends RunnerTeardownPrivates {
-  appServers: Array<{ app: unknown; restarts: number; startedAt: number }>
+  appServers: Array<{ app: unknown; server: BackendRunner; restarts: number; startedAt: number }>
   startOneApp: (app: unknown) => Promise<unknown>
   healthOf: (tag: string) => string
 }
@@ -3805,6 +3509,54 @@ const bootOmega = async (
     distDir: path.join(fs.realpathSync(root), 'apps', 'omega', 'api', 'dist'),
   }
 }
+
+describe('devServerRunner — the boot time in the ready header', () => {
+  it('stops the clock before the health probe, so a slow probe is not reported as a slow boot', async () => {
+    const PROBE_MS = 600_000
+    const realNow = Date.now.bind(Date)
+    let probed = 0
+
+    vi.spyOn(Date, 'now').mockImplementation(() => {
+      return realNow() + probed * PROBE_MS
+    })
+
+    const root = temp.register(makeMonorepo([{ name: 'omega', packageName: 'omega-api', withHandler: true }]))
+    const summaries: ReadySummary[] = []
+    const { renderer } = makeLogRenderer()
+
+    process.chdir(root)
+
+    const runner = new DevServerRunner(
+      { livenessIntervalMs: 60_000 },
+      noopBuild,
+      noopTurboChild,
+      undefined,
+      closureOfSelf,
+      {
+        ...renderer,
+        ready: (summary) => {
+          summaries.push(summary)
+        },
+      },
+      () => {
+        probed += 1
+
+        return Promise.resolve('ok')
+      },
+      workingProxy(),
+    )
+
+    try {
+      await runner.start()
+
+      expect(probed, 'the boot never probed the backend').toBeGreaterThan(0)
+      expect(summaries[0]?.elapsedMs).toBeLessThan(PROBE_MS)
+    } finally {
+      vi.mocked(Date.now).mockRestore()
+      await runner.shutdown()
+    }
+  }, 15000)
+})
 
 describe('devServerRunner — watch engine and watcher wiring', () => {
   it('warns once when `turbo watch build` dies on its own, and stays silent for the exit teardown causes', async () => {
@@ -4046,7 +3798,7 @@ describe('devServerRunner — a shared-package edit without a usable closure map
 
   // Regression: `turbo watch` rebuilds the lib AND then the dependent app's own dist — two change
   // events for one save. The restart-all and the app's own restart ran on separate debounce keys, so
-  // the app restarted twice and its module generation was charged twice against the reload budget.
+  // the app restarted twice.
   it('restarts each app ONCE when a shared save also rewrites an app dist', async () => {
     const { root, sharedIndex } = setupShared()
     const { renderer, messages } = makeLogRenderer()
@@ -4190,7 +3942,8 @@ describe('devServerRunner — the restart chain', () => {
   it('runs two queued restarts of the same app strictly in order, never overlapping', async () => {
     // Driven through `restart()` directly: two chokidar events on one key would be collapsed by the
     // debounce before they ever reached the chain this test is about.
-    const { runner, priv, apps } = await bootOmega()
+    const { runner, priv, apps, distDir } = await bootOmega()
+    const added = path.join(distDir, 'added.js')
     const startOneApp = priv.startOneApp.bind(runner)
     const events: string[] = []
     let releaseFirst: () => void = () => {}
@@ -4216,8 +3969,8 @@ describe('devServerRunner — the restart chain', () => {
     }
 
     try {
-      const first = priv.restart(apps)
-      const second = priv.restart(apps)
+      const first = priv.restart(apps, saveHandlers(apps))
+      const second = priv.restart(apps, [added])
 
       expect(
         await waitFor(() => {
@@ -4225,7 +3978,10 @@ describe('devServerRunner — the restart chain', () => {
         }),
       ).toBe(true)
 
-      // Well past close + the port-release delay: an overlapping second job would have reached here.
+      // Saved while the first one loads, so the second still has something new to load.
+      fs.writeFileSync(added, 'export {}\n')
+
+      // Well past the close: an overlapping second job would have reached here.
       await sleep(600)
       expect(events, 'the second restart began while the first was still starting').toEqual(['start 1'])
 
@@ -4257,7 +4013,7 @@ describe('devServerRunner — the restart chain', () => {
 
       const probesBefore = probes
 
-      await priv.restart(apps)
+      await priv.restart(apps, [path.join(distDir, 'handler.js')])
 
       expect(logs).toContainEqual({ message: expect.stringContaining('❌ Failed to restart omega'), level: 'error' })
 
@@ -4273,39 +4029,131 @@ describe('devServerRunner — the restart chain', () => {
     }
   }, 15000)
 
-  it('narrates the reload-memory warning and still restarts when the budget says warn', async () => {
-    // One sample over a 1-byte budget is `warn`; the two-sample hysteresis keeps it short of `stop`.
-    process.env.INFRA_KIT_DEV_STOP_BYTES = '1'
+  it('starts no replacement before the old process is gone', async () => {
+    const { runner, priv, apps } = await bootOmega()
+    const startOneApp = priv.startOneApp.bind(runner)
+    const { server } = priv.appServers[0]!
+    const close = server.close.bind(server)
+    const events: string[] = []
+    let finishClose: () => void = () => {}
 
-    const exitCodes: number[] = []
+    const gate = new Promise<void>((resolve) => {
+      finishClose = resolve
+    })
 
-    const { runner, priv, apps, logs, messages } = await bootOmega({
-      options: {
-        watch: true,
-        onExitRequest: (code) => {
-          exitCodes.push(code)
-        },
+    server.close = async () => {
+      events.push('closing')
+      await close()
+      await gate
+      events.push('closed')
+    }
+
+    priv.startOneApp = (app) => {
+      events.push('start')
+
+      return startOneApp(app)
+    }
+
+    try {
+      const restart = priv.restart(apps, saveHandlers(apps))
+
+      expect(
+        await waitFor(() => {
+          return events.includes('closing')
+        }),
+      ).toBe(true)
+
+      await sleep(300)
+      expect(events, 'the replacement started beside the old process').toEqual(['closing'])
+
+      finishClose()
+      await restart
+
+      expect(events).toEqual(['closing', 'closed', 'start'])
+    } finally {
+      finishClose()
+      await runner.shutdown()
+    }
+  }, 15000)
+
+  it('restarts nothing for tests, declarations and rewrites with the same bytes, and says why', async () => {
+    const { runner, priv, apps, messages, distDir } = await bootOmega({
+      options: { watch: true },
+      healthProbe: () => {
+        return Promise.resolve('ok')
       },
     })
 
     try {
-      await priv.restart(apps)
+      const handler = path.join(distDir, 'handler.js')
 
-      const warn = logs.find((l) => {
-        return l.message.includes('Reload memory')
-      })
+      fs.writeFileSync(handler, fs.readFileSync(handler))
+      fs.writeFileSync(path.join(distDir, 'handler.test.js'), 'throw new Error()\n')
+      fs.writeFileSync(path.join(distDir, 'handler.d.ts'), 'export {}\n')
 
-      expect(warn?.level).toBe('warn')
-      expect(warn?.message).toMatch(/Reload memory \d+ MB after \d+ reload\(s\)/)
-      expect(messages().filter(matchesRestartLine)).toEqual(['🔄 Restarting omega...'])
+      await priv.restart(apps, [handler, path.join(distDir, 'handler.test.js'), path.join(distDir, 'handler.d.ts')])
+
+      expect(messages().filter(matchesRestartLine)).toEqual([])
+      expect(messages()).toContain('👀 dist: 3 file(s) changed: handler.js, handler.test.js, handler.d.ts')
+      expect(messages()).toContain('👀 No backend loads anything new from it; nothing restarted')
+      expect(priv.appServers[0]?.restarts).toBe(0)
+    } finally {
+      await runner.shutdown()
+    }
+  }, 15000)
+
+  it('restarts an app that is down for a rewrite with the same bytes, but not for a test file', async () => {
+    const { runner, priv, apps, distDir } = await bootOmega({ options: { watch: true } })
+    const handler = path.join(distDir, 'handler.js')
+
+    try {
+      // As `onUnexpectedExit` records a crash.
+      ;(runner as unknown as { health: HealthLedger }).health.markDown('omega/api', 'api')
+
+      await priv.restart(apps, [path.join(distDir, 'handler.test.js')])
+      expect(priv.appServers[0]?.restarts).toBe(0)
+
+      await priv.restart(apps, [handler])
+      expect(priv.appServers[0]?.restarts).toBe(1)
+      expect(priv.healthOf('omega/api')).toBe('ok')
+
+      await priv.restart(apps, [handler])
+      expect(priv.appServers[0]?.restarts, 'the app is up again, and nothing changed').toBe(1)
+    } finally {
+      await runner.shutdown()
+    }
+  }, 15000)
+
+  it('restarts once more for a file written while the new process loaded', async () => {
+    const { runner, priv, apps, distDir } = await bootOmega({ options: { watch: true } })
+    const startOneApp = priv.startOneApp.bind(runner)
+    const helper = path.join(distDir, 'helper.js')
+
+    priv.startOneApp = async (app) => {
+      const started = await startOneApp(app)
+
+      // A → B → A, once: the bytes match what was recorded, and only the write itself gives it away.
+      priv.startOneApp = startOneApp
+      fs.writeFileSync(helper, 'B')
+      fs.writeFileSync(helper, 'A')
+
+      return started
+    }
+
+    try {
+      // Until its first scan ends, the watcher answers for the first boot, and would restart for these files too.
+      await sleep(1000)
+      fs.writeFileSync(helper, 'A')
+      await priv.restart(apps, [helper, ...saveHandlers(apps)])
 
       expect(
-        messages().some((l) => {
-          return l.includes('Restarted omega')
+        await waitFor(() => {
+          return priv.appServers[0]?.restarts === 2
         }),
       ).toBe(true)
 
-      expect(exitCodes).toEqual([])
+      await sleep(1000)
+      expect(priv.appServers[0]?.restarts).toBe(2)
     } finally {
       await runner.shutdown()
     }
@@ -4316,7 +4164,7 @@ describe('devServerRunner — the restart chain', () => {
     const before = { ...priv.appServers[0]! }
 
     try {
-      await priv.restart(apps)
+      await priv.restart(apps, saveHandlers(apps))
 
       expect(priv.appServers[0]?.restarts).toBe(before.restarts + 1)
       expect(priv.appServers[0]?.startedAt).toBeGreaterThan(before.startedAt)
@@ -4326,9 +4174,8 @@ describe('devServerRunner — the restart chain', () => {
   }, 15000)
 })
 
-/** {@link RunnerRestartPrivates} plus the changed-files argument and the dist dirs the watcher covers. */
+/** {@link RunnerRestartPrivates} plus the dist dirs the watcher covers. */
 interface RunnerFreshnessPrivates extends RunnerRestartPrivates {
-  restart: (apps: unknown[], changed?: string[]) => Promise<void>
   builds: { distDirs: string[] }
 }
 
@@ -4346,10 +4193,6 @@ describe('devServerRunner — a build that emitted through errors, or missed the
   ): Promise<
     Awaited<ReturnType<typeof bootOmega>> & { priv: RunnerFreshnessPrivates; appDir: string; changed: string[] }
   > => {
-    // Entry-ness decides the module-staleness verdict, so a handler.js restart is never "still serving the
-    // OLD" — these tests are about the build's verdict, not the reload's.
-    process.env.INFRA_KIT_DEV_NO_GENERATION = '1'
-
     const booted = await bootOmega({
       options: { watch: true },
       runBuild,
@@ -4378,6 +4221,8 @@ describe('devServerRunner — a build that emitted through errors, or missed the
     }
 
     try {
+      saveHandlers(apps)
+
       writeBuildInfo(appDir, {
         fileNames: ['./src/handler.ts'],
         semanticDiagnosticsPerFile: [
@@ -4396,6 +4241,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
         },
       ])
 
+      saveHandlers(apps)
       writeBuildInfo(appDir, { fileNames: ['./src/handler.ts'] })
       await priv.restart(apps, changed)
 
@@ -4465,7 +4311,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
   it('ignores a buildinfo older than the dist that triggered the restart — a turbo cache restore', async () => {
     const calls: string[] = []
 
-    const { runner, priv, apps, logs, appDir, changed } = await bootWatched((cmd) => {
+    const { runner, priv, apps, logs, appDir } = await bootWatched((cmd) => {
       calls.push(cmd)
 
       return Promise.resolve()
@@ -4487,7 +4333,7 @@ describe('devServerRunner — a build that emitted through errors, or missed the
 
       fs.utimesSync(path.join(appDir, 'tsconfig.tsbuildinfo'), new Date(1000), new Date(1000))
 
-      await priv.restart(apps, changed)
+      await priv.restart(apps, saveHandlers(apps))
       await sleep(1500)
 
       expect(
@@ -4965,7 +4811,7 @@ describe('devServerRunner — Web Function backends', () => {
       expect(
         await waitFor(() => {
           return logs.some((l) => {
-            return l.startsWith('❌ weby exited (') && l.endsWith('— save a file to restart it')
+            return l.startsWith('❌ weby exited (') && l.endsWith('— re-run `infra-kit dev` to restart it')
           })
         }),
       ).toBe(true)
@@ -4998,7 +4844,7 @@ describe('devServerRunner — Web Function backends', () => {
     }
   }, 30000)
 
-  it('watch: rewriting dist/controllers_server/server.js restarts the child onto the new code, with no stale warning', async () => {
+  it('watch: rewriting dist/controllers_server/server.js restarts the child onto the new code', async () => {
     const root = fs.realpathSync(
       temp.register(makeMonorepo([{ name: 'weby', packageName: 'weby-api', web: true, serverless: false }])),
     )
@@ -5061,12 +4907,6 @@ describe('devServerRunner — Web Function backends', () => {
         }),
       ).toBe(true)
 
-      expect(
-        logs.filter((l) => {
-          return l.includes('still serving the OLD')
-        }),
-      ).toEqual([])
-
       // The old process tree is gone the moment the new one serves.
       expect(hasLiveProcess(first.pid)).toBe(false)
       expect(hasLiveProcess(first.grandchild)).toBe(false)
@@ -5083,9 +4923,7 @@ describe('devServerRunner — Web Function backends', () => {
     ).toBe(true)
   }, 30000)
 
-  it('a mixed restart batch (one event, one web target) warns about no file of the web target', async () => {
-    process.env.INFRA_KIT_DEV_NO_GENERATION = '1'
-
+  it('restarts an event and a web target in one batch', async () => {
     const root = fs.realpathSync(
       temp.register(
         makeMonorepo([
@@ -5116,7 +4954,7 @@ describe('devServerRunner — Web Function backends', () => {
     try {
       const internals = runner as unknown as {
         appServers: Array<{ app: { name: string; path: string } }>
-        restart: (apps: unknown[], staleFiles: string[]) => Promise<void>
+        restart: (apps: unknown[], changed: string[]) => Promise<void>
       }
 
       const apps = internals.appServers.map((s) => {
@@ -5128,18 +4966,7 @@ describe('devServerRunner — Web Function backends', () => {
 
       await internals.restart(apps, [webFile, eventEntry])
 
-      expect(
-        logs.find((l) => {
-          return l.startsWith('✅ Restarted ')
-        }),
-        logs.join('\n'),
-      ).toBeDefined()
-
-      expect(
-        logs.filter((l) => {
-          return l.includes('still serving the OLD')
-        }),
-      ).toEqual([])
+      expect(logs).toContainEqual(expect.stringMatching(/^✅ Restarted (?=.*weby:\d+ ● up)(?=.*classic:\d+ ● up)/))
     } finally {
       await runner.shutdown()
     }
@@ -5314,7 +5141,7 @@ describe('devServerRunner — Web Function backends', () => {
     }
   }, 30000)
 
-  it('watch: a boot-failed Web Function is retried on the next dist change and never trips the reload budget', async () => {
+  it('watch: a boot-failed Web Function is retried on the next dist change', async () => {
     // The event app keeps the session up while the web app is down; it is never in a restart batch here.
     const root = fs.realpathSync(
       temp.register(
@@ -5330,20 +5157,12 @@ describe('devServerRunner — Web Function backends', () => {
 
     fs.writeFileSync(entry, "console.error('boot failed')\nprocess.exit(1)\n")
     process.env.DEV_SERVER_CHOKIDAR_POLL = '1'
-    // Every sample is over budget: an in-place target would warn on the first restart and stop on the second.
-    process.env.INFRA_KIT_DEV_STOP_BYTES = '1'
     process.chdir(root)
 
     const logs: string[] = []
-    const exitCodes: number[] = []
 
     const runner = new DevServerRunner(
-      {
-        watch: true,
-        onExitRequest: (code) => {
-          exitCodes.push(code)
-        },
-      },
+      { watch: true },
       async () => {},
       noopTurboChild,
       undefined,
@@ -5396,13 +5215,6 @@ describe('devServerRunner — Web Function backends', () => {
 
       pids.push(health.pid, health.grandchild)
       expect(health.buildId).toBe('v2')
-      expect(exitCodes).toEqual([])
-
-      expect(
-        logs.filter((l) => {
-          return l.includes('exceeds') || l.includes('INFRA_KIT_DEV_STOP_BYTES')
-        }),
-      ).toEqual([])
     } finally {
       await runner.shutdown()
     }

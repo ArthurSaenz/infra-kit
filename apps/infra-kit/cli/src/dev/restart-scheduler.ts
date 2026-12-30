@@ -14,9 +14,8 @@ export interface RestartSchedulerDeps {
  * The changed files are accumulated here rather than carried in the scheduled closure because
  * {@link RestartScheduler.debounce} REPLACES the closure for a key it sees again, and one shared-lib
  * save deliberately produces two events on the same key: the package's own dist, then moments later the
- * dependent app's. The package event is the stale one and it arrives FIRST — a closure-carried flag
- * would be overwritten by the app event and the restart would print a green line for a reload that did
- * not happen.
+ * dependent app's. A closure-carried file would be overwritten by the second event, and the restart would report
+ * and check the builds of one file out of two.
  */
 export class RestartScheduler {
   /** Key of the restart-every-app fail-safe; never an app name (apps are folder names). */

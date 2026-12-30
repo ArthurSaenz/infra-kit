@@ -7,18 +7,18 @@
 /**
  * @fileoverview
  *
- * Routes every line the dev process emits into the per-service log files, so the terminal can be given
- * over entirely to the status panel.
+ * Routes every line a process of the dev session emits into the per-service log files, so the terminal can be
+ * given over entirely to the status panel.
  *
  * ## Why this has to exist
  *
- * The backend runs IN-PROCESS: `ServerlessLocalRun` (fastify) loads the app's handlers into the same node
- * process. The app's own `@aws-lambda-powertools/logger` instances run with `POWERTOOLS_DEV=true` (set
- * by the runner), which makes Powertools bind the GLOBAL `console`; the runner's `createDevLogger` writes
- * there too. So a handler's `console.log` AND every logger line reach `process.stdout` through channels
- * no seam of ours owns. There is no other place to catch them. (Reassigning a Powertools `Logger`'s
- * console does NOT work: `createChild` re-derives its console from the global — the parent's is never
- * consulted.)
+ * It runs in two processes. In a backend's own (`src/entry/event-child.ts`) the app's
+ * `@aws-lambda-powertools/logger` instances run with `POWERTOOLS_DEV=true` (set by the runner), which makes
+ * Powertools bind the GLOBAL `console`; the emulator's `createDevLogger` writes there too. So a handler's
+ * `console.log` AND every logger line reach `process.stdout` through channels no seam of ours owns, and a pipe
+ * would keep the text but lose the level its caller chose. (Reassigning a Powertools `Logger`'s console does NOT
+ * work: `createChild` re-derives its console from the global — the parent's is never consulted.) In the runner
+ * it keeps what the CLI's own dependencies print off the panel.
  *
  * ## Why this is not the classifier that was rejected
  *
@@ -78,11 +78,9 @@ type ConsoleMethod = keyof typeof CONSOLE_LEVELS
 
 export interface OutputInterceptOptions {
   /** Where every captured line is filed. */
-  sink: DevLogSink
-  /** The service to file a line under when nothing else claims it. A NAMED bucket, never a guess. */
-  fallbackService: string
-  /** The service owning the current async context, if any (the `AsyncLocalStorage` lookup). */
-  currentService: () => string | undefined
+  sink: Pick<DevLogSink, 'write'>
+  /** The service every line of this process is filed under. */
+  service: string
 }
 
 export interface OutputIntercept {
@@ -98,20 +96,12 @@ export interface OutputIntercept {
  * Never install this on a non-TTY / `--json` / `--agent` run: it would file the machine-readable stream into
  * a log and hand the caller an empty stdout. The caller owns that gate.
  */
-export const installOutputIntercept = ({
-  sink,
-  fallbackService,
-  currentService,
-}: OutputInterceptOptions): OutputIntercept => {
+export const installOutputIntercept = ({ sink, service }: OutputInterceptOptions): OutputIntercept => {
   let live = true
-
-  const serviceFor = (): string => {
-    return currentService() ?? fallbackService
-  }
 
   /** File a line. There is no second destination: the terminal belongs to the panel. */
   const capture = (text: string, level: LogLevel): void => {
-    sink.write(serviceFor(), text, { level })
+    sink.write(service, text, { level })
   }
 
   // ---- console ------------------------------------------------------------
@@ -146,7 +136,7 @@ export const installOutputIntercept = ({
 
     const flush = (): void => {
       if (pending === '') return
-      sink.write(serviceFor(), pending, { level })
+      sink.write(service, pending, { level })
       pending = ''
     }
 
@@ -161,7 +151,7 @@ export const installOutputIntercept = ({
 
       pending = lines.pop() ?? ''
       for (const line of lines) {
-        if (line !== '') sink.write(serviceFor(), line, { level })
+        if (line !== '') sink.write(service, line, { level })
       }
 
       // A chunk that never ends in a newline (a progress line, a prompt) would otherwise be held

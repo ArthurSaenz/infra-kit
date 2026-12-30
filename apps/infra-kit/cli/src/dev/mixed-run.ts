@@ -1,35 +1,31 @@
+import { EventRun } from './event-run.js'
+import type { EventRunOptions } from './event-run.js'
 import { DEFAULT_PREFIX_URL } from './ports.js'
 import type { BackendRunner } from './runner-types.js'
-import { ServerlessLocalRun } from './serverless-local-run.js'
-import type { IServerConfig } from './serverless-local-run.js'
 import { readServerlessManifest } from './serverless-manifest.js'
 import { WebFunctionRun } from './web-function-run.js'
 import type { WebFunctionRunOptions } from './web-function-run.js'
 
-export interface MixedRunOptions extends WebFunctionRunOptions {
-  appName: string
-  onRequestLog: NonNullable<IServerConfig['onRequestLog']>
-}
+export type MixedRunOptions = Omit<EventRunOptions, 'prefixUrl' | 'forwardPort'>
 
 /** Injectable seams. Both default to the real runners. */
 export interface MixedRunDeps {
-  createEmulator?: (config: IServerConfig) => BackendRunner
+  createEmulator?: (options: EventRunOptions) => BackendRunner
   createWebFunction?: (options: WebFunctionRunOptions) => BackendRunner
 }
 
 /**
- * Runs a package that has both `http` Lambdas and a Web Function behind one address. The in-process emulator
- * owns the port and forwards every request its `serverless.yml` routes do not own to the Web Function child.
+ * Runs a package that has both `http` Lambdas and a Web Function behind one address, each in a child process. The
+ * Lambda emulator owns the port and forwards every request its `serverless.yml` routes do not own to the Web
+ * Function.
  */
 export class MixedRun implements BackendRunner {
-  /** The Lambdas are re-imported into this process; the child is replaced. */
-  public readonly reloadsInPlace = true
-  public readonly ownsChild = true
+  public readonly routeOwner = 'both'
 
   private readonly webFunction: BackendRunner
-  private readonly createEmulator: (config: IServerConfig) => BackendRunner
+  private readonly createEmulator: (options: EventRunOptions) => BackendRunner
   private emulator: BackendRunner | null = null
-  /** Rejects when `close()` runs or the child dies. A handler import can hang for ever, so `start()` races it. */
+  /** Rejects when `close()` runs or the Web Function dies. Loading the Lambdas can take long, so `start()` races it. */
   private readonly aborted: Promise<never>
   private abort: (reason: Error) => void = () => {}
   private serving = false
@@ -49,8 +45,8 @@ export class MixedRun implements BackendRunner {
 
     this.createEmulator =
       deps.createEmulator ??
-      ((config) => {
-        return new ServerlessLocalRun(config)
+      ((emulatorOptions) => {
+        return new EventRun(emulatorOptions)
       })
 
     const createWebFunction =
@@ -66,29 +62,21 @@ export class MixedRun implements BackendRunner {
       // The configured port belongs to the address the user opens, and the emulator holds that one.
       port: undefined,
       onUnexpectedExit: (detail) => {
-        if (this.serving) options.onUnexpectedExit?.(detail)
+        if (this.serving) options.onUnexpectedExit(detail)
         else this.abort(new Error(`${tag}: the Web Function exited (${detail}) while the Lambdas loaded`))
       },
     })
   }
 
   public async start(): Promise<number> {
-    const { appPath, appName, tag, port, onRequestLog } = this.options
+    const { appPath } = this.options
 
     // Before any child exists, so a broken file costs no boot.
     readServerlessManifest(appPath)
 
     const forwardPort = await this.webFunction.start()
 
-    const emulator = this.createEmulator({
-      controllersPath: appPath,
-      prefixUrl: DEFAULT_PREFIX_URL,
-      port,
-      appName,
-      serviceTag: tag,
-      onRequestLog,
-      forwardPort,
-    })
+    const emulator = this.createEmulator({ ...this.options, prefixUrl: DEFAULT_PREFIX_URL, forwardPort })
 
     this.emulator = emulator
 
@@ -117,7 +105,7 @@ export class MixedRun implements BackendRunner {
     try {
       await emulator?.close()
     } finally {
-      // The child is detached and callers swallow a close error, so nothing else would stop it.
+      // Both children are detached and callers swallow a close error, so nothing else would stop this one.
       await this.webFunction.close()
     }
   }

@@ -25,6 +25,11 @@ import {
   workingProxy,
 } from '../../__tests__/fixtures'
 
+// No built bundle lies beside the source under vitest; see the helper.
+vi.mock('src/dev/event-child-file', () => {
+  return import('../../__tests__/session/pin-event-child')
+})
+
 const TIMEOUT_MS = 60_000
 const UIS = ['shop-ui', 'admin-ui'] as const
 

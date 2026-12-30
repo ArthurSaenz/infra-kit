@@ -1,18 +1,18 @@
 /**
  * @fileoverview
  *
- * Process-level crash barrier for the resident single-process dev-server.
+ * Process-level crash barrier, installed in two processes of a dev session: the resident runner, and each
+ * backend's own (`src/entry/event-child.ts`).
  *
- * The backends run IN-PROCESS (`ServerlessLocalRun` is an in-process fastify that `import()`s the
- * compiled handler), so they share the runner's event loop. Fastify catches errors thrown INSIDE a
- * route handler and turns them into a 500 — but a stray async path a handler forgot to await
- * (`unhandledRejection`) or a throw from a timer/emitter (`uncaughtException`) escapes to the process
- * and, by Node's defaults, terminates it. That kills the WHOLE dev session — every backend, the watch
- * engine, the UI child — over one bad path in one handler.
+ * In a backend, fastify catches errors thrown INSIDE a route handler and turns them into a 500 — but a stray
+ * async path a handler forgot to await (`unhandledRejection`) or a throw from a timer/emitter
+ * (`uncaughtException`) escapes to the process and, by Node's defaults, terminates it: the app is down until the
+ * next save, over one bad path in one handler. In the runner, the same defaults would end the whole session —
+ * every backend, the watch engine, the UI child.
  *
- * This barrier keeps the session alive and reports the fault loudly instead, the same resilience
+ * This barrier keeps the process alive and reports the fault loudly instead, the same resilience
  * `nodemon`/`vite dev`/`next dev` give. The tradeoff is deliberate and dev-only: it is installed by the
- * CLI entry point, never by library code, so it can never mask a fault in a production consumer.
+ * entry points, never by library code, so it can never mask a fault in a production consumer.
  *
  * Node's caveat stands: after an `uncaughtException` the process may be in an undefined state. For a
  * local dev tool a possibly-degraded session the developer can see and restart beats a hard exit that
@@ -146,8 +146,8 @@ export interface CrashBarrierHandle {
 
 /**
  * Install the crash barrier: wire `uncaughtException` and `unhandledRejection` to `onFault` and DO NOT
- * exit, so a single escaped async path in an in-process backend handler no longer tears the whole dev
- * session down. The handler never rethrows — rethrowing would re-arm the very termination this prevents.
+ * exit, so a single escaped async path in a backend handler takes down neither its app nor the session.
+ * The handler never rethrows — rethrowing would re-arm the very termination this prevents.
  *
  * The ONE exception is {@link CrashBarrierDeps.hasDeadTerminal}: when our own stdio can no longer be
  * written to, "report it loudly and survive" is not resilience, it is the loop — the report goes to the

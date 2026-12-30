@@ -14,7 +14,7 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import process from 'node:process'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DevServerRunner } from 'src/dev/dev-server'
 import type { DevUi } from 'src/dev/dev-ui'
@@ -36,6 +36,11 @@ import {
   workingProxy,
 } from './fixtures'
 import type { AppSpec } from './fixtures'
+
+// No built bundle lies beside the source under vitest; see the helper.
+vi.mock('src/dev/event-child-file', () => {
+  return import('./session/pin-event-child')
+})
 
 /**
  * A `foreign` outcome for the probe scripts below. Defaults to the case that motivated the whole probe: a
@@ -218,7 +223,7 @@ const waitForHealth = async (frames: Frame[], tag: string, state: HealthState, t
 interface RunnerPrivates {
   appServers: Array<{ app: unknown }>
   failedApps: Array<{ app: unknown; reason: string }>
-  restart: (apps: unknown[]) => Promise<void>
+  restart: (apps: unknown[], changed: string[]) => Promise<void>
   sink: { write: (service: string, text: string, meta?: { level?: LogLevel }) => void }
 }
 
@@ -815,7 +820,7 @@ describe('ui health — restarts', () => {
       expect(h.frames[0]?.health['shop/api']).toBe('ok')
 
       refuse = true
-      await h.privates.restart([h.privates.appServers[0]!.app])
+      await h.privates.restart([h.privates.appServers[0]!.app], ['/changed.js'])
 
       expect(h.frames.at(-1)?.health['shop/api']).toBe('down')
       expect(h.frames.at(-1)?.health['shop/api']).not.toBe('ok')
@@ -872,7 +877,7 @@ describe('ui health — restarts', () => {
 
       // The user fixes the bug and saves; watch rebuilds `dist/` and the runner restarts the app.
       fs.writeFileSync(brokenHandler, handlerSource(1))
-      await priv.restart([priv.failedApps[0]!.app])
+      await priv.restart([priv.failedApps[0]!.app], ['/changed.js'])
 
       const row = frames.at(-1)?.health['broken/api']
 

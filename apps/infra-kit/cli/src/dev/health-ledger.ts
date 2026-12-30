@@ -147,8 +147,8 @@ export class HealthLedger {
   }
 
   /**
-   * A row that has never proved it was serving. A backend is `down` on sight — it is started in-process and
-   * probed the moment it binds, so "up but never answered" is already a failure. A UI is `starting` until it
+   * A row that has never proved it was serving. A backend is `down` on sight — it is probed
+   * only once it listens, so "up but never answered" is already a failure. A UI is `starting` until it
    * has burned the whole never-up budget: vite is spawned AFTER the ready frame and takes real seconds to
    * bind, and a red dot over a UI that is merely still booting is the one false red this design refuses.
    *

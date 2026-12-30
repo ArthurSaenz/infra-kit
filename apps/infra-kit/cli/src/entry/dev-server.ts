@@ -2,7 +2,7 @@
  * Long-running CLI entry for the local dev-server. Owns flag parsing and wires signal
  * handling to `src/dev/signal-shutdown` — the orchestrator (`src/dev/dev-server`) stays
  * signal- and exit-agnostic. Kept off the eager cli.js graph: entry/cli.ts reaches this
- * module (and the fastify/chokidar it pulls in) only via `await import(...)`, so
+ * module (and the chokidar it pulls in) only via `await import(...)`, so
  * those heavy deps never load on the machine command paths.
  */
 import { Command } from 'commander'
@@ -453,9 +453,8 @@ export const runDevServer = async (rawOptions: DevServerOptions): Promise<void> 
       {
         ...options,
         // The runner tears itself down but cannot END the process: `doShutdown` has no `process.exit`, and
-        // the reload-budget stop reaches neither the signal handler nor the fatal one. Left unwired it
-        // would hand the user a live terminal with every server already dead. Same destination as every
-        // other exit here — `process.exit` — so a budget stop and a Ctrl-C finish the same way.
+        // a `--reuse` run whose frontend died reaches neither the signal handler nor the fatal one. Left
+        // unwired, the test runner above would wait for ever on a process that serves nothing.
         onExitRequest: (code: number): void => {
           process.exit(code)
         },
@@ -466,9 +465,9 @@ export const runDevServer = async (rawOptions: DevServerOptions): Promise<void> 
     bootSignalGuard.remove()
   }
 
-  // In-process backends share this event loop; a handler's escaped async path would otherwise terminate
-  // the whole session. Installed only on the single-process path (the Orca path returned above, each pane
-  // being its own process) and only after `run()` succeeds, so a boot failure still exits honestly.
+  // An escaped async path in the runner itself would otherwise terminate the whole session. A backend's own
+  // process has a barrier too, and reports what it caught. Installed only on the single-process path (the Orca
+  // path returned above, each pane being its own process) and only after `run()` succeeds, so a boot failure still exits honestly.
   //
   // `onFault` is not optional decoration. The dev-server owns `process.stderr` for the life of a TTY
   // session (every log line goes to a per-service file, nothing prints), and the barrier's default

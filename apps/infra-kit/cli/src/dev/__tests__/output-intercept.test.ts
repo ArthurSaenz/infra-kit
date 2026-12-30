@@ -10,7 +10,6 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { currentService, runAttributed } from '../log-attribution.js'
 import { DevLogSink, hasForeignStdoutPatch, rawStdoutWrite } from '../log-sink.js'
 import { installOutputIntercept } from '../output-intercept.js'
 import type { OutputIntercept } from '../output-intercept.js'
@@ -66,17 +65,14 @@ const terminal = vi.hoisted((): string[] => {
   return captured
 })
 
-const install = (service?: string): { sink: DevLogSink; intercept: OutputIntercept } => {
+const install = (service = 'runner'): { sink: DevLogSink; intercept: OutputIntercept } => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'intercept-'))
 
   sink = new DevLogSink(path.join(dir, 'run'))
 
   live = installOutputIntercept({
     sink,
-    fallbackService: 'runner',
-    currentService: () => {
-      return service
-    },
+    service,
   })
 
   return { sink, intercept: live }
@@ -153,29 +149,6 @@ describe('installOutputIntercept — capture', () => {
     expect(readLog(s, 'runner')).toContain('ExperimentalWarning')
     expect(s.statsFor('runner').warns).toBe(1)
   })
-
-  it('files an unattributed line into the NAMED fallback bucket, never a guessed app', () => {
-    const { sink: s } = install(undefined)
-
-    console.log('a top-level setInterval in user code')
-
-    expect(readLog(s, 'runner')).toContain('a top-level setInterval')
-  })
-
-  it('follows the AsyncLocalStorage tag across an async chain', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'intercept-'))
-
-    sink = new DevLogSink(path.join(dir, 'run'))
-    live = installOutputIntercept({ sink, fallbackService: 'runner', currentService })
-
-    await runAttributed('beta/api', async () => {
-      await Promise.resolve()
-      console.log('deep inside beta')
-    })
-
-    expect(readLog(sink, 'beta/api')).toContain('deep inside beta')
-    expect(readLog(sink, 'runner')).not.toContain('deep inside beta')
-  })
 })
 
 describe('installOutputIntercept — NOTHING is ever printed', () => {
@@ -187,9 +160,8 @@ describe('installOutputIntercept — NOTHING is ever printed', () => {
   it('files the Powertools banner WITHOUT printing it — this is the exact line that leaked', () => {
     const { sink: s } = install()
 
-    // The backend runs IN-PROCESS with `POWERTOOLS_DEV=true`, so Powertools binds the global console and
-    // `ServerlessLocalRun.start()` announces its port at `info` during boot. The old tee window printed
-    // this JSON above the panel.
+    // With `POWERTOOLS_DEV=true` Powertools binds the global console, and `ServerlessLocalRun.start()` announces
+    // its port at `info` during boot. The old tee window printed this JSON above the panel.
     console.info('{"level":"INFO","message":"Server listening on http://127.0.0.1:61584"}')
 
     expect(terminal.join('')).not.toContain('Server listening')
@@ -278,47 +250,5 @@ describe('installOutputIntercept — uninstall', () => {
     intercept.uninstall()
 
     expect(console.log).toBe(original)
-  })
-})
-
-/**
- * The end-to-end invariant, stated once: **a handler's error moves ITS row, not the runner's.**
- *
- * This is the property the whole attribution chain exists to deliver, and it is the one that silently
- * broke: `serviceTag` went missing from the runner in an edit, so `ServerlessLocalRun` never entered an
- * AsyncLocalStorage context, every handler line fell into the `runner` fallback, and the app's error
- * counter could never move. No test failed. A real run showed 18 handler lines filed under `runner` and a
- * panel calmly reporting `⚠ 0` for an app whose redis was refusing every connection.
- *
- * A test asserting the source text contains `serviceTag:` would go green with the ALS hook deleted, or
- * with the store lost across an await. This asserts the OUTCOME, so it fails for every broken link.
- */
-describe('attribution — a handler error moves its own row', () => {
-  it('counts a handler console.error against the app, and NOT against the runner', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'attr-'))
-
-    sink = new DevLogSink(path.join(dir, 'run'))
-    live = installOutputIntercept({ sink, fallbackService: 'runner', currentService })
-
-    // Exactly what ServerlessLocalRun does: enter the app's context, then let handler code run under it.
-    await runAttributed('client/api', async () => {
-      await Promise.resolve()
-      console.error('redis: ECONNREFUSED')
-    })
-
-    expect(sink.statsFor('client/api').errors).toBe(1)
-    expect(sink.statsFor('runner').errors).toBe(0)
-  })
-
-  it('falls back to the NAMED runner bucket when no app claims the line — never to a guess', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'attr-'))
-
-    sink = new DevLogSink(path.join(dir, 'run'))
-    live = installOutputIntercept({ sink, fallbackService: 'runner', currentService })
-
-    await Promise.resolve()
-    console.error('something outside any request')
-
-    expect(sink.statsFor('runner').errors).toBe(1)
   })
 })

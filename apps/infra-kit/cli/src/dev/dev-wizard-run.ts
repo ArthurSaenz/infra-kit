@@ -417,7 +417,6 @@ const recapSources = (plan: DerivedPlan, model: WizardModel): void => {
   }
 }
 
-/** The manual-branch flow: frontends + per-route source + env + watch + orca → audited plan → recap → echo. */
 /** Reads named variables of one environment (its Doppler config). A seam, so the flow runs without Doppler in tests. */
 export type LoadEnvVars = (env: string, names: string[]) => Promise<Map<string, string>>
 
@@ -470,6 +469,7 @@ const applyCloudEnv = async (
   }
 }
 
+/** The manual-branch flow: frontends + per-route source + env + watch + orca → audited plan → recap → echo. */
 const runManualBranch = async (
   prompts: WizardPrompts,
   model: WizardModel,

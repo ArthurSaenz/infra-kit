@@ -1,11 +1,12 @@
 import * as esbuild from 'esbuild'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { isBuiltin } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import packageJson from '../../../package.json' with { type: 'json' }
-import { buildOptions } from '../../../scripts/build.js'
+import { buildOptions, eventChildBuildOptions } from '../../../scripts/build.js'
 
 /**
  * `dist/cli.js` must carry a hashbang and the library entries must not. esbuild
@@ -17,6 +18,7 @@ const SHEBANG = '#!/usr/bin/env node'
 
 let outDir = ''
 let metafile: esbuild.Metafile | undefined
+let eventChildMetafile: esbuild.Metafile | undefined
 
 const read = (fileName: string): string => {
   return readFileSync(join(outDir, fileName), 'utf8')
@@ -30,6 +32,12 @@ beforeAll(async () => {
   // `zod/v4` all show up as a `node_modules/` input — where a regex over import statements would
   // have to know every spelling in advance.
   ;({ metafile } = await esbuild.build({ ...buildOptions, outdir: outDir, metafile: true }))
+
+  ;({ metafile: eventChildMetafile } = await esbuild.build({
+    ...eventChildBuildOptions,
+    outdir: outDir,
+    metafile: true,
+  }))
 }, 60_000)
 
 afterAll(() => {
@@ -44,12 +52,15 @@ describe('dist hashbang', () => {
     ).toBe(SHEBANG)
   })
 
-  it.each(['dev-server.js', 'invoke-child.js'])('keeps the hashbang off the spawned entry %s', (fileName) => {
-    expect(
-      read(fileName).startsWith('#!'),
-      `dist/${fileName} is spawned as \`node dist/${fileName}\`, never exec’d; a hashbang would imply it is a bin`,
-    ).toBe(false)
-  })
+  it.each(['dev-server.js', 'invoke-child.js', 'event-child.js'])(
+    'keeps the hashbang off the spawned entry %s',
+    (fileName) => {
+      expect(
+        read(fileName).startsWith('#!'),
+        `dist/${fileName} is spawned as \`node dist/${fileName}\`, never exec’d; a hashbang would imply it is a bin`,
+      ).toBe(false)
+    },
+  )
 
   /**
    * `ik-mcp` is a bin, so it needs what `cli.js` needs and what the spawned entries
@@ -119,6 +130,33 @@ describe('infra-kit is bin-only', () => {
       (packageJson as { bin?: Record<string, string> }).bin,
       'routing ik-hook at dist/cli.js would load commander, the update check and config on every Bash call',
     ).toMatchObject({ 'ik-hook': 'dist/ik-hook.js' })
+  })
+})
+
+/** `ik dev` copies this one file out of `dist` and runs the copy, so an update cannot break a running session. */
+describe('event-child is one self-contained file', () => {
+  it('imports nothing but Node builtins', () => {
+    const outputs = Object.entries(eventChildMetafile!.outputs)
+
+    expect(outputs).toHaveLength(1)
+
+    const imported = outputs[0]![1].imports.map((entry) => {
+      return entry.path
+    })
+
+    expect(
+      imported.filter((specifier) => {
+        return !isBuiltin(specifier)
+      }),
+    ).toEqual([])
+  })
+
+  it('is not also built as an entry that shares chunks', () => {
+    expect(
+      Object.keys(metafile!.outputs).filter((key) => {
+        return key.endsWith('/event-child.js')
+      }),
+    ).toEqual([])
   })
 })
 

@@ -1,13 +1,14 @@
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
-import process from 'node:process'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MixedRun } from 'src/dev/mixed-run'
 import type { MixedRunDeps, MixedRunOptions } from 'src/dev/mixed-run'
 import type { BackendRunner } from 'src/dev/runner-types'
 
 import { canBind, createTempTracker, getFreePort, makeMonorepo } from './fixtures'
+import { buildEventChild, hasLiveProcess } from './session/harness'
 
 interface WebHealth {
   buildId: string
@@ -16,18 +17,10 @@ interface WebHealth {
 }
 
 const temp = createTempTracker()
+const bundles = createTempTracker()
+let childPath = ''
 let appPath = ''
 const started: MixedRun[] = []
-
-const hasLiveProcess = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-
-    return true
-  } catch {
-    return false
-  }
-}
 
 const makeRun = (options: Partial<MixedRunOptions> = {}, deps?: MixedRunDeps): MixedRun => {
   const run = new MixedRun(
@@ -36,8 +29,12 @@ const makeRun = (options: Partial<MixedRunOptions> = {}, deps?: MixedRunDeps): M
       tag: 'mixy/api',
       appName: 'mixy',
       port: undefined,
+      childPath,
+      capturesOutput: true,
       sink: { write: () => {} },
       onRequestLog: () => {},
+      onFault: () => {},
+      onUnexpectedExit: () => {},
       ...options,
     },
     deps,
@@ -70,6 +67,10 @@ const childPid = (): number => {
   return Number(fs.readFileSync(path.join(appPath, 'child.pid'), 'utf8'))
 }
 
+beforeAll(async () => {
+  childPath = await buildEventChild(bundles.register(fs.mkdtempSync(path.join(os.tmpdir(), 'ik-event-child-'))))
+}, 60_000)
+
 beforeEach(() => {
   const root = fs.realpathSync(
     temp.register(makeMonorepo([{ name: 'mixy', packageName: 'mixy-api', web: true, withHandler: true }])),
@@ -81,6 +82,10 @@ beforeEach(() => {
 afterEach(async () => {
   for (const run of started.splice(0)) await run.close().catch(() => {})
   temp.cleanup()
+})
+
+afterAll(() => {
+  bundles.cleanup()
 })
 
 describe('mixedRun', () => {
@@ -120,8 +125,7 @@ describe('mixedRun', () => {
         getRegisteredRoutes: () => {
           return []
         },
-        reloadsInPlace: false,
-        ownsChild: true,
+        routeOwner: 'web',
       }
     })
 
@@ -210,7 +214,11 @@ describe('mixedRun', () => {
   it('does not wait for a Lambda import that never settles', async () => {
     const port = await getFreePort()
 
-    fs.writeFileSync(path.join(appPath, 'dist', 'handler.js'), 'await new Promise(() => {})\n')
+    fs.writeFileSync(
+      path.join(appPath, 'dist', 'handler.js'),
+      'setInterval(() => {}, 1000)\nawait new Promise(() => {})\n',
+    )
+
     writeServer(dyingServer(300))
 
     await expect(makeRun({ port }).start()).rejects.toThrow('Web Function exited')
@@ -249,8 +257,7 @@ describe('mixedRun', () => {
       getRegisteredRoutes: () => {
         return []
       },
-      reloadsInPlace: true,
-      ownsChild: false,
+      routeOwner: 'runner',
     }
 
     const run = makeRun(

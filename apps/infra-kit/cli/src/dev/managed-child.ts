@@ -1,9 +1,9 @@
 /**
  * @fileoverview
  *
- * Shared supervision for the dev-server's long-lived, detached child processes
- * (`turbo watch build`, `turbo run dev`). Both are deep trees
- * (`sh → pnpm → node → turbo → …`) spawned `detached` so they form their own process
+ * Shared supervision for the dev-server's long-lived, detached child processes: the engines
+ * (`turbo watch build`, `turbo run dev`) and one process per backend. The engines are deep trees
+ * (`sh → pnpm → node → turbo → …`), all spawned `detached` so they form their own process
  * group; teardown signals the whole GROUP (`process.kill(-pid, …)`), not just the wrapper.
  *
  * Signalling turbo's group is NOT enough on its own: turbo puts every task it runs
@@ -61,7 +61,7 @@ const PS_BIN = '/bin/ps'
  * How often the live process table is sampled while a supervised child is alive, to keep
  * {@link ManagedChild}'s group snapshot current. See {@link superviseChild} for why a snapshot taken
  * only at kill-time is too late. Async (`execFile`, not `execFileSync`), so it never blocks the event
- * loop the in-process backends share.
+ * loop that draws the panel.
  */
 const SAMPLE_INTERVAL_MS = 1000
 
@@ -286,9 +286,8 @@ const snapshotProcRows = (): ProcRow[] => {
 
 /**
  * {@link snapshotProcRows}, off the event loop. The rolling sampler runs on a timer for the whole life
- * of a dev session, and the in-process backends share this loop — a synchronous `ps` every second would
- * stall every request that lands during it. Resolves to `[]` on failure, degrading to the previous
- * snapshot rather than clobbering it.
+ * of a dev session — a synchronous `ps` every second would stall the panel and the restarts. Resolves to `[]`
+ * on failure, degrading to the previous snapshot rather than clobbering it.
  */
 const snapshotProcRowsAsync = async (): Promise<ProcRow[]> => {
   return new Promise((resolve) => {
@@ -548,9 +547,8 @@ export function superviseChild(
    * running, still holding its port) is unreachable forever. There is no window to race — the only way
    * to know vite's group after turbo dies is to have written it down BEFORE turbo died.
    *
-   * Async (`snapshotProcRowsAsync`) so the rolling tick never blocks the event loop the in-process
-   * backends share — see the FIRST sample below for why that leaves a narrow window this function alone
-   * cannot close.
+   * Async (`snapshotProcRowsAsync`) so the rolling tick never blocks the event loop — see the FIRST
+   * sample below for why that leaves a narrow window this function alone cannot close.
    */
   const sample = async (): Promise<void> => {
     if (child.pid == null || exited || killing) return
@@ -562,7 +560,7 @@ export function superviseChild(
   // trip (tens of ms) would otherwise have no snapshot recorded at all, and the `exit` handler's
   // `reapSnapshot(groups, …)` would run against an empty `groups` and reap nothing — the exact
   // spawn→first-snapshot window W11 closes. One small `ps` exec, before this function ever returns,
-  // costs the same one-time block on the shared event loop that `killDescendantGroupsNow`'s synchronous
+  // costs the same one-time block that `killDescendantGroupsNow`'s synchronous
   // `ps` call already spends on every force-quit — paid once per spawn instead of once per Ctrl-C.
   applySample(snapshotProcRows())
 

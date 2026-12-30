@@ -13,8 +13,6 @@ import { createDevLogger } from './dev-logger.js'
 import { forwardRequest } from './forward-request.js'
 import type { ILogger } from './interfaces.js'
 import { createLambdaContext, readTimeoutOverrideMs } from './lambda-context.js'
-import { enterAttribution, runAttributed } from './log-attribution.js'
-import type { BackendRunner } from './runner-types.js'
 import { splitHandler } from './serverless-manifest.js'
 
 export interface IServerConfig {
@@ -35,13 +33,6 @@ export interface IServerConfig {
    * routes this into its renderer's live tail. Independent of the env-gated raw stdout line below.
    */
   onRequestLog?: (event: { method: string; path: string; status: number; ms: number }) => void
-  /**
-   * The service tag (`<app>/api`) every line this app emits is filed under — a handler's `console.log`,
-   * a Powertools line, a dependency's banner. The backend is IN-PROCESS and multi-app, so nothing in a
-   * raw stdout write says which app wrote it; entering an `AsyncLocalStorage` context per request is
-   * what makes the attribution possible at all. Omit → those lines land in the runner's fallback bucket.
-   */
-  serviceTag?: string
   /**
    * Loopback port of the package's Web Function. When set, every request the `serverless.yml` routes do not own
    * goes there unchanged, `/__health` included. Omit → the emulator is the whole backend.
@@ -105,12 +96,8 @@ const hasRequestLogEnabled = (): boolean => {
   return process.env.DEV_SERVER_REQUEST_LOG === '1'
 }
 
-export class ServerlessLocalRun implements BackendRunner {
-  /** A restart re-imports the handler modules into this same process. */
-  public readonly reloadsInPlace = true
-  public readonly ownsChild = false
-  /** Busts Node ESM `import()` cache on each new server instance (watch restart). */
-  private readonly importCacheBust: string
+/** The Lambda emulator: an HTTP server over a package's `serverless.yml` routes and its compiled handlers. */
+export class ServerlessLocalRun {
   private readonly logger: ILogger
   private readonly server: ReturnType<typeof fastify>
   private readonly controllers: Record<
@@ -125,10 +112,8 @@ export class ServerlessLocalRun implements BackendRunner {
   private readonly registeredRouteKeys = new Set<string>()
   /** Random per instance, so no client can pass its own request off as a probe. */
   private readonly probeToken = randomUUID()
-  private closed = false
 
   constructor(private readonly serverConfig: IServerConfig) {
-    this.importCacheBust = `${Date.now()}`
     this.logger = createDevLogger('LocalServer')
     this.serverConfig.prefixUrl = this.serverConfig.prefixUrl ?? ''
 
@@ -143,14 +128,6 @@ export class ServerlessLocalRun implements BackendRunner {
     // Add CORS support for local development
     this.server.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
       if (this.matchesProbe(request)) return reply.code(matchesLambdaRoute(request) ? 200 : 404).send()
-
-      // Claim every line the rest of this request emits for this app. `enterWith` (not `run`) because
-      // fastify owns the call into the handler — we cannot wrap it. Entering here makes the WHOLE
-      // remaining hook chain a continuation of this context: the handler, `onResponse` (where the raw
-      // request line is written), and the error handler all attribute to the same app.
-      const serviceTag = this.serverConfig.serviceTag
-
-      if (serviceTag != null) enterAttribution(serviceTag)
 
       // Before any CORS header: the Web Function answers for its own routes, preflight included. And before
       // fastify parses the body, so the bytes pass unread.
@@ -214,17 +191,7 @@ export class ServerlessLocalRun implements BackendRunner {
 
     await this.loadRoutes()
 
-    // Closed while the handlers loaded: `listen` on a closed fastify would never settle.
-    if (this.closed) throw new Error('closed before it listened')
-
     const boundPort = await this.listenWithFallback()
-
-    // Closed during the bind: fastify binds anyway, and its own close has already run.
-    if (this.closed) {
-      ;(this.server.server as Server).close()
-
-      throw new Error('closed while it bound its port')
-    }
 
     this.serverConfig.port = boundPort
 
@@ -272,10 +239,8 @@ export class ServerlessLocalRun implements BackendRunner {
     return address.port
   }
 
-  /** Close the server (for watch/restart). */
+  /** Close the server. What the handlers opened stays open: only the end of this process frees that. */
   public async close(): Promise<void> {
-    this.closed = true
-
     const raw = this.server.server as Server
 
     if (typeof raw.closeAllConnections === 'function') {
@@ -426,36 +391,12 @@ export class ServerlessLocalRun implements BackendRunner {
 
     const { filepath, exportName: handler } = splitHandler(funcDef.handler ?? '')
 
-    const controllerPath = path.join(this.serverConfig.controllersPath, `${filepath}.js`)
-    const fileUrl = pathToFileURL(controllerPath)
+    const fileUrl = pathToFileURL(path.join(this.serverConfig.controllersPath, `${filepath}.js`))
 
-    // Search params bust Node's ESM import cache so watch rebuilds load new `dist` output.
-    //
-    // NOT redundant with the runner's `?ikgen=<N>` generation hook, though it looks it — both change
-    // once per restart and land on this same URL. Removing it was tried and reverted: with `?v=` gone
-    // the specifier string is byte-identical across restarts, the re-import resolves to the module
-    // already in the registry, and `resolveStaleFiles` correctly reports `still serving the OLD
-    // handler.js`. The two mechanisms are complementary — `?v=` keeps the ENTRY re-resolvable, the
-    // hook re-evaluates everything the entry imports. See `dev-server.test.ts`'s dist-change restart.
-    fileUrl.searchParams.set('v', this.importCacheBust)
-
-    // Attribute the handler module's IMPORT-TIME output — a banner from one of its deps, a top-level
-    // log — to this app rather than the runner's fallback bucket. Honest limit: a library shared by two
-    // apps is ONE module instance, so anything it registers at import keeps whichever app loaded it
-    // first. That is inference, not declaration; the fallback bucket is named precisely so the wrong
-    // guess is never made silently.
-    const serviceTag = this.serverConfig.serviceTag
-
-    const importHandler = async (): Promise<
-      Record<string, (event: APIGatewayProxyEvent, ctx: Context, log: ILogger) => HandlerResult>
-    > => {
-      return (await import(fileUrl.href)) as Record<
-        string,
-        (event: APIGatewayProxyEvent, ctx: Context, log: ILogger) => HandlerResult
-      >
-    }
-
-    const action = serviceTag == null ? await importHandler() : await runAttributed(serviceTag, importHandler)
+    const action = (await import(fileUrl.href)) as Record<
+      string,
+      (event: APIGatewayProxyEvent, ctx: Context, log: ILogger) => HandlerResult
+    >
 
     this.controllers[routeKey] = { action, handler }
 
