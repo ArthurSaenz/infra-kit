@@ -1,0 +1,78 @@
+export type ResolutionState = 'needs-agent' | 'lockfile-only' | 'verify-failed' | 'exists'
+
+export interface Resolution {
+  worktreePath: string
+  baseSha: string
+  devSha: string
+  conflictPaths: string[]
+  /** Present on a `verify-failed` hand-off: the paths its fix may edit. */
+  editablePaths?: string[]
+  lockfileOnly: boolean
+  rererePreResolved: string[]
+  state: ResolutionState
+}
+
+export type HandOffKind = 'conflict' | 'verify-failed'
+
+export type BlockedCode =
+  | 'unmerged-paths'
+  | 'markers-remaining'
+  | 'out-of-scope-edit'
+  | 'verify-failed'
+  | 'verify-mutated-tree'
+  | 'parents-mismatch'
+  | 'git-too-old'
+  | 'tree-changed'
+
+export interface Blocked {
+  code: BlockedCode
+  paths?: string[]
+  detail: string
+}
+
+export interface ContinuePlanRow {
+  branch: string
+  worktreePath: string
+  baseSha: string
+  devSha: string
+  conflictPaths: string[]
+  lockfileMerged: boolean
+  committed?: boolean
+  mergeSha?: string
+  treeSha?: string
+  diffStat?: string
+  resolutionDiff?: string
+  resolutionDiffTruncated?: boolean
+  /** The rebuilt lockfile against dev's and the base branch's, when the lockfile conflicted. */
+  lockfileDiffStat?: { vsDev: string; vsBase: string }
+  rerereFiles: string[]
+  verify?: VerifyResult
+  blocked?: Blocked
+}
+
+export interface VerifyResult {
+  command: string
+  ok: boolean
+  reason?: string
+  /** The same tree already passed this command at an earlier `--continue`, so it was not re-run. */
+  reused?: boolean
+}
+
+export type ResolutionResultStatus =
+  'merged' | 'up-to-date' | 'push-aborted' | 'verify-failed' | 'hook-failed' | 'tree-changed' | 'blocked' | 'aborted'
+
+export interface ResolutionResultEntry {
+  branch: string
+  status: ResolutionResultStatus
+  mergeSha?: string
+  conflictPaths?: string[]
+  pushed: boolean
+  reason?: string
+  blocked?: Blocked
+}
+
+export interface ResolutionRunOutcome {
+  results: ResolutionResultEntry[]
+  atomicPush: { attempted: boolean; aborted: boolean; abortedBy?: string }
+  declined: boolean
+}

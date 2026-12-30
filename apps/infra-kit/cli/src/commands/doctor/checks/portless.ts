@@ -1,26 +1,22 @@
 import { decidePrune, hasRunningDevSession } from 'src/commands/doctor/prune-routes'
 import {
+  PORTLESS_NODE_NAME,
+  SERVICE_TARGET_NAME,
   caFingerprintMatches,
+  checkPortlessServiceTarget,
   createPortlessDriver,
+  daemonStartedAt,
   defaultIsListening,
   defaultIsProxyServing,
   formatPortlessCommand,
   handshakeChainsToCa,
   listRoutes,
   readCaPath,
-  resolvePortlessBin,
-} from 'src/dev/proxy/portless-driver'
-import type { HandshakeResult, PortlessRoute } from 'src/dev/proxy/portless-driver'
-import { serviceInstallCommand } from 'src/dev/proxy/portless-link'
-import type { ServiceInstallSeams } from 'src/dev/proxy/portless-link'
-import {
-  PORTLESS_NODE_NAME,
-  SERVICE_TARGET_NAME,
-  checkPortlessServiceTarget,
-  daemonStartedAt,
   resolveHealthySeams,
-} from 'src/dev/proxy/portless-service-target'
-import type { ServiceTargetDeps } from 'src/dev/proxy/portless-service-target'
+  resolvePortlessBin,
+  serviceInstallCommand,
+} from 'src/integrations/portless'
+import type { HandshakeResult, PortlessRoute, ServiceInstallSeams, ServiceTargetDeps } from 'src/integrations/portless'
 import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config'
 import { tildify } from 'src/lib/path-display'
 

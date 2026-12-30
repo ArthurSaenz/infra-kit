@@ -4,8 +4,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fakeNodeFs } from 'src/dev/proxy/__tests__/portless-link-fixtures'
 import { commandCatalog } from 'src/entry/command-catalog'
+import { fakeNodeFs } from 'src/integrations/portless/__tests__/portless-link-fixtures'
 import { logger } from 'src/lib/logger'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
@@ -147,7 +147,7 @@ vi.mock('src/lib/git-utils', () => {
  * deterministic `skip` on every machine — including one with a real root plist — and no `ps`
  * is ever spawned: the pid file lives under the same unreachable state dir.
  */
-vi.mock('src/dev/proxy/portless-driver', () => {
+vi.mock('src/integrations/portless/portless-driver', () => {
   return {
     DARWIN_SERVICE_LABEL: 'sh.portless.proxy',
     DARWIN_SERVICE_PLIST_PATH: '/nowhere/LaunchDaemons/sh.portless.proxy.plist',

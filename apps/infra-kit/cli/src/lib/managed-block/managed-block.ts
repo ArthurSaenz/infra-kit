@@ -33,8 +33,8 @@ export interface UpsertManagedBlockArgs {
 
 /**
  * Whether `content` contains a well-formed `start … end` block. A reversed pair
- * (end before start) is treated as absent — the same guard `doctor.ts` applies
- * to the zshrc block, ported here so corrupted markers never match.
+ * (end before start) is treated as absent — the same guard `doctor/checks/shell.ts`
+ * applies to the zshrc block, ported here so corrupted markers never match.
  *
  * @example
  * hasManagedBlock('a<!--s-->x<!--e-->b', '<!--s-->', '<!--e-->') // => true

@@ -178,6 +178,20 @@ describe('commandPalette', () => {
     expect(onCancel).toHaveBeenCalled()
   })
 
+  it('esc returns to the first command even when the filter is already empty', async () => {
+    const onSelect = vi.fn()
+    const { stdin } = render(<CommandPalette items={items} onSelect={onSelect} onCancel={vi.fn()} />)
+
+    stdin.write(DOWN)
+    await settle()
+    stdin.write('\u001B') // escape
+    await settle()
+    stdin.write('\r')
+    await settle()
+
+    expect(onSelect).toHaveBeenCalledWith('release-list')
+  })
+
   it('ctrl-c cancels even with a non-empty filter', async () => {
     const onCancel = vi.fn()
     const { stdin } = render(<CommandPalette items={items} onSelect={vi.fn()} onCancel={onCancel} />)

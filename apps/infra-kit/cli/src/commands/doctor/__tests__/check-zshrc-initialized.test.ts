@@ -3,9 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MARKER_END, MARKER_START, buildShellBlock } from 'src/lib/init/init'
+import { MARKER_END, MARKER_START, buildShellBlock } from 'src/lib/shell-block'
 
-import { checkZshrcInitialized } from '../doctor'
+import { checkZshrcInitialized } from '../checks/shell'
 
 // Never let a doctor unit test touch the developer's real ~/.zshrc — os.homedir()
 // is redirected to a throwaway temp dir for the whole file.

@@ -53,7 +53,7 @@ vi.mock('src/lib/infra-kit-config', () => {
 
 // The portless block probes :443 on the wire and reads the daemon's CA off disk. Neither belongs in a
 // unit test, and neither is what this test is about.
-vi.mock('src/dev/proxy/portless-driver', () => {
+vi.mock('src/integrations/portless/portless-driver', () => {
   return {
     // `portless service target` reads the service file at these paths and dates the daemon from the pid
     // under the state dir; both are pointed nowhere so the row is its `skip` on every machine.

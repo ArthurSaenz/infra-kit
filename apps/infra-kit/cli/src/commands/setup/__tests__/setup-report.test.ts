@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PortlessLinkOutcome } from 'src/dev/proxy/portless-link'
-import type { PortlessNodeOutcome, PortlessNodeResult } from 'src/dev/proxy/portless-node'
-import type { ServiceTargetState } from 'src/dev/proxy/portless-service-target'
-import { SHELL_ACTIVATION_REMINDER } from 'src/lib/init/init'
-import type { InitEntry, InitOutcome } from 'src/lib/init/init'
+import { SHELL_ACTIVATION_REMINDER } from 'src/commands/setup/init'
+import type { InitEntry, InitOutcome } from 'src/commands/setup/init'
+import type {
+  PortlessLinkOutcome,
+  PortlessNodeOutcome,
+  PortlessNodeResult,
+  ServiceTargetState,
+} from 'src/integrations/portless'
 import type { RunRow, RunSection, RunStatus } from 'src/lib/render/run-report'
 
 import type { ToolResult } from '../converge'

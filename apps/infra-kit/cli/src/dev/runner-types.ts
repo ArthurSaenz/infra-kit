@@ -1,8 +1,9 @@
 import type { BackendRuntime } from '@slip-stream-kit/config/package-type'
 
+import type { ServiceInstallSeams } from 'src/integrations/portless'
+
 import { planAppRun } from './app-plan.js'
 import type { DevPreset } from './presets.js'
-import type { ServiceInstallSeams } from './proxy/portless-link.js'
 import { DevRenderer } from './render.js'
 
 export type LogFn = (msg: string, level?: 'info' | 'warn' | 'error' | 'debug') => void

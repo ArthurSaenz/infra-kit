@@ -2,9 +2,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 
 /**
- * Shared path-display helpers for CLI output. Extracted from `commands/config`
- * and `lib/init/migrate-config` (which each had private copies) so config
- * surfaces print paths consistently. Keep this dependency-light (node builtins
+ * Shared path-display helpers for CLI output. `commands/config` and
+ * `commands/setup/init/migrate-config` both use them, so config surfaces print
+ * paths consistently. Keep this dependency-light (node builtins
  * only) — it is imported by several commands.
  */
 

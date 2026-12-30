@@ -13,8 +13,8 @@ import * as path from 'node:path'
 import process from 'node:process'
 import { vi } from 'vitest'
 
-import type { PortlessDriver, ProxyProbeOutcome, ServiceInstalled } from 'src/dev/proxy/portless-driver'
 import { ServerlessLocalRun } from 'src/dev/serverless-local-run'
+import type { PortlessDriver, ProxyProbeOutcome, ServiceInstalled } from 'src/integrations/portless'
 
 /** Default URL prefix the fixtures serve routes under (matches the runner default). */
 export const PREFIX = '/api/v1'

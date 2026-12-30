@@ -60,8 +60,10 @@ export const MERGE_DEV_ALLOW_RULES = [
 /** Indentation used for a file we create ourselves, and the fallback when detection finds none. */
 const DEFAULT_INDENT = '  '
 
-/** What `ensurePluginPointer` did. `unparseable` is the only outcome that wrote nothing on purpose. */
-/** `withheld`: keys are missing, but the caller asked for no write — `added` lists what a write would add. */
+/**
+ * What `ensurePluginPointer` did. Two outcomes write nothing on purpose: `unparseable`, and `withheld` —
+ * keys are missing, but the caller asked for no write, so `added` lists what a write would add.
+ */
 export type PluginPointerStatus = 'added' | 'created' | 'unchanged' | 'unparseable' | 'withheld'
 
 export interface PluginPointerResult {

@@ -2,30 +2,31 @@ export {
   CONFIG_SCHEMA_FILE,
   configSchemaUrl,
   DEFAULT_DEV_PROXY_PORT,
-  getInfraKitConfig,
-  getInfraKitConfigPaths,
   infraKitConfigObject,
   infraKitConfigSchema,
   infraKitOverrideConfigSchema,
-  resetInfraKitConfigCache,
-  resetMergedConfigCache,
-  resolveHeavySlots,
   resolveSchemaStamp,
-  resolveUserGlobalConfigPath,
   SUPPORTED_CONFIG_VERSION,
-  USER_CONFIG_DIR_NAME,
   vendorSourceSchema,
   vendorTargetSchema,
-  withSetupHint,
-} from './infra-kit-config'
+} from './config-schema'
 export type {
   AuditRulesConfig,
-  GetInfraKitConfigOptions,
   InfraKitConfig,
-  InfraKitConfigPaths,
   McpProxies,
   McpProxySpec,
   ProtectedEnvsSetting,
   VendorSourceConfig,
   VendorTargetConfig,
+} from './config-schema'
+export { resolveHeavySlots } from './heavy-slots'
+export {
+  getInfraKitConfig,
+  getInfraKitConfigPaths,
+  resetInfraKitConfigCache,
+  resetMergedConfigCache,
+  resolveUserGlobalConfigPath,
+  USER_CONFIG_DIR_NAME,
+  withSetupHint,
 } from './infra-kit-config'
+export type { GetInfraKitConfigOptions, InfraKitConfigPaths } from './infra-kit-config'

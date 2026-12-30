@@ -23,10 +23,12 @@ interface ListFilter<T> {
    * stage-2 actions, so the escape branch belongs to each screen, not to the shared handler.
    */
   clearQuery: () => boolean
+  /** Back to an empty query AND the first row, even when the query is already empty. */
+  resetFilter: () => void
 }
 
 /**
- * Shared list-filter state for the branch pickers: substring filtering,
+ * Shared list-filter state for the list screens: substring filtering,
  * wrap-around ↑↓ movement, and query editing. Extracted so each `useInput`
  * handler stays under the sonarjs cognitive-complexity ≤15 gate.
  */
@@ -86,16 +88,20 @@ export const useListFilter = <T>(items: T[], toText: (item: T) => string): ListF
     return false
   }
 
+  const resetFilter = (): void => {
+    setQuery('')
+    setIndex(0)
+  }
+
   const clearQuery = (): boolean => {
     if (!query) {
       return false
     }
 
-    setQuery('')
-    setIndex(0)
+    resetFilter()
 
     return true
   }
 
-  return { filtered, activeIndex, query, handleNavigation, clearQuery }
+  return { filtered, activeIndex, query, handleNavigation, clearQuery, resetFilter }
 }

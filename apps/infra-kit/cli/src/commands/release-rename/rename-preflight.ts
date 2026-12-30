@@ -3,8 +3,6 @@ import path from 'node:path'
 import process from 'node:process'
 import { $ } from 'zx'
 
-import { defaultIsListening } from 'src/dev/proxy/portless-driver'
-import type { IsListening } from 'src/dev/proxy/portless-driver'
 import {
   fetchActiveRuns,
   fetchCompareStatus,
@@ -14,6 +12,8 @@ import {
 import { buildJiraVersionUrl, getMyJiraPermissions } from 'src/integrations/jira/api'
 import type { JiraConfig } from 'src/integrations/jira/types'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
+import { defaultIsListening } from 'src/integrations/portless'
+import type { IsListening } from 'src/integrations/portless'
 import { agentMode } from 'src/lib/agent-mode'
 import { readDevContext } from 'src/lib/dev-context/dev-context'
 import { OperationError } from 'src/lib/errors/operation-error'

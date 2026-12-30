@@ -1,7 +1,10 @@
+import checkbox from '@inquirer/checkbox'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { commandEcho } from 'src/lib/command-echo'
 
 import { ghReleaseDeploySelected } from '../gh-release-deploy-selected'
 
@@ -16,6 +19,10 @@ vi.mock('src/lib/git-flow', async (importOriginal) => {
       return 'dev'
     }),
   }
+})
+
+vi.mock('@inquirer/checkbox', () => {
+  return { default: vi.fn() }
 })
 
 // The response shape cannot distinguish "refused" from "refused but dispatched" — dispatch is
@@ -193,5 +200,31 @@ describe('ghReleaseDeploySelected — execution-time service gates', () => {
 
     expect(result.structuredContent.success).toBe(true)
     expect(dispatched.argv).toHaveLength(1)
+  })
+})
+
+describe('gh-release-deploy-selected — which services may be dispatched', () => {
+  it('refuses a service the workflow does not declare, and dispatches nothing', async () => {
+    await expect(deploy('dev', ['media', 'ghost'])).rejects.toThrow(/invalid services: ghost/)
+
+    expect(dispatched.argv).toEqual([])
+  })
+
+  it('names an undeclared service before it looks at any gate', async () => {
+    // `mobile` is gated out of `stage`, so both checks would refuse this call.
+    await expect(deploy('stage', ['mobile', 'ghost'])).rejects.toThrow(/invalid services: ghost/)
+  })
+
+  it('refuses an empty selection after echoing it, and dispatches nothing', async () => {
+    const addOption = vi.spyOn(commandEcho, 'addOption')
+
+    vi.mocked(checkbox).mockResolvedValue([])
+
+    // An empty list is not a selection: it opens the picker, which here answers "none".
+    await expect(deploy('dev', [])).rejects.toThrow(/no services selected/)
+
+    expect(checkbox).toHaveBeenCalledTimes(1)
+    expect(addOption).toHaveBeenCalledWith('--services', [])
+    expect(dispatched.argv).toEqual([])
   })
 })

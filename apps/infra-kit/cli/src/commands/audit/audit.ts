@@ -114,17 +114,6 @@ const resolveAdoptionStart = async (options: AuditOptions): Promise<string> => {
 }
 
 /**
- * Print the audit outcome. Passing checks collapse into the summary line — only
- * failures print detail — so a green audit costs one line instead of one per
- * check (this output is read by CI logs and agent loops, where every line is
- * tokens). Returns whether every check passed.
- *
- * @example
- * // green:  ✅ audit passed — 8 checks, 2 targets
- * // red:    [FAIL] travelist-monorepo turbo:test: not defined in turbo.json
- * //         ❌ audit failed — 1/8 checks, 2 targets
- */
-/**
  * `audit` on a standalone package must stay soft outside a git repo, so a missing root only costs
  * the path-based e2e inference — a declared `type` or a `@playwright/test` dependency still counts.
  */
@@ -136,6 +125,17 @@ const resolveRepoRoot = async (): Promise<string | undefined> => {
   }
 }
 
+/**
+ * Print the audit outcome. Passing checks collapse into the summary line — only
+ * failures print detail — so a green audit costs one line instead of one per
+ * check (this output is read by CI logs and agent loops, where every line is
+ * tokens). Returns whether every check passed.
+ *
+ * @example
+ * // green:  ✅ audit passed — 8 checks, 2 targets
+ * // red:    [FAIL] travelist-monorepo turbo:test: not defined in turbo.json
+ * //         ❌ audit failed — 1/8 checks, 2 targets
+ */
 const logResults = (results: PackageValidationResult[]): { allPassed: boolean; warnCount: number } => {
   let total = 0
   let failed = 0

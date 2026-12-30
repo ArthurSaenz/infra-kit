@@ -3,11 +3,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { writeAgentFiles } from 'src/commands/setup/init/agent-files'
 import { getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
-import { writeAgentFiles } from 'src/lib/init/agent-files'
 
-import { checkAgentFiles } from '../doctor'
+import { checkAgentFiles } from '../checks/guidance'
 
 vi.mock('src/lib/git-utils', () => {
   return {

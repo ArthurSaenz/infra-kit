@@ -9,7 +9,7 @@
 
 - `src/` is layered, lowest first: `lib` + `integrations` → `dev` → `tui` → `commands` → `entry`. A folder imports only its own level or below; `@ik/layer-imports` in `eslint.config.js` enforces it (dynamic `import()` included, type-only imports exempt, tests exempt).
 - No runtime import cycles: between files, or between the subfolders of `lib`, `integrations` and `commands`. `@ik/no-import-cycle` enforces it and prints the chain. Move the shared code into a module both sides import. If a fixed cycle is still reported, run `pnpm run clean-cache`: the ESLint cache kept it.
-- One command never imports another (`isolate: ['commands']`). Code two commands share moves down into `lib/` (or `integrations/`, `dev/proxy/` when it needs those); a command-specific piece such as an argument form lives under its command.
+- One command never imports another (`isolate: ['commands']`). Code two commands share moves down into `lib/` (or `integrations/`, `dev/` when it needs those); a command-specific piece such as an argument form lives under its command.
 - `entry/` is the composition root: `entry/program` and `entry/command-catalog` import every command. When a lower layer needs something only a higher one can build, the higher one passes it in — `doctor({ catalog })`, `run(options, createDevUi)`, `registerBranchPickers(...)` in `entry/cli.ts`.
 - Moves are `git mv` with no re-export shim left behind.
 
@@ -19,7 +19,7 @@
 - Its Commander wiring (options, action, exit code) AND its catalog entry (menu group, `mutating`, tool schema) go into ONE domain module under `src/entry/program/register/` — `release`, `feature`, `worktrees`, `config`, `deploy`, `vendor`, `dev`, `env`, `diagnostics`. `program.ts` composes the wiring, `command-catalog.ts` composes the `<domain>Catalog` arrays; `lifecycle.ts` holds the flags and hooks every command shares.
 - A batch command whose run partly failed reports it through `emitOutcome` (`entry/program/emit-outcome.ts`): `status: "partial_failure"` beside the payload, exit 1. An unexpected failure reaches `--json` as `{ status: "error", message }`.
 - `dev/dev-server.ts` holds the runner's lifecycle only — boot, restart, watch wiring, teardown. Everything with its own rules lives beside it and is unit-tested alone: `run-plan.ts` (what a run launches), `health-ledger.ts` (row health), `row-activity.ts` (req/min, first error), `restart-scheduler.ts` (debounce and changed files), `dist-build-tracker.ts` (which build wrote a change, lost-save recovery), `dev-context-store.ts` (fragments), `helper-version-floor.ts`, `launch-script.ts`, `runner-types.ts`. New runner state goes into such a module, not into the class.
-- A `doctor` check goes into `src/commands/doctor/checks/<domain>.ts` (`agent`, `claude-plugin`, `env-tokens`, `portless`), returns a `CheckResult` (`check-result.ts`), is called from `doctor.ts`, and is placed in a report section via `SECTION_MEMBERS` in `report.ts`.
+- A `doctor` check goes into `src/commands/doctor/checks/<domain>.ts` (`agent`, `claude-hooks`, `claude-plugin`, `command`, `env-tokens`, `guidance`, `heavy`, `portless`, `project-config`, `shell`, `tools`), returns a `CheckResult` (`check-result.ts`), is called from `doctor.ts`, and is placed in a report section via `SECTION_MEMBERS` in `report.ts`.
 - A mutating command that is deliberately ungated is named in `LOW_RISK_MUTATING_ALLOWLIST` (`src/entry/command-catalog/command-catalog.ts`).
 
 ## Claude Code hooks (`src/lib/claude-hooks/`, the `ik-hook` bin)

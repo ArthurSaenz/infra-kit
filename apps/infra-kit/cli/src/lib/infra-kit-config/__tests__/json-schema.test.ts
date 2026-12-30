@@ -4,7 +4,7 @@ import { format, resolveConfig } from 'prettier'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { SUPPORTED_CONFIG_VERSION, configSchemaUrl, infraKitConfigObject } from '../infra-kit-config'
+import { SUPPORTED_CONFIG_VERSION, configSchemaUrl, infraKitConfigObject } from '../config-schema'
 
 /**
  * `schema/infra-kit.schema.json` is generated from `infraKitConfigObject` and committed; the build

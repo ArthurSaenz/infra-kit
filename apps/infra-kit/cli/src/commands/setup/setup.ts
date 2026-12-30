@@ -16,21 +16,24 @@ import { z } from 'zod'
 
 import {
   ensurePortlessLink,
+  ensurePortlessNode,
   portlessLinkCliPath,
+  portlessServiceTargetState,
   realPortlessStableDeps,
   serviceInstallCommand,
-} from 'src/dev/proxy/portless-link'
-import type { EnsurePortlessLinkDeps, PortlessLinkOutcome } from 'src/dev/proxy/portless-link'
-import { ensurePortlessNode } from 'src/dev/proxy/portless-node'
-import type { EnsurePortlessNodeDeps, PortlessNodeResult } from 'src/dev/proxy/portless-node'
-import { portlessServiceTargetState } from 'src/dev/proxy/portless-service-target'
-import type { ServiceTargetDeps, ServiceTargetState } from 'src/dev/proxy/portless-service-target'
+} from 'src/integrations/portless'
+import type {
+  EnsurePortlessLinkDeps,
+  EnsurePortlessNodeDeps,
+  PortlessLinkOutcome,
+  PortlessNodeResult,
+  ServiceTargetDeps,
+  ServiceTargetState,
+} from 'src/integrations/portless'
 import type { runRecipe } from 'src/lib/dependency-install'
 import type { ProbeDeps } from 'src/lib/dependency-probe'
 import { DEPENDENCY_IDS } from 'src/lib/dependency-registry'
 import type { DependencyId } from 'src/lib/dependency-registry'
-import { InitStepError, SHELL_ACTIVATION_REMINDER, initCore } from 'src/lib/init'
-import type { InitEntry, InitStep, InitStepName } from 'src/lib/init'
 import { logger } from 'src/lib/logger'
 import { printRunReport } from 'src/lib/render/run-report'
 import { trackedWrites } from 'src/lib/tracked-writes'
@@ -38,6 +41,8 @@ import { defineMcpTool, textContent } from 'src/types'
 
 import { convergeDependencies, probeDependencies } from './converge'
 import type { SetupMode, ToolResult } from './converge'
+import { InitStepError, SHELL_ACTIVATION_REMINDER, initCore } from './init'
+import type { InitEntry, InitStep, InitStepName } from './init'
 import { reportHasFailure, toSetupReport } from './report'
 import type { SetupReportInput } from './report'
 

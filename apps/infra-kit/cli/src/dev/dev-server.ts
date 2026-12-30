@@ -34,6 +34,14 @@ import os from 'node:os'
 import * as path from 'node:path'
 import process from 'node:process'
 
+import {
+  createPortlessDriver,
+  formatPortlessCommand,
+  listRoutes as listPortlessRoutes,
+  readCaPath,
+  serviceInstallCommand,
+} from 'src/integrations/portless'
+import type { PortlessDriver } from 'src/integrations/portless'
 import { readAppRelease } from 'src/lib/app-release'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config'
@@ -79,14 +87,6 @@ import type { OutputIntercept } from './output-intercept.js'
 import { findPortConflicts } from './ports.js'
 import { deriveTargetLabel } from './presets.js'
 import type { ProxySource } from './presets.js'
-import {
-  createPortlessDriver,
-  formatPortlessCommand,
-  listRoutes as listPortlessRoutes,
-  readCaPath,
-} from './proxy/portless-driver.js'
-import type { PortlessDriver } from './proxy/portless-driver.js'
-import { serviceInstallCommand } from './proxy/portless-link.js'
 import { canHotReload, describeStaleFiles, filesServedInPlace, matchesNewChildOnly } from './reload-scope.js'
 import type { RestartScope } from './reload-scope.js'
 import { DevRenderer, resolveEndpointUrl } from './render.js'

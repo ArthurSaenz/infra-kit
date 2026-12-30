@@ -30,19 +30,19 @@ export const DEFAULT_RULES: Readonly<ResolvedPackageRules> = {
 }
 
 /**
- * The Playwright scripts every `e2e` package carries, value-exact — not merely present. The same
- * spelling in every repo is what lets `docs/e2e-playwright.md` and the generated CLAUDE.md block
- * describe one workflow, and a locally renamed or re-flagged script is exactly the drift they hide.
- * Not overridable from `infra-kit.config.ts` on purpose: a package that needs more adds scripts
- * beside these.
- */
-/**
  * Per-action delay `e2e-test-ui-demo` runs with unless `E2E_SLOW_MO` is already set. Every other
  * script leaves the variable unset, which the configs read as 0. The e2e guidance block quotes this
  * number, so `bodies.test.ts` pins the two together.
  */
 export const E2E_SLOW_MO_DEMO_MS = 2000
 
+/**
+ * The Playwright scripts every `e2e` package carries, value-exact — not merely present. The same
+ * spelling in every repo is what lets `docs/e2e-playwright.md` and the generated CLAUDE.md block
+ * describe one workflow, and a locally renamed or re-flagged script is exactly the drift they hide.
+ * Not overridable from `infra-kit.config.ts` on purpose: a package that needs more adds scripts
+ * beside these.
+ */
 export const E2E_SCRIPTS: Readonly<Record<string, string>> = {
   'e2e-test': 'pnpm exec playwright test',
   'e2e-test-ui': 'pnpm exec playwright test --ui',

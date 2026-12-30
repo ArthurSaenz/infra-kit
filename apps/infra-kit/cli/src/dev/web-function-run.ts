@@ -7,10 +7,11 @@ import * as path from 'node:path'
 import process from 'node:process'
 import type { Readable } from 'node:stream'
 
+import { defaultIsListening } from 'src/integrations/portless'
+
 import type { DevLogSink } from './log-sink.js'
 import { superviseChild } from './managed-child.js'
 import type { ManagedChild, UnexpectedExitHandler } from './managed-child.js'
-import { defaultIsListening } from './proxy/portless-driver.js'
 import type { LogLevel } from './render.js'
 import type { BackendRunner } from './runner-types.js'
 

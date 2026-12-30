@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { z } from 'zod'
 
-import { defaultIsListening } from 'src/dev/proxy/portless-driver'
+import { defaultIsListening } from 'src/integrations/portless'
 import { readDevContext } from 'src/lib/dev-context'
 import { logger } from 'src/lib/logger'
 import { defineMcpTool, textContent } from 'src/types'

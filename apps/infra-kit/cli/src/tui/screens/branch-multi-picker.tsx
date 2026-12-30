@@ -1,9 +1,10 @@
-import { Box, Text, useApp, useInput, useWindowSize } from 'ink'
-import { useEffect, useState } from 'react'
+import { Text, useInput } from 'ink'
+import { useState } from 'react'
 
 import type { BranchPickerItem } from '../../lib/prompts/types'
 import { useListFilter } from '../hooks/use-list-filter'
-import { listLayout, paletteWindow } from './palette-window'
+import { useListScreen } from '../hooks/use-list-screen'
+import { ListFrame } from './list-frame'
 
 interface BranchMultiPickerProps {
   items: BranchPickerItem[]
@@ -36,8 +37,6 @@ export const BranchMultiPicker = (props: BranchMultiPickerProps) => {
     return Math.max(max, item.label.length)
   }, 0)
 
-  const { exit } = useApp()
-  const { rows } = useWindowSize()
   const { filtered, activeIndex, query, handleNavigation, clearQuery } = useListFilter(items, filterText)
 
   // Selection keyed by value so it persists across filter changes.
@@ -46,31 +45,16 @@ export const BranchMultiPicker = (props: BranchMultiPickerProps) => {
   })
 
   const [showRequiredHint, setShowRequiredHint] = useState(false)
-  // First branch in the visible window; kept in state so the list scrolls by the minimum needed.
-  const [windowStart, setWindowStart] = useState(0)
-  // When set, the component renders `null` for one frame so Ink erases the list
-  // before unmount commits its final frame.
-  const [submitted, setSubmitted] = useState(false)
 
-  // Exit only after the empty frame has committed, so the list is wiped first.
-  useEffect(() => {
-    if (submitted) {
-      exit()
-    }
-  }, [submitted, exit])
+  const screen = useListScreen({
+    filtered,
+    activeIndex,
+    // This screen's `select at least one` hint: counted unconditionally, because it appears on a
+    // keystroke and a budget that shrinks mid-frame is a budget that overflows.
+    extraChromeRows: 1,
+  })
 
-  // The extra chrome row is this screen's `select at least one` hint: counted unconditionally, because
-  // it appears on a keystroke and a budget that shrinks mid-frame is a budget that overflows.
-  const layout = listLayout(rows, 1)
-  // No `groupOf`: a branch list has no headers, so every branch costs exactly one row.
-  const view = paletteWindow(filtered, windowStart, activeIndex, rows, { chromeRows: layout.chromeRows })
-
-  // Commit the scroll position once the frame that used it has rendered.
-  useEffect(() => {
-    if (view.start !== windowStart) {
-      setWindowStart(view.start)
-    }
-  }, [view.start, windowStart])
+  const { submitted, finish, view } = screen
 
   const toggleValue = (value: string) => {
     setSelected((prev) => {
@@ -107,7 +91,7 @@ export const BranchMultiPicker = (props: BranchMultiPickerProps) => {
 
   const cancel = () => {
     onCancel()
-    setSubmitted(true)
+    finish()
   }
 
   const submit = () => {
@@ -118,7 +102,7 @@ export const BranchMultiPicker = (props: BranchMultiPickerProps) => {
     }
 
     onSubmit([...selected])
-    setSubmitted(true)
+    finish()
   }
 
   useInput((input, key) => {
@@ -170,61 +154,35 @@ export const BranchMultiPicker = (props: BranchMultiPickerProps) => {
     handleNavigation(input, key)
   })
 
-  // Final frame: render nothing so Ink erases the list on its way out.
-  if (submitted) {
-    return null
-  }
-
-  // Too short for even one branch row plus a prompt. One truncated line always fits.
-  if (layout.mode === 'tiny') {
-    return (
-      <Text dimColor wrap="truncate">
-        {T.tiny}
-      </Text>
-    )
-  }
-
   return (
-    <Box flexDirection="column">
-      {layout.mode === 'full' ? (
-        <Text dimColor wrap="truncate">
-          {T.hint}
-        </Text>
-      ) : null}
-      <Box>
-        <Text color="cyan">{T.prompt}</Text>
-        {/* truncate-START: overflow must eat the head of the filter, never the character being typed. */}
-        <Text wrap="truncate-start">{query}</Text>
-      </Box>
-      <Box flexDirection="column" marginTop={layout.mode === 'full' ? 1 : 0}>
-        {filtered.length === 0 ? (
+    <ListFrame
+      screen={screen}
+      query={query}
+      isEmpty={filtered.length === 0}
+      text={T}
+      footer={
+        showRequiredHint ? (
           <Text dimColor wrap="truncate">
-            {T.empty}
+            {T.requiredHint}
           </Text>
-        ) : null}
-        {view.hiddenBefore > 0 ? <Text dimColor wrap="truncate">{`${T.more} ${view.hiddenBefore} above`}</Text> : null}
-        {view.visible.map((item, position) => {
-          const isActive = view.start + position === activeIndex
-          const isChecked = selected.has(item.value)
+        ) : null
+      }
+    >
+      {view.visible.map((item, position) => {
+        const isActive = view.start + position === activeIndex
+        const isChecked = selected.has(item.value)
 
-          // `wrap="truncate"` keeps one branch = one row at any width. Ink reads the wrap style off the
-          // OUTER <Text> only, so it must live here, not on the nested description.
-          return (
-            <Text color={isActive ? 'green' : undefined} key={item.value} wrap="truncate">
-              {isActive ? '› ' : '  '}
-              {isChecked ? '[x] ' : '[ ] '}
-              {item.label.padEnd(labelWidth)} <Text dimColor>{item.description ?? ''}</Text>
-            </Text>
-          )
-        })}
-        {view.hiddenAfter > 0 ? <Text dimColor wrap="truncate">{`${T.more} ${view.hiddenAfter} below`}</Text> : null}
-      </Box>
-      {showRequiredHint ? (
-        <Text dimColor wrap="truncate">
-          {T.requiredHint}
-        </Text>
-      ) : null}
-    </Box>
+        // `wrap="truncate"` keeps one branch = one row at any width. Ink reads the wrap style off the
+        // OUTER <Text> only, so it must live here, not on the nested description.
+        return (
+          <Text color={isActive ? 'green' : undefined} key={item.value} wrap="truncate">
+            {isActive ? '› ' : '  '}
+            {isChecked ? '[x] ' : '[ ] '}
+            {item.label.padEnd(labelWidth)} <Text dimColor>{item.description ?? ''}</Text>
+          </Text>
+        )
+      })}
+    </ListFrame>
   )
 }
 

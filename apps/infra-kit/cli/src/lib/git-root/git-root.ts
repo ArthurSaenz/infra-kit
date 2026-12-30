@@ -10,7 +10,7 @@ import { getProjectRoot } from 'src/lib/git-utils'
  * `doctor` consults it read-only to decide whether the `Agent allowlist` row is answerable, and
  * a predicate that logs made a read-only command print `initCore`'s "Skipped …" line — first, above
  * its own report header — in every non-git directory and in `$HOME`. Writers announce through
- * `resolveGitRootForWrites` (`lib/init/agent-files`); a new reader gets silence by default, which is the safe
+ * `resolveGitRootForWrites` (`commands/setup/init/agent-files`); a new reader gets silence by default, which is the safe
  * direction for a default to fail in.
  *
  * Worktree-local by design: Claude Code reads `.mcp.json` and `.claude/settings.json` from

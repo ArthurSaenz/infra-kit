@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { checkLegacyUserGlobalConfig } from '../doctor'
+import { checkLegacyUserGlobalConfig } from '../checks/project-config'
 
 const cfg = vi.hoisted(() => {
   return { userGlobal: '', shouldThrow: false }

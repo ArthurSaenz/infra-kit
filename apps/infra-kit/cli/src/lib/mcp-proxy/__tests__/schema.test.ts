@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildMcpLayerRejectionMessage,
-  infraKitConfigObject,
-  infraKitOverrideConfigSchema,
-} from 'src/lib/infra-kit-config/infra-kit-config'
+import { infraKitConfigObject, infraKitOverrideConfigSchema } from 'src/lib/infra-kit-config/config-schema'
+import { buildMcpLayerRejectionMessage } from 'src/lib/infra-kit-config/layer-rules'
 
 const GRAFANA = {
   command: 'mcp-grafana',

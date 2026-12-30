@@ -3,7 +3,8 @@
 // directly by the MCP client, not invoked as `node dist/mcp-proxy.js`.
 import process from 'node:process'
 
-import { bootPortlessLink } from 'src/dev/proxy/portless-link'
+// The file, not the module's index: the index also loads the service-target check, and that pulls `zod` into this bin.
+import { bootPortlessLink } from 'src/integrations/portless/portless-link'
 import { parseProxyArgv } from 'src/lib/mcp-proxy/argv'
 import { proxyCacheDir, readBinaryVersion, readProfile, writeProfile } from 'src/lib/mcp-proxy/cache'
 import type { UpstreamProfile } from 'src/lib/mcp-proxy/cache'

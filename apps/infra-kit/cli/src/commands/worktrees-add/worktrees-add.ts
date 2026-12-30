@@ -1,21 +1,9 @@
-/* eslint-disable sonarjs/cognitive-complexity -- known debt: one handler still orchestrates the release and feature flows */
 import confirm from '@inquirer/confirm'
 import path from 'node:path'
 import { z } from 'zod'
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import {
-  OrcaError,
-  addOrcaRepo,
-  buildOrcaTerminalTitle,
-  createOrcaOpenPoll,
-  findOrcaRepo,
-  hasOrcaWorktreeListing,
-  openOrcaWorktreeTerminal,
-  probeOrca,
-} from 'src/integrations/orca'
-import type { OrcaProbe, OrcaRepoVisibility } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
@@ -49,9 +37,16 @@ import {
   promptWorktreeKind,
 } from './feature-worktrees'
 import type { FeatureWorktreePlan, WorktreeKind } from './feature-worktrees'
-
-// Constants
-const OPERATION = 'create worktrees'
+import { OPERATION } from './operation'
+import {
+  ORCA_SKIP_REASONS,
+  emptyOrcaOutcomes,
+  logOrcaOutcomes,
+  openCreatedWorktreesInOrca,
+  preflightOrca,
+  registerOrcaRepo,
+} from './orca-follow-up'
+import type { OrcaPreflight } from './orca-follow-up'
 
 // The two optional follow-ups below declare `whenHeadless: { value: false }`, and that value is not
 // a convenience — it is what `githubDesktop`/`orca`'s own `.describe()` text already promises:
@@ -91,52 +86,6 @@ interface WorktreeManagementArgs extends RequiredConfirmedOptionArg {
   orca?: boolean
 }
 
-const ORCA_SKIP_REASONS = [
-  'already_open',
-  'orca_unreachable',
-  'orca_absent',
-  'orca_worktree_not_selectable',
-  'orca_error',
-] as const
-
-type OrcaSkipReason = (typeof ORCA_SKIP_REASONS)[number]
-
-interface OrcaOpenedEntry {
-  branch: string
-}
-
-interface OrcaSkippedEntry {
-  branch: string
-  reason: OrcaSkipReason
-  code?: string
-}
-
-interface OrcaHiddenEntry {
-  branch: string
-  path: string
-  fix: string
-}
-
-interface OrcaOutcomes {
-  orcaOpened: OrcaOpenedEntry[]
-  orcaSkipped: OrcaSkippedEntry[]
-  orcaHidden: OrcaHiddenEntry[]
-}
-
-const emptyOrcaOutcomes = (): OrcaOutcomes => {
-  return { orcaOpened: [], orcaSkipped: [], orcaHidden: [] }
-}
-
-/**
- * What the pre-confirm Orca leg found. `probe !== 'ready'` with a config-derived ask is not a
- * failure: the worktrees are still created and every branch is reported as skipped.
- */
-interface OrcaPreflight {
-  probe: OrcaProbe
-  registered: boolean
-  visibility: OrcaRepoVisibility | undefined
-}
-
 /**
  * Create git worktrees: release worktrees for open release branches, or feature worktrees for
  * `feature/*` branches that already exist locally or on origin (`feature create` cuts new ones).
@@ -174,10 +123,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
 
       const empty = { kind, createdWorktrees: [], count: 0, failedWorktrees: [], features: [], ...emptyOrcaOutcomes() }
 
-      return {
-        content: textContent(JSON.stringify(empty, null, 2)),
-        structuredContent: empty,
-      }
+      return toToolResult(empty)
     }
 
     const config = await getInfraKitConfig()
@@ -207,10 +153,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
     logResults(createdWorktrees)
 
     if (openInGithubDesktop) {
-      for (const branch of createdWorktrees) {
-        await $`github ${worktreeDir}/${branch}`
-        await $`sleep 5`
-      }
+      await openAllInGithubDesktop(createdWorktrees, worktreeDir)
     }
 
     const orcaOutcomes = registration
@@ -227,7 +170,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
 
     commandEcho.print()
 
-    const structuredContent = {
+    return toToolResult({
       kind,
       createdWorktrees,
       count: createdWorktrees.length,
@@ -236,12 +179,7 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
         return createdWorktrees.includes(plan.branch)
       }),
       ...orcaOutcomes,
-    }
-
-    return {
-      content: textContent(JSON.stringify(structuredContent, null, 2)),
-      structuredContent,
-    }
+    })
   } catch (error) {
     // A cancelled prompt (Ctrl-C / Esc) or a declined confirm is a user back-out, not a failure: let it
     // reach the top-level boundary untouched so it exits cleanly, instead of being
@@ -267,6 +205,20 @@ export const worktreesAdd = async (options: WorktreeManagementArgs) => {
         (error instanceof OperationError && error.remediation) ||
         "verify branches don't already exist as worktrees: 'git worktree list'",
     })
+  }
+}
+
+const toToolResult = <T extends Record<string, unknown>>(structuredContent: T) => {
+  return {
+    content: textContent(JSON.stringify(structuredContent, null, 2)),
+    structuredContent,
+  }
+}
+
+const openAllInGithubDesktop = async (branches: string[], worktreeDir: string): Promise<void> => {
+  for (const branch of branches) {
+    await $`github ${worktreeDir}/${branch}`
+    await $`sleep 5`
   }
 }
 
@@ -492,56 +444,6 @@ const resolveOrcaFollowUp = async (flag: boolean | undefined, config: InfraKitCo
   return open
 }
 
-const describeProbe = (
-  probe: Exclude<OrcaProbe, 'ready'>,
-): { reason: 'orca_absent' | 'orca_unreachable'; text: string } => {
-  return probe === 'absent'
-    ? { reason: 'orca_absent', text: 'the orca CLI is not installed (Orca → Settings → Experimental → CLI)' }
-    : { reason: 'orca_unreachable', text: 'Orca is not running' }
-}
-
-interface PreflightOrcaArgs {
-  /** `--orca` was passed, as opposed to resolved from config or the prompt. */
-  explicit: boolean
-  mainRepoRoot: string
-}
-
-/**
- * Refuse only what the operator explicitly asked for; degrade what config merely enabled
- * (docs/orca-migration-plan.md §1, principle 5). A pre-mutation refusal here would otherwise make
- * the GUI's state a precondition for creating git worktrees on every agent run with a layer-2
- * `openInOrca: true`.
- */
-const preflightOrca = async (args: PreflightOrcaArgs): Promise<OrcaPreflight> => {
-  const { explicit, mainRepoRoot } = args
-  const probe = await probeOrca()
-
-  if (probe !== 'ready') {
-    const { reason, text } = describeProbe(probe)
-
-    if (explicit) {
-      logger.warn({ operation: OPERATION }, `⛔ --orca was passed but ${text}`)
-
-      throw new StructuredRefusalError({ status: 'refused', reason, agentMode: agentMode.source }, 2, {
-        operation: OPERATION,
-        remediation:
-          probe === 'absent'
-            ? 'install Orca (brew install --cask stablyai/orca/orca) and register its CLI from Settings → Experimental → CLI, or re-run with --no-orca'
-            : 'open Orca (`orca open`) and re-run, or re-run with --no-orca',
-        stderrExcerpt: `--orca was passed but ${text}; no worktree was created`,
-      })
-    }
-
-    logger.warn(`⚠️ ${text} — worktrees will be created but not opened in Orca`)
-
-    return { probe, registered: false, visibility: undefined }
-  }
-
-  const repo = await findOrcaRepo(mainRepoRoot)
-
-  return { probe, registered: repo.registered, visibility: repo.visibility }
-}
-
 const buildConfirmMessage = (preflight: OrcaPreflight | null, repoName: string, previewLines: string[]): string => {
   const lines = ['Are you sure you want to proceed with these worktree changes?', ...previewLines]
 
@@ -552,116 +454,6 @@ const buildConfirmMessage = (preflight: OrcaPreflight | null, repoName: string, 
   }
 
   return lines.join('\n')
-}
-
-/** The post-confirm state the open loop keys on: a skip reason for the whole batch, or the row visibility. */
-type OrcaRegistration =
-  | { kind: 'skip'; reason: OrcaSkipReason; code?: string }
-  | { kind: 'ready'; visibility: OrcaRepoVisibility | undefined }
-
-const registerOrcaRepo = async (preflight: OrcaPreflight, mainRepoRoot: string): Promise<OrcaRegistration> => {
-  if (preflight.probe !== 'ready') {
-    return { kind: 'skip', reason: describeProbe(preflight.probe).reason }
-  }
-
-  if (preflight.registered) {
-    return { kind: 'ready', visibility: preflight.visibility }
-  }
-
-  try {
-    const { visibility } = await addOrcaRepo(mainRepoRoot)
-
-    return { kind: 'ready', visibility }
-  } catch (error) {
-    // A GUI registration failure never blocks git (the same rule as an unreachable Orca).
-    logger.warn({ error }, '⚠️ orca repo add failed — worktrees will be created but not opened in Orca')
-
-    return { kind: 'skip', reason: 'orca_error', code: error instanceof OrcaError ? error.code : undefined }
-  }
-}
-
-interface OpenCreatedWorktreesInOrcaArgs {
-  registration: OrcaRegistration
-  createdWorktrees: string[]
-  worktreeDir: string
-  mainRepoRoot: string
-  repoName: string
-}
-
-const hiddenRowFix = (repoName: string): string => {
-  return `Orca → ${repoName} → "hidden worktrees" card → Show, or Settings → General → Workspace → external-worktree sources`
-}
-
-/**
- * Open a Claude Code tab in every created worktree — no already-open check, because `createWorktrees` only returns
- * worktrees that did not exist a moment ago (a terminal Orca's own hooks might auto-start there is
- * additive). `--focus` only for a single target on a row the sidebar shows: on a hidden row it times
- * out (docs/orca-cli-findings.md, axis 1), so hidden repos open in the background and are reported
- * under `orcaHidden` with the UI steps.
- */
-const openCreatedWorktreesInOrca = async (args: OpenCreatedWorktreesInOrcaArgs): Promise<OrcaOutcomes> => {
-  const { registration, createdWorktrees, worktreeDir, mainRepoRoot, repoName } = args
-  const outcomes = emptyOrcaOutcomes()
-
-  if (registration.kind === 'skip') {
-    for (const branch of createdWorktrees) {
-      outcomes.orcaSkipped.push({ branch, reason: registration.reason, code: registration.code })
-    }
-
-    return outcomes
-  }
-
-  const focus = createdWorktrees.length === 1 && registration.visibility !== 'hide'
-  const poll = createOrcaOpenPoll()
-
-  for (const branch of createdWorktrees) {
-    const cwd = `${worktreeDir}/${branch}`
-
-    try {
-      await openOrcaWorktreeTerminal({
-        cwd,
-        title: buildOrcaTerminalTitle({ branch }),
-        focus,
-        poll,
-      })
-
-      if (await hasOrcaWorktreeListing(mainRepoRoot, cwd)) {
-        outcomes.orcaOpened.push({ branch })
-      } else {
-        outcomes.orcaHidden.push({ branch, path: cwd, fix: hiddenRowFix(repoName) })
-      }
-    } catch (error) {
-      logger.warn({ error, branch }, `⚠️ Failed to open Orca terminals for ${branch}`)
-
-      if (error instanceof OrcaError && error.code === 'orca_worktree_not_selectable') {
-        outcomes.orcaSkipped.push({ branch, reason: 'orca_worktree_not_selectable' })
-      } else {
-        outcomes.orcaSkipped.push({
-          branch,
-          reason: 'orca_error',
-          code: error instanceof OrcaError ? error.code : undefined,
-        })
-      }
-    }
-  }
-
-  return outcomes
-}
-
-const logOrcaOutcomes = (outcomes: OrcaOutcomes): void => {
-  for (const entry of outcomes.orcaOpened) {
-    logger.info(`🪟 Opened ${entry.branch} in Orca`)
-  }
-
-  for (const entry of outcomes.orcaHidden) {
-    logger.info(`🙈 ${entry.branch} opened in Orca but its row is hidden (${entry.path}) — ${entry.fix}`)
-  }
-
-  for (const entry of outcomes.orcaSkipped) {
-    const code = entry.code ? ` (${entry.code})` : ''
-
-    logger.info(`↩️ ${entry.branch} not opened in Orca: ${entry.reason}${code}`)
-  }
 }
 
 /**

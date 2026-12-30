@@ -8,12 +8,12 @@ import { homedir } from 'node:os'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-import { bootPortlessLink } from 'src/dev/proxy/portless-link'
 import { commandCatalog } from 'src/entry/command-catalog'
 import { buildPaletteItems as buildPaletteItemsFromCommands } from 'src/entry/command-catalog/palette'
 import type { PaletteItem } from 'src/entry/command-catalog/palette'
 import { buildProgram } from 'src/entry/program'
 import { exitForError } from 'src/entry/program/exit-for-error'
+import { bootPortlessLink } from 'src/integrations/portless'
 import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { safeRealpath, shouldWarnLocalInstall } from 'src/lib/install-manager'
 import { logger } from 'src/lib/logger'
@@ -119,13 +119,6 @@ bootPortlessLink((result, message) => {
 maybeAutoUpdate(packageJson.version)
 
 /**
- * Bare-invocation interactive menu: build the grouped command palette from the single command
- * catalog and let the user pick one command (returns its name, or null when nothing is picked).
- * Interactive TTY → Ink command palette, loaded lazily via dynamic import so React/Ink never touch
- * the `--agent` / `--json` / non-TTY code paths. Otherwise falls back to the Inquirer menu (scripts, pipes,
- * CI). Ctrl-C / Esc at the menu backs out cleanly (returns null).
- */
-/**
  * Flat {name, description, group} palette list shared by the Ink palette, the Inquirer fallback, and
  * the session shell. Membership and order live in the command catalog; descriptions come from
  * Commander (single source). Each `name` is the canonical grouped path (`release create`).
@@ -134,6 +127,15 @@ const buildPaletteItems = (): PaletteItem[] => {
   return buildPaletteItemsFromCommands(program.commands)
 }
 
+/**
+ * Bare-invocation interactive menu: build the grouped command palette from the single command
+ * catalog and let the user pick one command (returns its name, or null when nothing is picked).
+ *
+ * Interactive TTY → Ink command palette, loaded lazily via dynamic import so React/Ink never touch
+ * the `--agent` / `--json` / non-TTY code paths. Otherwise falls back to the Inquirer menu (scripts, pipes,
+ * CI). Ctrl-C at the menu backs out cleanly (returns null); so does Esc in the Inquirer menu, while in
+ * the Ink palette Esc only clears the filter.
+ */
 const runInteractiveMenu = async (): Promise<string | null> => {
   const paletteItems = buildPaletteItems()
 

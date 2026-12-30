@@ -90,7 +90,7 @@ vi.mock('src/lib/infra-kit-config', () => {
   }
 })
 
-vi.mock('src/dev/proxy/portless-driver', () => {
+vi.mock('src/integrations/portless/portless-driver', () => {
   return {
     // `portless service target` reads the service file at these paths and dates the daemon from the pid
     // under the state dir; both are pointed nowhere so the row is its `skip` on every machine.

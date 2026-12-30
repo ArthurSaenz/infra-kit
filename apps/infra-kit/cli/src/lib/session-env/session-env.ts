@@ -17,7 +17,7 @@ import { logger } from 'src/lib/logger'
 
 /**
  * What the session dir says is loaded right now, read the way `~/.zshenv` reads it
- * (src/lib/init/init.ts): env-load.sh wins unless env-clear.sh is strictly newer, and
+ * (src/lib/shell-block): env-load.sh wins unless env-clear.sh is strictly newer, and
  * applies only inside the directories its `env-load.root` sidecar names.
  * `signature` identifies the file the state came from so an unchanged file is never
  * re-parsed; `no-session` carries none because nothing is ever applied for it.

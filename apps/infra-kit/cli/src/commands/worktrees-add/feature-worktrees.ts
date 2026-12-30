@@ -18,6 +18,8 @@ import {
 import type { FeatureBranchRow } from 'src/lib/worktrees'
 import type { ArgumentFormProvider } from 'src/types'
 
+import { OPERATION } from './operation'
+
 export type WorktreeKind = 'release' | 'feature'
 
 /** `local` / `remote`: where the existing branch was found. `worktrees add` never cuts a branch. */
@@ -32,8 +34,6 @@ export interface FeatureWorktreePlan {
   base: string
   source: FeatureBranchSource
 }
-
-const OPERATION = 'create worktrees'
 
 /** The headless choice list is capped: an enum of hundreds of branches is no question to ask a human. */
 const MAX_CHOICES = 30

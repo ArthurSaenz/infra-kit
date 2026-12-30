@@ -2,10 +2,14 @@ import path from 'node:path'
 import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 
-import { fakeNodeFs, fileEntry, hardlinkNodeFs, sidecarFor } from 'src/dev/proxy/__tests__/portless-link-fixtures'
-import type { FakeNodeFs, NodeEntry } from 'src/dev/proxy/__tests__/portless-link-fixtures'
-import type { PortlessNodeSidecar } from 'src/dev/proxy/portless-node'
-import type { NodeVersionProbe } from 'src/dev/proxy/portless-service-target'
+import type { NodeVersionProbe, PortlessNodeSidecar } from 'src/integrations/portless'
+import {
+  fakeNodeFs,
+  fileEntry,
+  hardlinkNodeFs,
+  sidecarFor,
+} from 'src/integrations/portless/__tests__/portless-link-fixtures'
+import type { FakeNodeFs, NodeEntry } from 'src/integrations/portless/__tests__/portless-link-fixtures'
 
 import type { CheckResult } from '../check-result'
 import { checkPortless } from '../checks/portless'

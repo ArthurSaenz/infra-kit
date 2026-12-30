@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { vi } from 'vitest'
 
 import type { PortlessServiceDeps } from 'src/commands/setup'
-import { fakeLinkFs, fakeNodeFs } from 'src/dev/proxy/__tests__/portless-link-fixtures'
+import { fakeLinkFs, fakeNodeFs } from 'src/integrations/portless/__tests__/portless-link-fixtures'
 import { logger } from 'src/lib/logger'
 
 /**

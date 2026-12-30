@@ -1,0 +1,214 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { $ } from 'zx'
+
+import { resolutionWorktreePath, revParseVerify } from 'src/lib/git-utils'
+import type { ResolutionRecord } from 'src/lib/merge-dev-records'
+import { readRecord, recordPath, writeRecord } from 'src/lib/merge-dev-records'
+
+import packageJson from '../../../../package.json' with { type: 'json' }
+import { LOCKFILE } from '../lockfile-merge'
+import { mergeMessage } from '../merge-run'
+import { registerRunCleanup } from '../run-cleanup'
+import { ignoredPaths, rererePreResolvedPaths, unmergedPaths, writeTree } from './git-probes'
+import { git, nulFields, revParseQuiet, stderrOf } from './git-text'
+import { discardResolution, toResolution, touchesLockfileOnly } from './record-logic'
+import type { HandOffKind, Resolution, ResolutionState } from './types'
+
+export interface HandOffOutcome {
+  resolution?: Resolution
+  /** Why no resolution worktree was created, or `resolution-exists`. */
+  reason?: string
+}
+
+/**
+ * Leave each conflicted branch, and each clean merge that failed verify, mid-merge in its own
+ * detached worktree for someone to resolve, and record what `--continue` needs to check that
+ * resolution. Git only: no pnpm, no network.
+ *
+ * `devSha` is the dev commit the plan saw, so the hand-off reproduces exactly the merge the
+ * operator approved even if dev moved since.
+ */
+export const handOffBranches = async (args: {
+  cwd: string
+  conflicted: string[]
+  verifyFailed: string[]
+  devSha: string
+  /** `origin/<integration branch>` the run merged — names the merge in the hand-off's message. */
+  integrationRef: string
+  /** The verify the `verifyFailed` branches failed. */
+  verify?: string
+}): Promise<Map<string, HandOffOutcome>> => {
+  const { cwd, conflicted, verifyFailed, devSha, integrationRef, verify } = args
+  const outcomes = new Map<string, HandOffOutcome>()
+
+  for (const branch of conflicted) {
+    outcomes.set(branch, await handOffOne(cwd, branch, devSha, integrationRef, 'conflict'))
+  }
+
+  for (const branch of verifyFailed) {
+    outcomes.set(branch, await handOffOne(cwd, branch, devSha, integrationRef, 'verify-failed', verify))
+  }
+
+  return outcomes
+}
+
+/** A verify fix's scope: every path either side changed since their merge base, the lockfile excepted. */
+const pathsEitherSideChanged = async (
+  cwd: string,
+  baseSha: string,
+  devSha: string,
+): Promise<Pick<ResolutionRecord, 'editablePaths' | 'lockfileBothSides'>> => {
+  const changedSince = async (from: string, to: string): Promise<string[]> => {
+    return nulFields(await git(cwd, ['diff', '--name-only', '-z', '--no-renames', `${from}...${to}`]))
+  }
+
+  const devSide = await changedSince(baseSha, devSha)
+  const releaseSide = await changedSince(devSha, baseSha)
+
+  const editable = [...new Set([...devSide, ...releaseSide])].filter((file) => {
+    return file !== LOCKFILE
+  })
+
+  return {
+    editablePaths: editable.sort(),
+    lockfileBothSides: devSide.includes(LOCKFILE) && releaseSide.includes(LOCKFILE),
+  }
+}
+
+/** What a hand-off records beyond the shared fields, or why the merge no longer fits its kind. */
+const describeHandOff = async (
+  worktreePath: string,
+  kind: HandOffKind,
+  baseSha: string,
+  devSha: string,
+): Promise<
+  | { reason: string }
+  | Pick<
+      ResolutionRecord,
+      'conflictPaths' | 'editablePaths' | 'lockfileBothSides' | 'autoMergeTree' | 'rererePreResolved' | 'lockfileOnly'
+    >
+> => {
+  const unmerged = await unmergedPaths(worktreePath)
+
+  if (kind === 'verify-failed') {
+    if (unmerged.length > 0) return { reason: 'the merge now conflicts — re-run release merge-dev' }
+
+    // "Already up to date" (a teammate merged dev meanwhile) and `merge.ff=only` both exit without
+    // leaving a merge in progress, which every later `--continue` would read as parents-mismatch.
+    const head = await revParseQuiet(worktreePath, 'HEAD')
+    const mergeHead = await revParseQuiet(worktreePath, 'MERGE_HEAD')
+
+    if (head !== baseSha || mergeHead !== devSha) {
+      return { reason: 'the merge no longer reproduces (already up to date?) — re-run release merge-dev' }
+    }
+
+    return {
+      conflictPaths: [],
+      ...(await pathsEitherSideChanged(worktreePath, baseSha, devSha)),
+      // git writes no AUTO_MERGE for a clean merge; the index already is that merge.
+      autoMergeTree: await writeTree(worktreePath),
+      rererePreResolved: [],
+      lockfileOnly: false,
+    }
+  }
+
+  if (unmerged.length === 0) return { reason: 'the merge no longer conflicts — re-run release merge-dev' }
+
+  const autoMergeTree = await revParseQuiet(worktreePath, 'AUTO_MERGE')
+
+  if (!autoMergeTree) {
+    const version = (await git(worktreePath, ['--version'])).trim()
+
+    return { reason: `git-too-old: the scope check needs AUTO_MERGE, written by git ≥ 2.42 (found ${version})` }
+  }
+
+  return {
+    conflictPaths: unmerged,
+    autoMergeTree,
+    rererePreResolved: await rererePreResolvedPaths(worktreePath, unmerged),
+    lockfileOnly: touchesLockfileOnly(unmerged),
+  }
+}
+
+const HAND_OFF_STATE: Record<HandOffKind, ResolutionState> = {
+  conflict: 'needs-agent',
+  'verify-failed': 'verify-failed',
+}
+
+const handOffOne = async (
+  cwd: string,
+  branch: string,
+  devSha: string,
+  integrationRef: string,
+  kind: HandOffKind,
+  verify?: string,
+): Promise<HandOffOutcome> => {
+  const existing = await readRecord(await recordPath(cwd, branch))
+
+  if (existing) {
+    return {
+      resolution: toResolution(existing, 'exists'),
+      reason: `resolution-exists: ${existing.worktreePath} — finish it with --continue or drop it with --abort`,
+    }
+  }
+
+  const baseSha = await revParseVerify(cwd, `origin/${branch}`)
+
+  if (!baseSha) return { reason: `origin/${branch} does not exist on origin` }
+
+  const worktreePath = resolutionWorktreePath(cwd, branch)
+
+  const discard = (): Promise<void> => {
+    return discardResolution(cwd, branch, worktreePath)
+  }
+
+  // Covers only the window in which the hand-off is half-built; a finished one is meant to outlive the run.
+  const unregister = registerRunCleanup(discard)
+
+  try {
+    await git(cwd, ['worktree', 'prune'])
+    await fs.mkdir(path.dirname(worktreePath), { recursive: true })
+    await git(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
+
+    const message = mergeMessage(integrationRef, branch)
+
+    // `--no-commit`: if the conflict no longer reproduces, nothing may be committed here without review.
+    await $({
+      cwd: worktreePath,
+      quiet: true,
+    })`git merge --no-commit ${devSha} -m ${message}`.catch(() => {
+      return undefined
+    })
+
+    const described = await describeHandOff(worktreePath, kind, baseSha, devSha)
+
+    if ('reason' in described) {
+      await discard()
+
+      return described
+    }
+
+    const record: ResolutionRecord = {
+      branch,
+      worktreePath,
+      baseSha,
+      devSha,
+      ...described,
+      ...(kind === 'verify-failed' && verify ? { handOffVerify: verify } : {}),
+      ignoredAtHandoff: await ignoredPaths(worktreePath),
+      cliVersion: packageJson.version,
+      createdAt: new Date().toISOString(),
+    }
+
+    await writeRecord(cwd, record)
+
+    return { resolution: toResolution(record, record.lockfileOnly ? 'lockfile-only' : HAND_OFF_STATE[kind]) }
+  } catch (error) {
+    await discard()
+
+    return { reason: stderrOf(error) }
+  } finally {
+    unregister()
+  }
+}

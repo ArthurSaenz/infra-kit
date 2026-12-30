@@ -33,9 +33,6 @@ interface GhReleaseDeployAllArgs {
   confirmedCommand?: boolean
 }
 
-/**
- * Deploy a release branch to an environment
- */
 // ONE provider instance for the tool definition and the agent-mode refusal, so an agent's `choices`
 // are the form the schema describes: the open releases and this workflow's environments.
 const deployAllForm = createDeployFormProvider({
@@ -44,6 +41,9 @@ const deployAllForm = createDeployFormProvider({
   toolName: 'gh-release-deploy-all',
 })
 
+/**
+ * Deploy a release branch to an environment
+ */
 export const ghReleaseDeployAll = async (args: GhReleaseDeployAllArgs) => {
   const { version, env, skipTerraform, confirmedCommand } = args
 

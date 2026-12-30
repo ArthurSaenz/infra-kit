@@ -22,8 +22,10 @@ const MACHINE_PATH_FILES = [
   'commands/release-deploy/gh-release-deploy-all/gh-release-deploy-all.ts',
   'commands/release-deploy/gh-release-deploy-selected/gh-release-deploy-selected.ts',
   'commands/worktrees-add/worktrees-add.ts',
+  'commands/worktrees-add/orca-follow-up.ts',
   'commands/worktrees-remove/worktrees-remove.ts',
   'commands/gh-merge-dev/gh-merge-dev.ts',
+  'commands/gh-merge-dev/merge-report.ts',
 ]
 
 /** Extract the module specifier from each `import ... from '<spec>'` line. */

@@ -1,8 +1,7 @@
 /**
  * The annotated JSONC reference templates for every infra-kit config file, in one
- * place. Extracted from `lib/init` (layers 2 + vendor) and `commands/config`
- * (layer 3), which each carried a private copy that drifted out of sync with the
- * schema.
+ * place: `commands/setup/init` writes layers 2 + vendor, `commands/config` layer 3,
+ * and private copies would drift out of sync with the schema.
  *
  * PURE by construction: strings only, zero I/O — no `node:fs`, `node:os` or
  * `node:path` here. Callers own the writing; this module owns the words. That is

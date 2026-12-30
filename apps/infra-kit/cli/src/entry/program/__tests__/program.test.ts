@@ -124,7 +124,7 @@ const sourceFiles = (dir: string): string[] => {
  *
  * Anchored on the repo's convention for naming a command to a human: a BACKTICK code span —
  * ``run `infra-kit vendor config --init` `` — optionally via `pnpm exec`. The backtick is what separates
- * an invocation from prose that merely mentions the binary (doctor.ts's `'infra-kit shell block missing'`
+ * an invocation from prose that merely mentions the binary (doctor/checks/shell.ts's `'infra-kit shell block missing'`
  * is a status label, not something to type), and anchoring on it is why this scan needs no exception list.
  *
  * Anything that isn't a literal command token is dropped rather than guessed at: a flag, an

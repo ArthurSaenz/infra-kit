@@ -41,9 +41,6 @@ interface GhReleaseDeploySelectedArgs {
   confirmedCommand?: boolean
 }
 
-/**
- * Deploy selected services from a release branch to an environment
- */
 // ONE provider instance for the tool definition and the agent-mode refusal, so an agent's `choices`
 // are the form the schema describes.
 const deploySelectedForm = createDeployFormProvider({
@@ -52,6 +49,9 @@ const deploySelectedForm = createDeployFormProvider({
   toolName: 'gh-release-deploy-selected',
 })
 
+/**
+ * Deploy selected services from a release branch to an environment
+ */
 export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs) => {
   const { version, env, services, skipTerraform, confirmedCommand } = args
 
@@ -118,38 +118,7 @@ export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs)
     })
   }
 
-  let selectedServices: string[] = []
-
-  if (services && services.length > 0) {
-    selectedServices = services
-  } else {
-    commandEcho.setInteractive()
-
-    selectedServices = await withEscape(
-      (context) => {
-        return checkbox(
-          {
-            message: '🚀 Select services to deploy (space to select, enter to confirm)',
-            choices: availableServices.map((svc) => {
-              return {
-                name: svc,
-                value: svc,
-              }
-            }),
-          },
-          context,
-        )
-      },
-      // Refuse is the ANSWER, not an oversight. This was `'unreachable'` while `services` was required;
-      // PR-1 made it optional so the form could offer the declared service list, and G8 named the claim
-      // false the moment it did.
-      //
-      // Refusing rather than answering: an empty or guessed service list is not a safe default — it
-      // either deploys nothing while reporting success, or deploys something nobody picked. The form
-      // supplies `services` for a client that can render one; anything else gets a clean refusal.
-      { whenHeadless: 'refuse' },
-    )
-  }
+  const selectedServices = await selectServices(services, availableServices)
 
   commandEcho.addOption('--services', selectedServices)
 
@@ -161,50 +130,8 @@ export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs)
     })
   }
 
-  // Validate all selected services
-  const invalidServices = selectedServices.filter((svc) => {
-    return !availableServices.includes(svc)
-  })
-
-  if (invalidServices.length > 0) {
-    throw new OperationError(undefined, {
-      operation: 'launch deploy-selected workflow',
-      remediation: `pass services from: ${availableServices.join(', ')}`,
-      stderrExcerpt: `invalid services: ${invalidServices.join(', ')}`,
-    })
-  }
-
-  // `workflow_dispatch.inputs` says a service CAN be asked for; the jobs' own `if:` says whether it
-  // will RUN. Both consumer repos gate jobs by environment — `docs-fe` to dev plus the per-developer
-  // envs, `mobile` to dev/prod — and dispatch is fire-and-forget, so without this check `mobile` to
-  // `stage` is accepted by GitHub, skipped by the job, and reported here as `success: true`: a deploy
-  // that shipped nothing. Refuse instead, after the env has resolved and before anything is sent.
-  //
-  // Scoped to THIS workflow, deliberately: the repo-wide union would import gates from files nobody
-  // is dispatching (travelist's `media` is prod-only in `deploy-all.yml` and ungated here), turning a
-  // legitimate `media` + `dev` run into a false refusal.
-  //
-  // Fail-open is also deliberate (`workflow-gates.ts`): a gate we cannot parse imposes no restriction,
-  // so this closes the gates we measured and does not pretend to close every possible one.
-  const gates = await readGatesFromWorkflow(projectRoot, DEPLOY_SELECTED_WORKFLOW)
-
-  const gatedOut = selectedServices.filter((svc) => {
-    const allowed = gates.get(svc)
-
-    return allowed !== undefined && !allowed.includes(selectedEnv)
-  })
-
-  if (gatedOut.length > 0) {
-    throw new OperationError(undefined, {
-      operation: 'launch deploy-selected workflow',
-      remediation: gatedOut
-        .map((svc) => {
-          return `${svc} deploys only to: ${(gates.get(svc) ?? []).join(', ')}`
-        })
-        .join('; '),
-      stderrExcerpt: `${DEPLOY_SELECTED_WORKFLOW} gates these services out of ${selectedEnv}: ${gatedOut.join(', ')}`,
-    })
-  }
+  assertServicesDeclared(selectedServices, availableServices)
+  await assertServicesReachEnv(selectedServices, selectedEnv, projectRoot)
 
   const shouldSkipTerraform = skipTerraform ?? false
 
@@ -261,6 +188,91 @@ export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs)
     throw new OperationError(error, {
       operation: 'launch deploy-selected workflow',
       remediation: "check 'gh workflow list' and that deploy-selected-services.yml exists on the target ref",
+    })
+  }
+}
+
+/** The services to deploy: the ones passed, or the checkbox's answer. The caller must refuse an empty one. */
+const selectServices = async (services: string[] | undefined, availableServices: string[]): Promise<string[]> => {
+  if (services && services.length > 0) return services
+
+  commandEcho.setInteractive()
+
+  return withEscape(
+    (context) => {
+      return checkbox(
+        {
+          message: '🚀 Select services to deploy (space to select, enter to confirm)',
+          choices: availableServices.map((svc) => {
+            return {
+              name: svc,
+              value: svc,
+            }
+          }),
+        },
+        context,
+      )
+    },
+    // Refuse is the ANSWER, not an oversight. This was `'unreachable'` while `services` was required;
+    // PR-1 made it optional so the form could offer the declared service list, and G8 named the claim
+    // false the moment it did.
+    //
+    // Refusing rather than answering: an empty or guessed service list is not a safe default — it
+    // either deploys nothing while reporting success, or deploys something nobody picked. The form
+    // supplies `services` for a client that can render one; anything else gets a clean refusal.
+    { whenHeadless: 'refuse' },
+  )
+}
+
+const assertServicesDeclared = (selectedServices: string[], availableServices: string[]): void => {
+  const invalidServices = selectedServices.filter((svc) => {
+    return !availableServices.includes(svc)
+  })
+
+  if (invalidServices.length > 0) {
+    throw new OperationError(undefined, {
+      operation: 'launch deploy-selected workflow',
+      remediation: `pass services from: ${availableServices.join(', ')}`,
+      stderrExcerpt: `invalid services: ${invalidServices.join(', ')}`,
+    })
+  }
+}
+
+/** Refuse a service whose job the target environment gates out. */
+// `workflow_dispatch.inputs` says a service CAN be asked for; the jobs' own `if:` says whether it
+// will RUN. Both consumer repos gate jobs by environment — `docs-fe` to dev plus the per-developer
+// envs, `mobile` to dev/prod — and dispatch is fire-and-forget, so without this check `mobile` to
+// `stage` is accepted by GitHub, skipped by the job, and reported here as `success: true`: a deploy
+// that shipped nothing. Refuse instead, after the env has resolved and before anything is sent.
+//
+// Scoped to THIS workflow, deliberately: the repo-wide union would import gates from files nobody
+// is dispatching (travelist's `media` is prod-only in `deploy-all.yml` and ungated here), turning a
+// legitimate `media` + `dev` run into a false refusal.
+//
+// Fail-open is also deliberate (`workflow-gates.ts`): a gate we cannot parse imposes no restriction,
+// so this closes the gates we measured and does not pretend to close every possible one.
+const assertServicesReachEnv = async (
+  selectedServices: string[],
+  selectedEnv: string,
+  projectRoot: string,
+): Promise<void> => {
+  const gates = await readGatesFromWorkflow(projectRoot, DEPLOY_SELECTED_WORKFLOW)
+
+  const gatedOut = selectedServices.filter((svc) => {
+    const allowed = gates.get(svc)
+
+    return allowed !== undefined && !allowed.includes(selectedEnv)
+  })
+
+  if (gatedOut.length > 0) {
+    throw new OperationError(undefined, {
+      operation: 'launch deploy-selected workflow',
+      remediation: gatedOut
+        .map((svc) => {
+          return `${svc} deploys only to: ${(gates.get(svc) ?? []).join(', ')}`
+        })
+        .join('; '),
+      stderrExcerpt: `${DEPLOY_SELECTED_WORKFLOW} gates these services out of ${selectedEnv}: ${gatedOut.join(', ')}`,
     })
   }
 }

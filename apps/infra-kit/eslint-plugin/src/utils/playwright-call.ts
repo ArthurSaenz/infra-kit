@@ -78,7 +78,6 @@ export const staticTitle = (node: CallExpression): string | null => {
   return null
 }
 
-/** True when the linted file belongs to a package whose type resolves to `e2e`. */
 /** The callee chain of a top-level `test.*(…)` statement, e.g. `['test', 'describe', 'configure']`. */
 export const testStatementNames = (statement: Node): string[] | null => {
   if (statement.type !== 'ExpressionStatement' || statement.expression.type !== 'CallExpression') {
@@ -90,6 +89,7 @@ export const testStatementNames = (statement: Node): string[] | null => {
   return names?.[0] === 'test' ? names : null
 }
 
+/** True when the linted file belongs to a package whose type resolves to `e2e`. */
 export const liesInE2ePackage = (context: Rule.RuleContext): boolean => {
   const packageRoot = findPackageRoot(context.filename.split('\\').join('/'))
 

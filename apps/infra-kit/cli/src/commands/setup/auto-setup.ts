@@ -27,11 +27,11 @@ import {
   writeAutoSetupRecord,
 } from 'src/lib/auto-setup/record'
 import type { AutoSetupRecord, AutoSetupRun } from 'src/lib/auto-setup/record'
-import { rerunSetupCommand } from 'src/lib/init'
 import { acquireUpdateLock } from 'src/lib/update-check/lock'
 import { textContent } from 'src/types'
 
 import packageJson from '../../../package.json' with { type: 'json' }
+import { rerunSetupCommand } from './init'
 
 /** One setup run measured at a few seconds; three minutes is a wedged child, not a slow one. */
 export const AUTO_SETUP_RUN_TIMEOUT_MS = 3 * 60 * 1000

@@ -3,7 +3,7 @@
 // does not name, so a barrel import here makes an unrelated suite fail the moment anything imports
 // `report.ts`. Nothing mocks the leaf. The render and assert-never imports are leaves for the same reason.
 import { assertNever } from 'src/lib/assert-never/assert-never'
-import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config/infra-kit-config'
+import { DEFAULT_DEV_PROXY_PORT } from 'src/lib/infra-kit-config/config-schema'
 import { formatRunReport, printRunReport, resolveReportCapabilities } from 'src/lib/render/run-report'
 import type {
   PrintRunReportDeps,

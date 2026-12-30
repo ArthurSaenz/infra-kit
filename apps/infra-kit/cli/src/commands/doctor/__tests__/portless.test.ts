@@ -5,9 +5,9 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { hardlinkNodeFs } from 'src/dev/proxy/__tests__/portless-link-fixtures'
-import { caFingerprintMatches, listRoutes, readCaPath } from 'src/dev/proxy/portless-driver'
-import type { HandshakeResult, PortlessRoute } from 'src/dev/proxy/portless-driver'
+import { caFingerprintMatches, listRoutes, readCaPath } from 'src/integrations/portless'
+import type { HandshakeResult, PortlessRoute } from 'src/integrations/portless'
+import { hardlinkNodeFs } from 'src/integrations/portless/__tests__/portless-link-fixtures'
 
 import { checkPortless } from '../checks/portless'
 import type { PortlessCheckDeps } from '../checks/portless'

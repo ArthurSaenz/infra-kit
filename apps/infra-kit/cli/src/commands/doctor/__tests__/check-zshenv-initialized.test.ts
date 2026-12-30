@@ -3,10 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { buildZshenvBlock } from 'src/lib/init'
-import { MARKER_END, MARKER_START } from 'src/lib/init/init'
+import { MARKER_END, MARKER_START, buildZshenvBlock } from 'src/lib/shell-block'
 
-import { checkZshenvInitialized } from '../doctor'
+import { checkZshenvInitialized } from '../checks/shell'
 
 // Never let a doctor unit test touch the developer's real ~/.zshenv — os.homedir()
 // is redirected to a throwaway temp dir for the whole file.

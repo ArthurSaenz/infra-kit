@@ -182,6 +182,29 @@ describe('worktrees add — the Orca leg on a shown, registered repo', () => {
     ).toBe(false)
   })
 
+  it('opens the worktrees one after another, never two at once', async () => {
+    let open = 0
+    let mostOpen = 0
+
+    vi.mocked(openOrcaWorktreeTerminal).mockImplementation(async () => {
+      open += 1
+      mostOpen = Math.max(mostOpen, open)
+
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 5)
+      })
+
+      open -= 1
+
+      return 'h0'
+    })
+
+    await run({ versions: '1.2.5, 1.2.6', orca: true })
+
+    expect(openOrcaWorktreeTerminal).toHaveBeenCalledTimes(2)
+    expect(mostOpen).toBe(1)
+  })
+
   it('routes a worktree the sidebar does not list to orcaHidden with the UI steps', async () => {
     vi.mocked(hasOrcaWorktreeListing).mockResolvedValue(false)
 
@@ -253,6 +276,38 @@ describe('worktrees add — an unregistered repo is registered after the confirm
     expect(order).toEqual(['repo add', 'open after 1 git add(s)'])
     expect(openOrcaWorktreeTerminal).toHaveBeenCalledWith(expect.objectContaining({ focus: false }))
     expect(result.structuredContent.orcaHidden).toHaveLength(1)
+  })
+
+  it('registers nothing while the confirm is unanswered, and the confirm names the registration', async () => {
+    vi.mocked(findOrcaRepo).mockResolvedValue({ registered: false })
+
+    // Headless without `--yes`: the confirm refuses with its preview instead of asking.
+    await expect(worktreesAdd({ confirmedCommand: false, versions: '1.2.5', orca: true })).rejects.toMatchObject({
+      structuredContent: {
+        status: 'confirmation_required',
+        message: expect.stringContaining('will register hulyo-monorepo in Orca'),
+      },
+    })
+
+    expect(addOrcaRepo).not.toHaveBeenCalled()
+    expect(gitAdds()).toEqual([])
+  })
+
+  it('registers the repo before the first git worktree add', async () => {
+    vi.mocked(findOrcaRepo).mockResolvedValue({ registered: false })
+
+    let addsAtRegistration: number | undefined
+
+    vi.mocked(addOrcaRepo).mockImplementation(async () => {
+      addsAtRegistration = gitAdds().length
+
+      return { visibility: 'hide' }
+    })
+
+    await run({ versions: '1.2.5', orca: true })
+
+    expect(addsAtRegistration).toBe(0)
+    expect(gitAdds()).toHaveLength(1)
   })
 
   it('a failed repo add never blocks git: every branch lands in orcaSkipped as orca_error', async () => {

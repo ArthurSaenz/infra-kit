@@ -21,13 +21,16 @@ import { logger } from 'src/lib/logger'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, formatJiraName, parseBranchName, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems } from 'src/lib/release-utils'
-import { defineMcpTool, textContent } from 'src/types'
+import { defineMcpTool } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
+import { report } from './merge-report'
+import { SUCCESS_STATUSES, emptyResult, toResponse } from './merge-result'
+import type { RunOutcome, SkipReason, SkippedEntry } from './merge-result'
 import { DEFAULT_VERIFY_COMMAND, planMergeRun, pushableRefs, reclassify, verifyMerges } from './merge-run'
 import type { MergePlanEntry, MergeStatus } from './merge-run'
 import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
-import type { Blocked, HandOffOutcome, Resolution, ResolutionResultStatus, ResolutionRunOutcome } from './resolution'
+import type { ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
 
 interface GhMergeDevArgs extends RequiredConfirmedOptionArg {
@@ -55,51 +58,6 @@ interface GhMergeDevArgs extends RequiredConfirmedOptionArg {
    * approved. A `--continue` preview's `rerun` carries it; a branch whose tree differs is not committed.
    */
   tree?: string | string[]
-}
-
-type ResultStatus = MergeStatus | ResolutionResultStatus
-
-interface MergeDevResultEntry {
-  branch: string
-  status: ResultStatus
-  mergeSha?: string
-  conflictPaths?: string[]
-  pushed: boolean
-  reason?: string
-  resolution?: Resolution
-  blocked?: Blocked
-}
-
-type SkipReason = 'hotfix (targets main)' | 'title/base mismatch' | 'open PRs to both dev and main'
-
-/** A discovered release PR that is not a merge-dev candidate, and why. */
-interface SkippedEntry {
-  branch: string
-  reason: SkipReason
-}
-
-interface MergeDevResult {
-  successfulMerges: number
-  failedMerges: number
-  failedBranches: string[]
-  totalBranches: number
-  dryRun: boolean
-  atomicPush: { attempted: boolean; aborted: boolean; abortedBy?: string }
-  results: MergeDevResultEntry[]
-  skipped: SkippedEntry[]
-}
-
-const emptyResult = (dryRun: boolean, skipped: SkippedEntry[]): MergeDevResult => {
-  return {
-    successfulMerges: 0,
-    failedMerges: 0,
-    failedBranches: [],
-    totalBranches: 0,
-    dryRun,
-    atomicPush: { attempted: false, aborted: false },
-    results: [],
-    skipped,
-  }
 }
 
 /**
@@ -131,16 +89,6 @@ const summariseSkipped = (skipped: SkippedEntry[]): string => {
     })
     .join(', ')
 }
-
-const toResponse = (structuredContent: MergeDevResult) => {
-  return {
-    content: textContent(JSON.stringify(structuredContent, null, 2)),
-    structuredContent,
-  }
-}
-
-/** Statuses that represent the branch reaching its desired end state. */
-const SUCCESS_STATUSES = new Set<ResultStatus>(['up-to-date', 'fast-forward', 'merged'])
 
 /**
  * Resolve `--versions` selectors against the open **regular** release branches.
@@ -255,43 +203,6 @@ const renderPlan = (entries: MergePlanEntry[], skipped: SkippedEntry[]): void =>
   }
 }
 
-/**
- * The exact command the operator can run to finish a branch by hand.
- *
- * It has to be worktree-aware, because the blanket `git switch <b> && …` form is
- * wrong advice in precisely the common case: on this team `worktrees-add` keeps a
- * worktree per release branch, so `git switch` fails with `already used by
- * worktree at …` — the very failure this whole change removed from the command.
- * Printing it back to the operator would hand them the broken workflow we just
- * fixed.
- */
-const reproduceCommand = (branch: string, worktrees: WorktreeEntry[], integrationRef: string): string => {
-  const held = worktrees.find((entry) => {
-    return entry.branch === branch
-  })
-
-  return held ? `git -C ${held.path} merge ${integrationRef}` : `git switch ${branch} && git merge ${integrationRef}`
-}
-
-interface RunOutcome {
-  entries: MergePlanEntry[]
-  selected: string[]
-  pushed: boolean
-  pushAborted: boolean
-  abortedBy?: string
-  /** Branches origin turned out to already carry despite the push reporting failure. */
-  observedLanded?: string[]
-  /** Branches a teammate merged while we planned: dropped from the push, already up to date on origin. */
-  droppedUpToDate?: string[]
-  /** The branches whose merge origin carries after this run. Absent when no push was attempted. */
-  landedBranches?: string[]
-  /** branch → why verification refused it, when --verify ran. */
-  verifyFailed?: Map<string, string>
-  /** branch → the `--keep-conflicts` hand-off, for each conflicted branch. */
-  handOffs?: Map<string, HandOffOutcome>
-  declined: boolean
-}
-
 /** Interactive selection, rendered with each branch's plan status inline. */
 const selectBranches = async (args: {
   entries: MergePlanEntry[]
@@ -339,10 +250,7 @@ const applyPush = async (args: {
    */
   plannedDevRef: string
 }): Promise<
-  Pick<
-    RunOutcome,
-    'pushed' | 'pushAborted' | 'abortedBy' | 'observedLanded' | 'verifyFailed' | 'droppedUpToDate' | 'landedBranches'
-  >
+  Pick<RunOutcome, 'pushed' | 'pushAborted' | 'abortedBy' | 'verifyFailed' | 'droppedUpToDate' | 'landedBranches'>
 > => {
   const { cwd, worktreePath, entries, selected, verify, plannedDevRef } = args
 
@@ -448,9 +356,6 @@ const applyPush = async (args: {
     pushAborted: true,
     verifyFailed,
     abortedBy: result.stderr?.split('\n')[0],
-    observedLanded: landed.map((entry) => {
-      return entry.branch
-    }),
     droppedUpToDate,
     landedBranches: landed.map((entry) => {
       return entry.branch
@@ -639,31 +544,13 @@ export const ghMergeDev = async (args: GhMergeDevArgs) => {
     }
   })
 
-  const { entries, selected, pushed, pushAborted, abortedBy, declined, verifyFailed, handOffs } = outcome
-  const { droppedUpToDate, landedBranches } = outcome
-
   // One cheap porcelain read, so a failed branch's printed recipe names the
-  // worktree it actually lives in rather than a  that would fail.
+  // worktree it actually lives in rather than a `git switch` that would fail.
   const worktrees = await listWorktrees(cwd).catch(() => {
     return [] as WorktreeEntry[]
   })
 
-  return report({
-    entries,
-    selected,
-    pushed,
-    pushAborted,
-    abortedBy,
-    declined,
-    verifyFailed,
-    handOffs,
-    droppedUpToDate,
-    landedBranches,
-    dryRun,
-    worktrees,
-    skipped,
-    integrationRef,
-  })
+  return report({ ...outcome, dryRun, worktrees, skipped, integrationRef })
 }
 
 const planConfirmAndPush = async (args: {
@@ -810,157 +697,6 @@ const previewPlan = (entries: MergePlanEntry[], selected: string[], skipped: Ski
       }),
     skipped,
   }
-}
-
-/** What to do about a branch that did not merge: the hand-off's worktree, or the manual recipe. */
-const nextStepLine = (entry: MergeDevResultEntry, worktrees: WorktreeEntry[], integrationRef: string): string => {
-  if (entry.resolution) {
-    return `# ${entry.branch} — ${entry.status}, left to resolve in ${entry.resolution.worktreePath} (then --continue)\n`
-  }
-
-  return `# ${entry.branch} — ${entry.status}\n${reproduceCommand(entry.branch, worktrees, integrationRef)}\n`
-}
-
-/** A verify failure whose hand-off also failed must name both causes. */
-const joinReasons = (verifyReason: string | undefined, handOffReason: string | undefined): string | undefined => {
-  if (verifyReason !== undefined && handOffReason) return `${verifyReason}\nhand-off: ${handOffReason}`
-
-  return verifyReason ?? handOffReason
-}
-
-/** Turn the run's outcome into the printed report and the structured result. */
-const report = (
-  args: RunOutcome & { dryRun: boolean; worktrees: WorktreeEntry[]; skipped: SkippedEntry[]; integrationRef: string },
-) => {
-  const {
-    entries,
-    selected,
-    pushed,
-    pushAborted,
-    abortedBy,
-    declined,
-    dryRun,
-    worktrees,
-    verifyFailed,
-    handOffs,
-    skipped,
-    integrationRef,
-    droppedUpToDate,
-    landedBranches,
-  } = args
-
-  const dropped = new Set(droppedUpToDate)
-
-  // What origin carries, when the push step ran: it knows which refs were in the refspec set (a
-  // branch a teammate merged meanwhile was dropped from it) and, after an aborted push, which ones
-  // landed anyway. The derivation below is the fallback for outcomes that never reached the push.
-  const pushedBranches = new Set(
-    landedBranches ??
-      (pushed
-        ? entries
-            .filter((entry) => {
-              // Having a merge sha is not the same as having been pushed: a branch
-              // verification refused was dropped from the refspec set before the
-              // push was assembled, so reporting it as pushed would be a lie about
-              // an irreversible operation.
-              return selected.includes(entry.branch) && entry.mergeSha && !verifyFailed?.has(entry.branch)
-            })
-            .map((entry) => {
-              return entry.branch
-            })
-        : []),
-  )
-
-  const results: MergeDevResultEntry[] = entries
-    .filter((entry) => {
-      return selected.includes(entry.branch)
-    })
-    .map((entry) => {
-      const wasPushable = Boolean(entry.mergeSha)
-      const failedVerify = verifyFailed?.has(entry.branch) ?? false
-      const verifyReason = verifyFailed?.get(entry.branch)
-
-      // Verification refusal outranks the push outcome: the branch never reached
-      // the push, so reporting it as `push-aborted` would name the wrong cause.
-      // Keyed on membership, not on the reason: an empty reason is falsy and would
-      // report a refused branch as `merged`.
-      const pushOutcome: ResultStatus = pushAborted && wasPushable ? 'push-aborted' : entry.status
-      // A branch someone else merged while we planned was never in the push: it is up to date on
-      // origin, by their merge and not ours — neither `merged` nor `push-aborted`.
-      const landedOutcome: ResultStatus = dropped.has(entry.branch) ? 'up-to-date' : pushOutcome
-      const status: ResultStatus = failedVerify ? 'verify-failed' : landedOutcome
-      const handOff = handOffs?.get(entry.branch)
-
-      return {
-        branch: entry.branch,
-        status,
-        mergeSha: entry.mergeSha,
-        conflictPaths: entry.conflictPaths,
-        pushed: pushedBranches.has(entry.branch),
-        reason: joinReasons(verifyReason, handOff?.reason) ?? entry.reason,
-        ...(handOff?.resolution ? { resolution: handOff.resolution } : {}),
-      }
-    })
-
-  const failed = results.filter((entry) => {
-    return !SUCCESS_STATUSES.has(entry.status)
-  })
-
-  // One structured line per branch, so a transcript can be read back mechanically
-  // rather than scraped from the human summary below.
-  for (const entry of results) {
-    const planned = entries.find((candidate) => {
-      return candidate.branch === entry.branch
-    })
-
-    logger.info({
-      branch: entry.branch,
-      status: entry.status,
-      mergeSha: entry.mergeSha,
-      conflictCount: entry.conflictPaths?.length ?? 0,
-      durationMs: planned?.durationMs,
-      pushed: entry.pushed,
-      msg: 'merge-dev branch result',
-    })
-  }
-
-  if (declined || dryRun) {
-    logger.info(declined ? '\nOperation cancelled — nothing was pushed.\n' : '\n🔍 Dry run — nothing was pushed.\n')
-  } else if (failed.length > 0) {
-    logger.info(`\n⚠️  ${failed.length} branch(es) did not merge.\n`)
-    for (const entry of failed) {
-      logger.info(nextStepLine(entry, worktrees, integrationRef))
-    }
-  } else {
-    logger.info('✅ All merges completed successfully!\n')
-  }
-
-  commandEcho.print()
-
-  // A dry run must not claim merges: `--json` is wired globally, so scripts read
-  // this payload, not only agents.
-  const reportable = dryRun || declined
-
-  return toResponse({
-    successfulMerges: reportable
-      ? 0
-      : results.filter((entry) => {
-          return SUCCESS_STATUSES.has(entry.status)
-        }).length,
-    failedMerges: reportable ? 0 : failed.length,
-    failedBranches: reportable
-      ? []
-      : failed.map((entry) => {
-          return entry.branch
-        }),
-    totalBranches: results.length,
-    dryRun,
-    atomicPush: { attempted: !dryRun && !declined, aborted: pushAborted, abortedBy },
-    results: results.map((entry) => {
-      return reportable ? { ...entry, pushed: false } : entry
-    }),
-    skipped,
-  })
 }
 
 // MCP Tool Registration

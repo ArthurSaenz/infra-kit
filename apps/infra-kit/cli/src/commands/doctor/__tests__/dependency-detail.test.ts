@@ -86,9 +86,9 @@ vi.mock('src/integrations/doppler', async (importOriginal) => {
 })
 
 // Partial for the same reason. These are readers — a TCP probe and a TLS handshake against :443.
-vi.mock('src/dev/proxy/portless-driver', async (importOriginal) => {
+vi.mock('src/integrations/portless/portless-driver', async (importOriginal) => {
   return {
-    ...(await importOriginal<typeof import('src/dev/proxy/portless-driver')>()),
+    ...(await importOriginal<typeof import('src/integrations/portless/portless-driver')>()),
     listRoutes: () => {
       return []
     },

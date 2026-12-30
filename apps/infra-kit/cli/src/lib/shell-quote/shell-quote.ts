@@ -9,8 +9,7 @@
  * as `$0`, no URL, and the rest piped into a second shell. It fails, and it fails in a way that reads
  * like the tool's fault rather than the transcription's.
  *
- * The implementation began inside `dev/proxy/portless-driver`, which needed it first and is still a
- * caller; a second copy beside the recipes would drift from it.
+ * `integrations/portless` quotes its commands with it too; a second copy beside the recipes would drift.
  */
 
 /**

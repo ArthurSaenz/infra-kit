@@ -7,14 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/lib/git-utils'
 
-import {
-  getInfraKitConfig,
-  getInfraKitConfigPaths,
-  infraKitConfigSchema,
-  resetInfraKitConfigCache,
-  vendorSourceSchema,
-  vendorTargetSchema,
-} from '../infra-kit-config'
+import { infraKitConfigSchema, vendorSourceSchema, vendorTargetSchema } from '../config-schema'
+import { getInfraKitConfig, getInfraKitConfigPaths, resetInfraKitConfigCache } from '../infra-kit-config'
 
 vi.mock('src/lib/git-utils', () => {
   return {

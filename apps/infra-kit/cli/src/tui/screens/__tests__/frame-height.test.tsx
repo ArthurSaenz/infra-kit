@@ -56,11 +56,19 @@ class FakeTty extends EventEmitter {
 /** A TTY-shaped stdin that supports raw mode, so Ink takes its interactive path and `useInput` binds. */
 class FakeStdin extends EventEmitter {
   isTTY = true
+  private queued: string[] = []
+
+  /** Deliver one key the way a tty does: Ink drains `read()` on `'readable'` and never listens to `'data'`. */
+  press(key: string): void {
+    this.queued.push(key)
+    this.emit('readable')
+  }
+
   setRawMode(): void {}
   resume(): void {}
   pause(): void {}
-  read(): null {
-    return null
+  read(): string | null {
+    return this.queued.shift() ?? null
   }
 
   setEncoding(): void {}
@@ -93,7 +101,7 @@ const tallestFrame = (writes: string[]): number => {
  * the overflow clear is gated on `hadPreviousFrame`, so a cold first frame never trips it and a
  * single-render test would be a false green), then report what Ink wrote.
  */
-const drawAt = async (element: ReactElement, columns: number, rows: number) => {
+const drawAt = async (element: ReactElement, columns: number, rows: number, keystroke = 'e') => {
   const stdout = new FakeTty(columns, rows)
   const stdin = new FakeStdin()
 
@@ -104,13 +112,18 @@ const drawAt = async (element: ReactElement, columns: number, rows: number) => {
     patchConsole: false,
   })
 
-  // A printable key: filters nothing (every fixture row contains an 'e'), but forces a re-render.
-  stdin.emit('data', 'e')
+  const settle = () => {
+    // Ink throttles frame writes (32ms); wait past it so the frame is committed.
+    return new Promise((resolve) => {
+      return setTimeout(resolve, 80)
+    })
+  }
 
-  // Ink throttles frame writes (32ms); wait past it so the second frame is committed.
-  await new Promise((resolve) => {
-    return setTimeout(resolve, 80)
-  })
+  // `useInput` subscribes in an effect, so a key pressed before the first frame settles is lost.
+  await settle()
+  // By default a printable key: filters nothing (every fixture row contains an 'e'), but forces a re-render.
+  stdin.press(keystroke)
+  await settle()
 
   instance.unmount()
   await instance.waitUntilExit()
@@ -119,6 +132,8 @@ const drawAt = async (element: ReactElement, columns: number, rows: number) => {
 
   return {
     tallest: tallestFrame(stdout.writes),
+    /** Everything Ink wrote, escapes stripped. */
+    text: stdout.writes.join('').replace(ANSI, ''),
     /** `ESC[2J` — Ink erasing the whole viewport. Only ever emitted when a frame overflows. */
     clearedScreen: written.includes(`${ESC}[2J`),
     /** `ESC[3J` — erase scrollback. `safe-stderr` strips it in production; it must never be needed. */
@@ -245,5 +260,49 @@ describe('every Ink frame stays shorter than the viewport', () => {
       expect(result.clearedScreen).toBe(false)
       expect(result.erasedScrollback).toBe(false)
     })
+  })
+})
+
+/** Rows of the last frame Ink drew, from the prompt line down. */
+const lastFrameRows = (text: string): string[] => {
+  return text.slice(text.lastIndexOf('❯')).split('\n')
+}
+
+describe('the list uses exactly the rows its chrome leaves', () => {
+  it('commandPalette at 80x8 budgets no row for the group headers it does not draw', async () => {
+    const { text } = await drawAt(<CommandPalette items={paletteItems()} onSelect={noop} onCancel={noop} />, 80, 8)
+
+    const commands = lastFrameRows(text).filter((row) => {
+      return /^(?:› | {2})[a-z]/.test(row)
+    })
+
+    // 8 rows minus the 4 of the compact chrome.
+    expect(commands).toHaveLength(4)
+  })
+
+  it.each([
+    { rows: 24, visible: 17 }, // full chrome (6) plus the hint
+    { rows: 8, visible: 3 }, // compact chrome (4) plus the hint
+  ])('branchMultiPicker at 80x$rows keeps a row for the "select at least one" hint', async ({ rows, visible }) => {
+    // Enter with nothing selected is what brings the hint up.
+    const { text, tallest, clearedScreen } = await drawAt(
+      <BranchMultiPicker items={branchItems(30)} onSubmit={noop} onCancel={noop} />,
+      80,
+      rows,
+      '\r',
+    )
+
+    const frame = lastFrameRows(text)
+
+    expect(frame.join('\n')).toContain('select at least one')
+
+    expect(
+      frame.filter((row) => {
+        return row.includes('[ ] ')
+      }),
+    ).toHaveLength(visible)
+
+    expect(tallest).toBeLessThan(rows)
+    expect(clearedScreen).toBe(false)
   })
 })

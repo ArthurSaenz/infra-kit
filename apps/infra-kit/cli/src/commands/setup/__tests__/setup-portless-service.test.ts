@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setup } from 'src/commands/setup'
 import type { PortlessServiceDeps } from 'src/commands/setup'
+import { InitStepError, initCore } from 'src/commands/setup/init'
+import type { InitEntry, InitStepSink } from 'src/commands/setup/init'
+import type { EnsurePortlessLinkDeps, PortlessNodeSidecar, ServiceTargetDeps } from 'src/integrations/portless'
 import {
   expectRenameOnly,
   fakeLinkFs,
@@ -11,17 +14,12 @@ import {
   fileEntry,
   mutatingCalls,
   sidecarFor,
-} from 'src/dev/proxy/__tests__/portless-link-fixtures'
-import type { FakeNodeFs, LinkEntry, NodeEntry } from 'src/dev/proxy/__tests__/portless-link-fixtures'
-import { launchdPlist, systemdUnit } from 'src/dev/proxy/__tests__/service-fixtures'
-import type { EnsurePortlessLinkDeps } from 'src/dev/proxy/portless-link'
-import type { PortlessNodeSidecar } from 'src/dev/proxy/portless-node'
-import type { ServiceTargetDeps } from 'src/dev/proxy/portless-service-target'
+} from 'src/integrations/portless/__tests__/portless-link-fixtures'
+import type { FakeNodeFs, LinkEntry, NodeEntry } from 'src/integrations/portless/__tests__/portless-link-fixtures'
+import { launchdPlist, systemdUnit } from 'src/integrations/portless/__tests__/service-fixtures'
 import { runRecipe } from 'src/lib/dependency-install'
 import type { InstallOutcome } from 'src/lib/dependency-install'
 import type { ProbeDeps } from 'src/lib/dependency-probe'
-import { InitStepError, initCore } from 'src/lib/init'
-import type { InitEntry, InitStepSink } from 'src/lib/init'
 
 import { captureStderr, stderrLines } from './setup-stderr'
 
@@ -39,8 +37,8 @@ import { captureStderr, stderrLines } from './setup-stderr'
  * suite is about the THIRD step `setup` runs, not about the other two.
  */
 
-vi.mock('src/lib/init', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/init')>()
+vi.mock('src/commands/setup/init', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/commands/setup/init')>()
 
   return { ...actual, initCore: vi.fn() }
 })
