@@ -8,8 +8,21 @@ export interface FakeCommandResult {
   throws?: unknown
 }
 
-/** Given the fully interpolated command line, decide what it answers. */
-export type CommandResponder = (command: string) => FakeCommandResult
+/** The `$({ … })` options of one call; empty for a bare `` $`…` ``. */
+export interface FakeCommandOptions {
+  cwd?: string
+  quiet?: boolean
+  nothrow?: boolean
+  [option: string]: unknown
+}
+
+/** Given the fully interpolated command line and the call's options, decide what it answers. */
+export type CommandResponder = (command: string, options: FakeCommandOptions) => FakeCommandResult
+
+/** zx joins an array value with spaces, one argument per element; `String(value)` would give commas. */
+const interpolate = (value: unknown): string => {
+  return Array.isArray(value) ? value.join(' ') : String(value)
+}
 
 /**
  * A `vi.mock('zx')` factory body whose `$` honours `nothrow` and the `$({ … })` options form.
@@ -31,33 +44,31 @@ export type CommandResponder = (command: string) => FakeCommandResult
  * })
  */
 export const zxCommandMock = (respond: CommandResponder) => {
-  const run = (strings: TemplateStringsArray, values: unknown[], nothrow: boolean) => {
+  const run = (strings: TemplateStringsArray, values: unknown[], options: FakeCommandOptions) => {
     const command = strings
       .reduce((acc, part, index) => {
-        return acc + part + (index < values.length ? String(values[index]) : '')
+        return acc + part + (index < values.length ? interpolate(values[index]) : '')
       }, '')
       .trim()
 
-    const result = respond(command)
+    const result = respond(command, options)
 
     if (result.throws !== undefined) return Promise.reject(result.throws)
 
     const exitCode = result.exitCode ?? 0
 
-    if (exitCode !== 0 && !nothrow) return Promise.reject(new Error(`command exited ${exitCode}: ${command}`))
+    if (exitCode !== 0 && !options.nothrow) return Promise.reject(new Error(`command exited ${exitCode}: ${command}`))
 
     return Promise.resolve({ stdout: result.stdout ?? '', stderr: result.stderr ?? '', exitCode })
   }
 
   return vi.fn((first: TemplateStringsArray | Record<string, unknown>, ...values: unknown[]) => {
     if (!Array.isArray(first)) {
-      const nothrow = Boolean((first as { nothrow?: boolean }).nothrow)
-
       return (strings: TemplateStringsArray, ...innerValues: unknown[]) => {
-        return run(strings, innerValues, nothrow)
+        return run(strings, innerValues, first as FakeCommandOptions)
       }
     }
 
-    return run(first as TemplateStringsArray, values, false)
+    return run(first as TemplateStringsArray, values, {})
   })
 }

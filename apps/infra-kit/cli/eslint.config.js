@@ -2,6 +2,8 @@ import ikPlugin from '@slip-stream-kit/eslint-plugin'
 
 import config from '@wl/eslint-config'
 
+import { LOCAL_PROCESS_FILES, PENDING_ADAPTER_FILES } from './scripts/service-boundary.js'
+
 /**
  * No-React boundary: the entry/command code must never STATICALLY import the
  * Ink TUI (or ink/react). The TUI is reached only via dynamic `await import()`
@@ -204,6 +206,34 @@ const noImportCycles = {
   },
 }
 
+const SPAWN_MESSAGE =
+  'Call an external service through its adapter in src/integrations/<service>. A local process that is not a service call needs an entry in scripts/service-boundary.js.'
+
+/**
+ * Only `src/integrations` runs external services, so nothing else imports a spawn primitive.
+ *
+ * It uses the typescript-eslint twin of `no-restricted-imports`: a second object that set the core rule
+ * would REPLACE the ink/react and zx `question` bans above. The twin also allows type-only imports.
+ * `service-ownership.test.ts` covers what an import ban cannot see.
+ */
+const serviceBoundary = {
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['src/integrations/**', '**/__tests__/**', ...Object.keys(LOCAL_PROCESS_FILES), ...PENDING_ADAPTER_FILES],
+  rules: {
+    'ts/no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          { name: 'zx', importNames: ['$'], message: SPAWN_MESSAGE, allowTypeImports: true },
+          ...['zx/core', 'zx/globals', 'node:child_process', 'child_process'].map((name) => {
+            return { name, message: SPAWN_MESSAGE, allowTypeImports: true }
+          }),
+        ],
+      },
+    ],
+  },
+}
+
 // `config()` returns a Promise resolving to the flat-config array; ESLint awaits
 // the default export, so resolve it and append our local boundary rules.
 /**
@@ -254,6 +284,7 @@ export default config().then((base) => {
     enableMaxJsdocSummaryLines,
     layerBoundary,
     noImportCycles,
+    serviceBoundary,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
     nodeOwnedIsNames,

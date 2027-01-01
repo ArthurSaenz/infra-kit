@@ -1,0 +1,275 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { LOCAL_PROCESS_FILES, PENDING_ADAPTER_FILES } from '../../../scripts/service-boundary.js'
+import {
+  BINARY_OWNERS,
+  fetchCallers,
+  forbiddenDynamicImports,
+  foreignLiteralArgv,
+  foreignTaggedCalls,
+  importersOf,
+  nodeHttpImporters,
+  staticImports,
+  unlistedAdapterBinaries,
+} from './service-scan'
+import type { SourceFile } from './service-scan'
+
+/**
+ * One owner per external service: only `src/integrations/<service>` runs its binary. ESLint bans the spawn
+ * imports elsewhere; this test covers what an import ban cannot see. Every list is compared by equality, so
+ * a new offender and a stale entry both fail.
+ */
+const SRC = resolve(import.meta.dirname, '../..')
+
+const files: SourceFile[] = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+  .map((path) => {
+    return path.split(sep).join('/')
+  })
+  .filter((path) => {
+    return /\.tsx?$/.test(path) && !/(?:^|\/)(?:__tests__|__fixtures__|node_modules)\//.test(path)
+  })
+  .sort()
+  .map((path) => {
+    return { path, text: readFileSync(join(SRC, path), 'utf8') }
+  })
+
+const pending = new Set(
+  PENDING_ADAPTER_FILES.map((path) => {
+    return path.replace(/^src\//, '')
+  }),
+)
+
+/** Findings of the form `<path> <what>` or `<path>`, without the files that still wait for their adapter. */
+const settled = (findings: string[]): string[] => {
+  return findings.filter((finding) => {
+    return !pending.has(finding.split(' ')[0] as string)
+  })
+}
+
+const spawnPrimitivesOf = ({ text }: SourceFile): string[] => {
+  return staticImports(text).flatMap(({ isTypeOnly, names, from }) => {
+    if (isTypeOnly) return []
+    if (from === 'zx' && names.includes('$')) return ['$']
+
+    return from === 'node:child_process' ? [from] : []
+  })
+}
+
+/**
+ * Functions that run a command they get as data, so no scan of their callers sees the binary. `home` holds
+ * the function; the importers are the only ones allowed.
+ */
+const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
+  {
+    name: 'runGit',
+    home: 'lib/vendor/sync/',
+    importers: ['commands/vendor-sync/source-preflight.ts'],
+  },
+  {
+    name: 'runOrca',
+    home: 'integrations/orca/',
+    importers: ['commands/worktrees-remove/remove-self.ts', 'dev/orca-dev.ts'],
+  },
+  {
+    name: 'quietShell',
+    home: 'lib/quiet-shell/',
+    importers: ['commands/doctor/checks/command.ts', 'lib/dependency-probe/default-probe-deps.ts'],
+  },
+  {
+    name: 'checkCommand',
+    home: 'commands/doctor/checks/command.ts',
+    importers: ['commands/doctor/checks/claude-plugin.ts', 'commands/doctor/doctor.ts'],
+  },
+  {
+    name: 'spawnForwardingSignals',
+    home: 'lib/spawn-forwarding-signals/',
+    importers: [
+      'commands/e2e/e2e.ts',
+      'commands/e2e/playwright-browsers.ts',
+      'commands/heavy/heavy.ts',
+      'commands/invoke/run-handler.ts',
+    ],
+  },
+  {
+    name: 'defaultToolkitDeps',
+    home: 'lib/deploy-toolkit/',
+    importers: ['commands/deploy-run/deploy-run.ts'],
+  },
+  {
+    name: 'defaultIkHookProbeDeps',
+    home: 'lib/claude-hooks/',
+    importers: ['commands/audit/claude-hooks-check.ts', 'commands/doctor/checks/claude-hooks.ts'],
+  },
+  {
+    name: 'runRecipe',
+    home: 'lib/dependency-install/',
+    importers: ['commands/setup/converge.ts'],
+  },
+  {
+    name: 'launchScript',
+    home: 'dev/launch-script.ts',
+    importers: ['dev/dev-server.ts'],
+  },
+  {
+    name: 'runCommand',
+    home: 'lib/run-command/',
+    importers: ['integrations/launchd/launchctl.ts', 'lib/machine/daemon-deps.ts', 'lib/machine/identity.ts'],
+  },
+]
+
+describe('each service binary runs in its adapter only', () => {
+  it('sweeps a non-trivial tree', () => {
+    expect(files.length).toBeGreaterThan(300)
+  })
+
+  it('has no tagged call outside the owner', () => {
+    // The PR adapter still cuts branches itself; those git calls move to `integrations/git`.
+    expect(settled(foreignTaggedCalls(files))).toEqual(['integrations/gh/gh-release-prs/gh-release-prs.ts git'])
+  })
+
+  it('has no literal argv outside the owner, except the hook bin and the deploy toolchain', () => {
+    expect(settled(foreignLiteralArgv(files))).toEqual([
+      'lib/claude-hooks/lanes/subagent-qa/gate.ts git',
+      'lib/deploy-toolkit/deploy-toolkit.ts aws',
+      'lib/deploy-toolkit/web-function-deploy.ts aws',
+      'lib/deploy-toolkit/web-function-deploy.ts git',
+      'lib/deploy-toolkit/web-function-probe.ts aws',
+    ])
+  })
+
+  it('has an owner row for every binary an adapter runs', () => {
+    expect(unlistedAdapterBinaries(files)).toEqual([])
+  })
+
+  // Positive control: a pattern that matches nothing would make the checks above vacuous.
+  it.each(['doppler', 'gh', 'git', 'orca'])('sees the real `%s` calls in the owner', (binary) => {
+    const owned = files.filter(({ path }) => {
+      return path.startsWith(BINARY_OWNERS[binary] as string)
+    })
+
+    const moved = owned.map(({ path, text }) => {
+      return { path: `elsewhere/${path}`, text }
+    })
+
+    expect(
+      foreignTaggedCalls(moved).some((finding) => {
+        return finding.endsWith(` ${binary}`)
+      }),
+    ).toBe(true)
+  })
+})
+
+describe('raw doors are open to the pinned callers only', () => {
+  it.each(RAW_DOORS)('$name', ({ name, home, importers }) => {
+    expect(importersOf(name, home, files)).toEqual(importers)
+  })
+})
+
+describe('other ways around an adapter', () => {
+  it('has no dynamic import of a spawn primitive or of an adapter leaf', () => {
+    expect(settled(forbiddenDynamicImports(files))).toEqual([
+      'dev/dev-wizard-run.ts src/integrations/doppler/secrets-download',
+    ])
+  })
+
+  it('calls fetch in the adapters and the local health probe only', () => {
+    const outside = fetchCallers(files).filter((path) => {
+      return !path.startsWith('integrations/')
+    })
+
+    expect(outside).toEqual([
+      'dev/health-probe.ts',
+      'lib/deploy-shadow/doppler-request.ts',
+      'lib/update-check/registry.ts',
+    ])
+  })
+
+  it('opens http and https only for local servers and the machine daemon', () => {
+    const outside = (module: 'http' | 'https') => {
+      return nodeHttpImporters(module, files).filter((path) => {
+        return !path.startsWith('integrations/')
+      })
+    }
+
+    expect(outside('http')).toEqual(['dev/atlas/atlas-server.ts', 'dev/forward-request.ts', 'lib/machine/health.ts'])
+    expect(outside('https')).toEqual(['lib/machine/http-server.ts'])
+  })
+})
+
+describe('the exempt lists match the source', () => {
+  it.each(Object.entries(LOCAL_PROCESS_FILES))('%s imports exactly %s', (path, primitive) => {
+    const file = files.find((entry) => {
+      return `src/${entry.path}` === path
+    })
+
+    expect(file && spawnPrimitivesOf(file)).toEqual([primitive])
+  })
+
+  it.each(PENDING_ADAPTER_FILES)('%s still waits for its adapter', (path) => {
+    const file = files.find((entry) => {
+      return `src/${entry.path}` === path
+    })
+
+    expect(file && spawnPrimitivesOf(file)).not.toEqual([])
+    expect(file).toBeDefined()
+  })
+})
+
+describe('the scanner reports each forbidden form', () => {
+  const at = (path: string, text: string): SourceFile[] => {
+    return [{ path, text }]
+  }
+
+  it.each([
+    ['a bare tag', '$`git status`'],
+    ['a configured tag', '$({ quiet: true })`git status`'],
+    ['a helper that returns a shell', 'quietShell()`git status`'],
+  ])('%s', (_name, text) => {
+    expect(foreignTaggedCalls(at('commands/x/x.ts', text))).toEqual(['commands/x/x.ts git'])
+  })
+
+  it.each(["spawn('gh', ['pr'])", "capture('gh', ['pr'])", "execFileSync('gh')"])('literal argv: %s', (text) => {
+    expect(foreignLiteralArgv(at('commands/x/x.ts', text))).toEqual(['commands/x/x.ts gh'])
+  })
+
+  it.each([
+    'zx',
+    'zx/core',
+    'node:child_process',
+    'child_process',
+    'src/integrations/gh/pr-status',
+    '../../integrations/gh/pr-status',
+  ])('dynamic import of %s', (specifier) => {
+    expect(forbiddenDynamicImports(at('commands/x/x.ts', `await import('${specifier}')`))).toEqual([
+      `commands/x/x.ts ${specifier}`,
+    ])
+  })
+
+  it('allows a dynamic import of an adapter index', () => {
+    expect(forbiddenDynamicImports(at('commands/x/x.ts', "await import('src/integrations/gh')"))).toEqual([])
+  })
+
+  it('a binary without an owner row inside the adapter layer', () => {
+    expect(unlistedAdapterBinaries(at('integrations/new/run.ts', '$`newtool list`'))).toEqual([
+      'integrations/new/run.ts newtool',
+    ])
+  })
+
+  it.each(RAW_DOORS)('a new importer of $name', ({ name, home }) => {
+    expect(importersOf(name, home, at('commands/x/x.ts', `import { a, ${name} } from 'y'`))).toEqual([
+      'commands/x/x.ts',
+    ])
+
+    expect(importersOf(name, home, at('commands/x/x.ts', `import { type ${name} } from 'y'`))).toEqual([])
+  })
+
+  it('a new importer of node:http and a new fetch', () => {
+    expect(nodeHttpImporters('http', at('commands/x/x.ts', "import http from 'node:http'"))).toEqual([
+      'commands/x/x.ts',
+    ])
+
+    expect(fetchCallers(at('commands/x/x.ts', 'await fetch(url)'))).toEqual(['commands/x/x.ts'])
+  })
+})

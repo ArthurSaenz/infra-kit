@@ -141,3 +141,59 @@ describe('eslint import-cycle ban', () => {
     COLD_CONFIG_LOAD_BUDGET_MS,
   )
 })
+
+describe('eslint service boundary', () => {
+  const COMMAND = 'src/commands/release-create/a-new-file.ts'
+  const ADAPTER = 'src/integrations/gh/a-new-file.ts'
+
+  /** The `ts/no-restricted-imports` findings for `code` as if it were the file at `file`. */
+  const findings = async (file: string, code: string): Promise<number> => {
+    const [result] = await eslint.lintText(code, { filePath: path.join(PROJECT, file) })
+
+    return (result?.messages ?? []).filter((message) => {
+      return message.ruleId === 'ts/no-restricted-imports' && message.severity === 2
+    }).length
+  }
+
+  it(
+    'composes with the no-React boundary on a command file',
+    async () => {
+      const file = 'src/commands/release-create/release-create.ts'
+      const config = await eslint.calculateConfigForFile(path.join(PROJECT, file))
+      const { names, groups } = await restrictedFor(file)
+
+      expect(config?.rules?.['ts/no-restricted-imports']?.[0]).toBe(2)
+      expect(names).toEqual(expect.arrayContaining(['ink', 'react', 'zx']))
+      expect(groups).toContain('src/tui')
+    },
+    COLD_CONFIG_LOAD_BUDGET_MS,
+  )
+
+  it.each([
+    "import { $ } from 'zx'\n\nvoid $\n",
+    "import * as zx from 'zx'\n\nvoid zx\n",
+    "import 'zx/globals'\n",
+    "import { $ } from 'zx/core'\n\nvoid $\n",
+    "import { spawn } from 'node:child_process'\n\nvoid spawn\n",
+    "import { spawn } from 'child_process'\n\nvoid spawn\n",
+  ])(
+    'bans %j in a command and allows it in an adapter',
+    async (code) => {
+      expect(await findings(COMMAND, code)).toBeGreaterThan(0)
+      expect(await findings(ADAPTER, code)).toBe(0)
+    },
+    COLD_CONFIG_LOAD_BUDGET_MS,
+  )
+
+  it.each([
+    "import { cd } from 'zx'\n\nvoid cd\n",
+    "import type { ChildProcess } from 'node:child_process'\n\nexport type Child = ChildProcess\n",
+    "import { getReleasePRs } from 'src/integrations/gh'\n\nvoid getReleasePRs\n",
+  ])(
+    'allows %j in a command',
+    async (code) => {
+      expect(await findings(COMMAND, code)).toBe(0)
+    },
+    COLD_CONFIG_LOAD_BUDGET_MS,
+  )
+})

@@ -1,0 +1,183 @@
+/**
+ * Finds calls to external services by reading source text. ESLint (`serviceBoundary` in `eslint.config.js`)
+ * decides who may import a spawn primitive; this scan covers what an import ban cannot see: which binary a
+ * file runs, argv passed as data, dynamic imports and HTTP.
+ *
+ * It stops accidents, not intent: a binary name built at runtime is not seen.
+ */
+export interface SourceFile {
+  /** Relative to `src/`, with `/` separators. */
+  path: string
+  text: string
+}
+
+/** Each service binary and the one folder that may run it. */
+export const BINARY_OWNERS: Record<string, string> = {
+  aws: 'integrations/aws/',
+  claude: 'integrations/claude/',
+  doppler: 'integrations/doppler/',
+  gh: 'integrations/gh/',
+  git: 'integrations/git/',
+  github: 'integrations/github-desktop/',
+  launchctl: 'integrations/launchd/',
+  orca: 'integrations/orca/',
+  pnpm: 'integrations/pnpm/',
+}
+
+/** Plain shell tools an adapter may run beside its own binary. */
+export const SHELL_TOOLS = ['mkdir', 'sleep']
+
+// `$`, an identifier or a closing paren, then a backtick and the binary. A space or a backtick ends the name.
+const TAGGED_CALL = /(?:\$|\b[a-z_]\w*|\))`([a-z][\w-]*)(?=[ `])/gi
+const LITERAL_ARGV = /\b(?:spawn|exec|nodeSpawn|run|capture)\w*\(\s*['"]([\w-]+)['"]/g
+const DYNAMIC_IMPORT = /import\(\s*['"]([^'"]+)['"]/g
+const STATIC_IMPORT = /^(?:import|export) ([\w\s{},*$]*)\bfrom ['"]([^'"]+)['"]/gm
+
+const unique = (values: string[]): string[] => {
+  return [...new Set(values)].sort()
+}
+
+const captures = (text: string, pattern: RegExp): string[] => {
+  return [...text.matchAll(pattern)].map((match) => {
+    return match[1] as string
+  })
+}
+
+interface StaticImport {
+  isTypeOnly: boolean
+  /** Runtime names only: `type X` inside the braces is left out. */
+  names: string[]
+  from: string
+}
+
+export const staticImports = (text: string): StaticImport[] => {
+  return [...text.matchAll(STATIC_IMPORT)].map((match) => {
+    const clause = match[1] as string
+
+    const names = clause
+      .replaceAll(/[{}]/g, ',')
+      .split(',')
+      .map((name) => {
+        return name.trim()
+      })
+      .filter((name) => {
+        return name !== '' && !name.startsWith('type ')
+      })
+      .map((name) => {
+        return name.split(' as ')[0] as string
+      })
+
+    return { isTypeOnly: clause.startsWith('type '), names, from: match[2] as string }
+  })
+}
+
+const runsElsewhere = (path: string, binary: string): boolean => {
+  const owner = BINARY_OWNERS[binary]
+
+  return owner !== undefined && !path.startsWith(owner)
+}
+
+/** `<path> <binary>` for each service binary run outside its owner through a tagged template. */
+export const foreignTaggedCalls = (files: SourceFile[]): string[] => {
+  return unique(
+    files.flatMap(({ path, text }) => {
+      return captures(text, TAGGED_CALL)
+        .filter((binary) => {
+          return runsElsewhere(path, binary)
+        })
+        .map((binary) => {
+          return `${path} ${binary}`
+        })
+    }),
+  )
+}
+
+/** The same for a literal first argument. `pnpm` is left out: `dev` runs turbo through it. */
+export const foreignLiteralArgv = (files: SourceFile[]): string[] => {
+  return unique(
+    files.flatMap(({ path, text }) => {
+      return captures(text, LITERAL_ARGV)
+        .filter((binary) => {
+          return binary !== 'pnpm' && runsElsewhere(path, binary)
+        })
+        .map((binary) => {
+          return `${path} ${binary}`
+        })
+    }),
+  )
+}
+
+/** A binary an adapter runs that has no owner row, so a new service cannot join unseen. */
+export const unlistedAdapterBinaries = (files: SourceFile[]): string[] => {
+  return unique(
+    files
+      .filter(({ path }) => {
+        return path.startsWith('integrations/')
+      })
+      .flatMap(({ path, text }) => {
+        return captures(text, TAGGED_CALL)
+          .filter((binary) => {
+            return !(binary in BINARY_OWNERS) && !SHELL_TOOLS.includes(binary)
+          })
+          .map((binary) => {
+            return `${path} ${binary}`
+          })
+      }),
+  )
+}
+
+/** Files outside `home` that import `name` at runtime. */
+export const importersOf = (name: string, home: string, files: SourceFile[]): string[] => {
+  return files
+    .filter(({ path, text }) => {
+      if (path.startsWith(home)) return false
+
+      return staticImports(text).some((entry) => {
+        return !entry.isTypeOnly && entry.names.includes(name)
+      })
+    })
+    .map(({ path }) => {
+      return path
+    })
+}
+
+const reachesPastAdapter = (specifier: string): boolean => {
+  return (
+    /^zx(?:\/|$)/.test(specifier) ||
+    /^(?:node:)?child_process$/.test(specifier) ||
+    /integrations\/[^/]+\/./.test(specifier)
+  )
+}
+
+/** `<path> <specifier>` for a dynamic import that reaches a spawn primitive or past an adapter's index. */
+export const forbiddenDynamicImports = (files: SourceFile[]): string[] => {
+  return files.flatMap(({ path, text }) => {
+    return captures(text, DYNAMIC_IMPORT)
+      .filter(reachesPastAdapter)
+      .map((specifier) => {
+        return `${path} ${specifier}`
+      })
+  })
+}
+
+export const fetchCallers = (files: SourceFile[]): string[] => {
+  return files
+    .filter(({ text }) => {
+      return /\bfetch\(|= fetch\b/.test(text)
+    })
+    .map(({ path }) => {
+      return path
+    })
+}
+
+export const nodeHttpImporters = (module: 'http' | 'https', files: SourceFile[]): string[] => {
+  return files
+    .filter(({ text }) => {
+      return staticImports(text).some(({ isTypeOnly, from }) => {
+        return !isTypeOnly && (from === `node:${module}` || from === module)
+      })
+    })
+    .map(({ path }) => {
+      return path
+    })
+}
