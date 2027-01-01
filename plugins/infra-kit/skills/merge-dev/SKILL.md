@@ -98,8 +98,8 @@ only for the same tree and the same command, so changing it re-runs the whole su
    `{"status": "error", "message"}` (no `results`) is an unexpected failure: relay `message` and stop.
    Non-JSON stdout, or exit 1 with no JSON (an older CLI), is a crash: stop and show stderr.
 
-An `origin-moved` row (someone pushed to, rewound or deleted the branch during verify): run section 2
-once more for it with `--versions`, unless `reason` says it was deleted. Nothing else here is retried.
+An `origin-moved` row (someone changed the branch during verify): run section 2 once more for it with
+`--versions`, unless `reason` says it was deleted. Report a `held` row. Nothing else here is retried.
 
 `hook-failed`, `error`, a clean `push-aborted`, and a `verify-failed` row **without** a `resolution` (a
 fast-forward — dev itself fails verify — or a hand-off that could not be built, its cause after
@@ -191,7 +191,7 @@ exits 2 with a clean preview or a `blocked` row. Act on the code:
   scope and preview again. When the fix needs a file outside the scope, stop this branch and report it
   as blocked with the failing output and the manual fallback (section 9).
 - `out-of-scope-edit`: revert the named paths by hand (edit the file back; no git command), except
-  `pnpm-lock.yaml`, which the CLI already rebuilt. Preview again.
+  `pnpm-lock.yaml`, which the CLI already rebuilt or put back. Preview again.
 - `tree-changed` on `pnpm-lock.yaml` saying **the registry moved**: the CLI already rebuilt it —
   preview again.
 - `verify-mutated-tree`, `parents-mismatch`, any other `tree-changed`, `git-too-old`: stop this

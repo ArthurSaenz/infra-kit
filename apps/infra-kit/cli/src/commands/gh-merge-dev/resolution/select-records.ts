@@ -1,11 +1,39 @@
 import { OperationError } from 'src/lib/errors/operation-error'
 import type { MergeDevHold, ResolutionRecord } from 'src/lib/merge-dev-records'
-import { listRecords } from 'src/lib/merge-dev-records'
+import { listRecords, readRecord, recordPath } from 'src/lib/merge-dev-records'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems } from 'src/lib/release-utils'
 
 import { heldError } from '../holds'
+
+/** The resolution of one named branch. Reads only its own file, so a broken one stops no other branch. */
+const selectNamed = async (cwd: string, token: string, holds: MergeDevHold[]): Promise<ResolutionRecord> => {
+  const branch = formatBranchName(parseReleaseRef(token))
+
+  const hold = holds.find((candidate) => {
+    return candidate.branch === branch
+  })
+
+  if (hold) throw heldError(hold, `continue the resolution for "${token}"`)
+
+  const record = await readRecord(await recordPath(cwd, branch))
+
+  if (record) return record
+
+  const available = (await listRecords(cwd)).map((candidate) => {
+    return candidate.branch
+  })
+
+  throw new OperationError(undefined, {
+    operation: `select the resolution for "${token}"`,
+    stderrExcerpt: `${branch} has no resolution in progress`,
+    remediation:
+      available.length > 0
+        ? `pass one of: ${available.join(', ')}`
+        : 'start one with release merge-dev --keep-conflicts',
+  })
+}
 
 /**
  * The resolutions a `--continue`/`--abort` run acts on: named by `--versions`, every one under
@@ -22,11 +50,6 @@ export const selectRecords = async (args: {
   allowHeld?: boolean
 }): Promise<ResolutionRecord[]> => {
   const { cwd, versions, all, holds, allowHeld = false } = args
-  const records = await listRecords(cwd)
-
-  const available = records.map((record) => {
-    return record.branch
-  })
 
   if (versions !== undefined) {
     const tokens = (Array.isArray(versions) ? versions : versions.split(','))
@@ -37,33 +60,14 @@ export const selectRecords = async (args: {
         return token.length > 0
       })
 
-    return tokens.map((token) => {
-      const branch = formatBranchName(parseReleaseRef(token))
-
-      const hold = holds.find((candidate) => {
-        return candidate.branch === branch
-      })
-
-      if (hold && !allowHeld) throw heldError(hold, `continue the resolution for "${token}"`)
-
-      const record = records.find((candidate) => {
-        return candidate.branch === branch
-      })
-
-      if (!record) {
-        throw new OperationError(undefined, {
-          operation: `select the resolution for "${token}"`,
-          stderrExcerpt: `${branch} has no resolution in progress`,
-          remediation:
-            available.length > 0
-              ? `pass one of: ${available.join(', ')}`
-              : 'start one with release merge-dev --keep-conflicts',
-        })
-      }
-
-      return record
-    })
+    return Promise.all(
+      tokens.map((token) => {
+        return selectNamed(cwd, token, allowHeld ? [] : holds)
+      }),
+    )
   }
+
+  const records = await listRecords(cwd)
 
   const free = records.filter((record) => {
     return !holds.some((hold) => {

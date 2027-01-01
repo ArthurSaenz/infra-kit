@@ -20,7 +20,7 @@ import {
   worktreeSideChanges,
   writeTree,
 } from './git-probes'
-import { git, lines, revParseQuiet } from './git-text'
+import { git, lines, revParseQuiet, succeeds } from './git-text'
 import { lockfileRebuilt, markerBase, outOfScopeDetail, scopeOf } from './record-logic'
 import type { Blocked, BlockedCode, ContinuePlanRow, VerifyResult } from './types'
 import { runVerify, verifyCommand, withoutInstall } from './verify'
@@ -214,6 +214,13 @@ const hasVerifiedRebuild = async (wt: string, record: ResolutionRecord): Promise
   return (await writeTree(wt)) === record.verified.treeSha
 }
 
+/** Put back git's own merge of a lockfile the CLI does not rebuild; `false` when there was none. */
+// Not left to the resolver, who may not run a mutating git command and cannot retype a lockfile: a
+// stray `pnpm install` would block every preview after it.
+const restoreLockfile = async (wt: string, record: ResolutionRecord): Promise<boolean> => {
+  return succeeds(git(wt, ['restore', `--source=${record.autoMergeTree}`, '--staged', '--worktree', '--', LOCKFILE]))
+}
+
 /** Steps 2–5: stage the resolver's edits and prove the index is resolved, in scope and marker-free. */
 const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Blocked | null> => {
   const wt = record.worktreePath
@@ -237,7 +244,10 @@ const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Bloc
   const violations = await scopeViolations(wt, record)
 
   if (violations.length > 0) {
-    return { code: 'out-of-scope-edit', detail: outOfScopeDetail(record), paths: violations }
+    const restored = violations.includes(LOCKFILE) && (await restoreLockfile(wt, record))
+    const detail = outOfScopeDetail(record) + (restored ? `; ${LOCKFILE} has been put back — preview again` : '')
+
+    return { code: 'out-of-scope-edit', detail, paths: violations }
   }
 
   const stillUnmerged = (await unmergedPaths(wt)).filter((file) => {

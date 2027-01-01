@@ -191,8 +191,11 @@ const handOffOne = async (
   try {
     await git(cwd, ['worktree', 'prune'])
     await fs.mkdir(path.dirname(worktreePath), { recursive: true })
-    await git(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
+    // Claims the path: it fails when anything is there, and git accepts an empty directory. Claimed
+    // before the checkout, which can take long enough for the run to be killed in the middle of it.
+    await fs.mkdir(worktreePath)
     hasOwnWorktree = true
+    await git(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
 
     const message = mergeMessage(integrationRef, branch)
 

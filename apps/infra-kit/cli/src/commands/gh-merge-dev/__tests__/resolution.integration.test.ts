@@ -412,6 +412,31 @@ describe('a hand-off never removes what another run made', () => {
     expect(await fs.readFile(path.join(wt, 'conflict.txt'), 'utf8')).toBe('work in progress\n')
   })
 
+  it('removes its own when git fails or is killed in the middle of the checkout', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await installHook(path.join(repo, '.git'), 'post-checkout', 'case "$PWD" in *release-v1-0-0) exit 1;; esac')
+
+    expect(rowOf(await handOff())).not.toHaveProperty('resolution')
+    expect(await exists(worktreeOf(repo, BRANCH))).toBe(false)
+    expect(await hasRegistration(repo, worktreeOf(repo, BRANCH))).toBe(false)
+
+    await fs.rm(path.join(repo, '.git', 'hooks', 'post-checkout'))
+
+    expect(rowOf(await handOff())).toMatchObject({ resolution: { state: 'needs-agent' } })
+  })
+
+  it('a broken state file stops only its own branch in a --continue that names another', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, 'release/v1.1.0')
+    await fs.writeFile(statePathOf(repo, BRANCH), '{"branch":')
+
+    expect((await preview('1.1.0')).row.blocked).toBeUndefined()
+    await expect(preview('1.0.0')).rejects.toThrow()
+  })
+
   it('leaves the worktree of a hand-off whose state file is broken, and still pushes the clean branch', async () => {
     const { repo } = await codeConflictFixture()
 
@@ -568,6 +593,9 @@ describe('--continue (AC 3–13)', () => {
       expect(row.blocked).toMatchObject({ code: 'out-of-scope-edit' })
       expect(row.blocked.paths).toContain(offender)
 
+      // Again, because the preview puts a lockfile back.
+      await tamper(worktreeOf(repo, 'release/v1.0.0'))
+
       // A tree is named, so the run reaches the scope check instead of stopping at the missing approval.
       const result = await confirmContinue('1.0.0', { tree: `release/v1.0.0=${'a'.repeat(40)}` })
 
@@ -613,6 +641,26 @@ describe('--continue (AC 3–13)', () => {
 
     expect((await preview('1.0.0')).row.blocked).toBeUndefined()
   })
+
+  it.each([['left unstaged', false] as const, ['staged', true] as const])(
+    'a stray lockfile change %s is put back once, when the CLI does not rebuild the lockfile',
+    async (_name, isStaged) => {
+      const { repo } = await codeConflictFixture()
+      const wt = worktreeOf(repo, 'release/v1.0.0')
+
+      await handOff()
+      await resolve(repo, 'release/v1.0.0')
+      await fs.appendFile(path.join(wt, 'pnpm-lock.yaml'), '\n# stray\n')
+
+      if (isStaged) await git(wt, 'add', 'pnpm-lock.yaml')
+
+      const first = (await preview('1.0.0')).row.blocked
+
+      expect(first).toMatchObject({ code: 'out-of-scope-edit', paths: ['pnpm-lock.yaml'] })
+      expect(first.detail).toContain('put back')
+      expect((await preview('1.0.0')).row.blocked).toBeUndefined()
+    },
+  )
 
   it('ignored build output a --verify creates is not an out-of-scope edit, now or at the next preview', async () => {
     const { repo } = await codeConflictFixture()
