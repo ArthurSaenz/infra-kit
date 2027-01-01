@@ -65,8 +65,9 @@ vi.mock('src/lib/git-guard', () => {
 
 // `getMainRepoRoot`/`getRepoName` are here for the REAL config module, which resolves its layer-1 and
 // layer-3 paths through them.
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),
     deleteRemoteBranch: vi.fn(),

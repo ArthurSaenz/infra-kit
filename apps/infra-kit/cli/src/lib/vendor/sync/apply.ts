@@ -14,11 +14,12 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 
+import { runGit, splitNul } from 'src/integrations/git'
+
 import { localBlockOf, withLocalBlock } from '../local-block'
 import { writeManifest } from '../manifest'
 import { VENDOR_DIR, matchesSkippedPath } from '../skip-sets'
 import { fingerprintOnDisk } from './fingerprint'
-import { runGit, splitNul } from './git'
 import { VENDOR_MANIFEST_PATH, VENDOR_README_PATH, toVendorRelative, uniqueSorted } from './paths'
 import { vendorReadme } from './readme'
 import { listTrackedVendorPaths } from './tracked-files'

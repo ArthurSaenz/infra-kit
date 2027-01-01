@@ -1,5 +1,4 @@
-import { $ } from 'zx'
-
+import { listOriginBranchLines } from 'src/integrations/git'
 import { getReleaseTracker } from 'src/integrations/release-tracker'
 import { logger } from 'src/lib/logger'
 import { parseBranchName } from 'src/lib/release-id'
@@ -34,14 +33,8 @@ export const extractVersionBranches = (lsRemoteStdout: string): string[] => {
     })
 }
 
-// Quiet is scoped to the one invocation instead of toggling the global `$`. The save/restore form
-// leaked nothing, but it still made `$.quiet` globally true for the duration of a network call, so
-// anything else awaiting a `$` in that window was silenced by a flag it never set. `release-create`
-// reaches this through both the wizard and any "next" token.
 const parseRemoteRefs = async (): Promise<string[]> => {
-  const result = await $({ quiet: true })`git ls-remote --heads origin 'release/v*'`
-
-  return extractVersionBranches(result.stdout)
+  return extractVersionBranches(await listOriginBranchLines('release/v*'))
 }
 
 const fetchJiraVersionNames = async (): Promise<string[]> => {

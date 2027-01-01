@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
-import { zxCommandMock } from 'src/integrations/git/__tests__/zx-command-mock'
 import { findOrcaRepo, probeOrca } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
@@ -53,6 +52,7 @@ const shellCommands = vi.hoisted(() => {
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -68,8 +68,13 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/integrations/git', () => {
-  return { getCurrentWorktrees: vi.fn(), getMainRepoRoot: vi.fn(), getProjectRoot: vi.fn() }
+vi.mock('src/integrations/git', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
+    getCurrentWorktrees: vi.fn(),
+    getMainRepoRoot: vi.fn(),
+    getProjectRoot: vi.fn(),
+  }
 })
 
 vi.mock('src/lib/infra-kit-config', () => {

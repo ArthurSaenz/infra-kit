@@ -1,11 +1,11 @@
-import { $ } from 'zx'
-
 import {
   getCurrentBranch,
   getProjectRoot,
   getWorkingTreeStatus,
   liesInsideLinkedWorktree,
   listWorktrees,
+  verifyInsideRepo,
+  verifyOriginExists,
 } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { logger } from 'src/lib/logger'
@@ -34,7 +34,7 @@ export const assertRepoWithOrigin = async (args: AssertManagementContextArgs): P
   const { operation } = args
 
   try {
-    await $({ quiet: true })`git rev-parse --git-dir`
+    await verifyInsideRepo()
   } catch (error) {
     throw new OperationError(error, {
       operation,
@@ -43,7 +43,7 @@ export const assertRepoWithOrigin = async (args: AssertManagementContextArgs): P
   }
 
   try {
-    await $({ quiet: true })`git remote get-url origin`
+    await verifyOriginExists()
   } catch (error) {
     throw new OperationError(error, {
       operation,

@@ -3,9 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { readUpstream } from 'src/integrations/git'
 import type { FakeCommandResult } from 'src/integrations/git/__tests__/zx-command-mock'
 
-import { classifyFeatureBranches, readUpstream } from '../feature-branch-refs'
+import { classifyFeatureBranches } from '../feature-branch-refs'
 
 /**
  * Local / remote / missing per branch. A local branch is answered from refs alone, so `worktrees add`

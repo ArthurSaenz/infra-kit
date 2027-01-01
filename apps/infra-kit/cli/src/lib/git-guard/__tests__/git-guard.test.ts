@@ -15,8 +15,9 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     liesInsideLinkedWorktree: mocks.liesInsideLinkedWorktree,
     hasCleanWorkingTree: mocks.hasCleanWorkingTree,
     getCurrentBranch: mocks.getCurrentBranch,

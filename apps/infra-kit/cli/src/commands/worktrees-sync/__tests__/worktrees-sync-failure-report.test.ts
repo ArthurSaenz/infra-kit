@@ -24,8 +24,13 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/integrations/git', () => {
-  return { getCurrentWorktrees: vi.fn(), getProjectRoot: vi.fn(), listWorktrees: vi.fn() }
+vi.mock('src/integrations/git', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
+    getCurrentWorktrees: vi.fn(),
+    getProjectRoot: vi.fn(),
+    listWorktrees: vi.fn(),
+  }
 })
 
 vi.mock('src/lib/infra-kit-config', () => {

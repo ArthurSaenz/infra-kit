@@ -1,5 +1,6 @@
+import { runGit, splitNul } from 'src/integrations/git'
+
 import { VENDOR_DIR } from '../skip-sets'
-import { runGit, splitNul } from './git'
 import { hasExcludedSegment } from './paths'
 import type { GitFileMode, TrackedFile } from './types'
 

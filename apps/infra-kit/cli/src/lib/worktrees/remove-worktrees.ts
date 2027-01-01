@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises'
-import { $ } from 'zx'
 
-import { listWorktrees } from 'src/integrations/git'
+import { listWorktrees, pruneWorktrees, readWorktreeStatus, removeWorktree } from 'src/integrations/git'
 import { closeOrcaWorktreeTerminals, probeOrca } from 'src/integrations/orca'
 import type { OrcaProbe } from 'src/integrations/orca'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -149,11 +148,7 @@ interface RemoveOneArgs {
  */
 const dirtyEntries = async (worktreePath: string): Promise<string[]> => {
   try {
-    const result = await $`git -C ${worktreePath} status --porcelain`
-
-    return result.stdout.split('\n').filter((line) => {
-      return line.trim().length > 0
-    })
+    return await readWorktreeStatus(worktreePath)
   } catch {
     return []
   }
@@ -188,7 +183,7 @@ const removeOne = async (args: RemoveOneArgs): Promise<RemovalOutcome> => {
   }
 
   try {
-    await $`git worktree remove ${worktreePath}`
+    await removeWorktree(worktreePath)
 
     return { branch, status: 'removed' }
   } catch (error) {
@@ -235,7 +230,7 @@ export const removeWorktrees = async (args: RemoveWorktreesArgs): Promise<Remove
   // in place so the worktree scaffold survives an empty state (it is recreated
   // lazily by `worktrees-add` via `mkdir -p` regardless).
   if (pruneFolder && result.removed.length === branches.length) {
-    await $`git worktree prune`
+    await pruneWorktrees()
   }
 
   return result

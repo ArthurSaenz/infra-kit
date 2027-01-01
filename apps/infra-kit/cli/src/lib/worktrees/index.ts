@@ -6,7 +6,6 @@ export {
   findCaseCollision,
   listFeatureBranches,
   readFeatureRefs,
-  readUpstream,
   resolveExistingFeatureBranch,
 } from './feature-branch-refs'
 export type {

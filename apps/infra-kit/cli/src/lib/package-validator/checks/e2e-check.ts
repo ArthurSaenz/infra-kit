@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
 
+import { probeIgnored } from 'src/integrations/git'
 import { E2E_SCRIPTS } from 'src/lib/package-config'
 
 import type { PackageCheck } from '../types'
@@ -144,15 +144,13 @@ export const checkE2eAuthIgnored = async (packageDir: string): Promise<PackageCh
   }
 
   // A path inside it: bare `.auth` misses a `.auth/` rule until the directory exists, and a fresh clone has none.
-  const result = await $({
-    cwd: packageDir,
-    quiet: true,
-    nothrow: true,
-  })`git -c core.excludesFile=/dev/null check-ignore -q .auth/storage-state.json`
+  const probe = await probeIgnored(packageDir, '.auth/storage-state.json')
 
-  if (result.exitCode === 0) return { name, status: 'pass', message: '.auth/ is gitignored' }
+  if ('failure' in probe) {
+    return { name, status: 'fail', message: `could not ask git whether .auth/ is ignored: ${probe.failure}` }
+  }
 
-  if (result.exitCode === 1) {
+  if (!probe.ignored) {
     return {
       name,
       status: 'fail',
@@ -160,9 +158,7 @@ export const checkE2eAuthIgnored = async (packageDir: string): Promise<PackageCh
     }
   }
 
-  const reason = result.stderr.trim() || `exit ${result.exitCode}`
-
-  return { name, status: 'fail', message: `could not ask git whether .auth/ is ignored: ${reason}` }
+  return { name, status: 'pass', message: '.auth/ is gitignored' }
 }
 
 const BASIC_AUTH_USERNAME_ENV = 'E2E__BASIC_AUTH_USERNAME'

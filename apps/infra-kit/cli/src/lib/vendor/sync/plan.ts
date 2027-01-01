@@ -1,7 +1,7 @@
+import { shortSha } from 'src/integrations/git'
 import { shellLine } from 'src/lib/shell-quote'
 
 import { sameFingerprint } from './fingerprint'
-import { shortSha } from './git'
 import { rebasePath, uniqueSorted, withoutExcluded } from './paths'
 import type {
   ChangelogFacts,

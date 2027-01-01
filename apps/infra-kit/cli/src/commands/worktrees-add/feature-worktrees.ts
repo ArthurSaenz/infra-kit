@@ -2,7 +2,7 @@ import select from '@inquirer/select'
 import { z } from 'zod'
 import { $ } from 'zx'
 
-import { getCurrentWorktrees } from 'src/integrations/git'
+import { getCurrentWorktrees, readUpstream } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { withEscape } from 'src/lib/prompts/escapable-context'
@@ -11,7 +11,6 @@ import {
   FEATURE_PREFIX,
   classifyFeatureBranches,
   listFeatureBranches,
-  readUpstream,
   resolveExistingFeatureBranch,
   toFeatureBranch,
 } from 'src/lib/worktrees'

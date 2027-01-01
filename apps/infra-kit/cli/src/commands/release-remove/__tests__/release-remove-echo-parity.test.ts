@@ -44,8 +44,9 @@ vi.mock('src/lib/git-guard', () => {
   return { assertBaseBranchSwitchable: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),
     deleteRemoteBranch: vi.fn(),

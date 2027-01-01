@@ -1,27 +1,14 @@
-import { $ } from 'zx'
-
+import { fetchOriginBranch, hasValidBranchName, probeOriginBranch, readOriginDefaultBranch } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { PRODUCTION_BRANCH, resolveGitFlow } from 'src/lib/git-flow'
 import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 
 import { FEATURE_PREFIX } from './feature-branch'
-import { fetchRemoteBranch } from './feature-branch-refs'
 
 export const DEFAULT_FEATURE_BASE = 'dev'
 
 /** Accepted as a base even when `origin/HEAD` records no default branch. */
 const MAIN_BRANCH = 'main'
-
-/** The branch `origin/HEAD` points at, or null when the clone records none. */
-const readDefaultBranch = async (): Promise<string | null> => {
-  const head = await $({ nothrow: true, quiet: true })`git symbolic-ref --quiet --short refs/remotes/origin/HEAD`
-  const branch = head.exitCode === 0 ? head.stdout.trim().replace(/^origin\//, '') : ''
-
-  return branch === '' ? null : branch
-}
-
-/** `git ls-remote --exit-code` exits 2 when the ref is missing; anything else non-zero is a failed probe. */
-const LS_REMOTE_NO_MATCH = 2
 
 /**
  * The base when none is passed: `main` in a repo with `"gitFlow": "main"`; otherwise `dev`, or the
@@ -35,24 +22,20 @@ export const defaultFeatureBase = async (): Promise<string> => {
   // Config before the probe: a main-flow repo may still carry a stale `origin/dev`.
   if ((await resolveGitFlow()) === 'main') return PRODUCTION_BRANCH
 
-  // A full ref: a bare `dev` pattern also matches any `*/dev` branch. ls-remote, not fetch, because
-  // planNewFeatureBranch fetches whichever base this picks.
-  const probe = await $({
-    nothrow: true,
-    quiet: true,
-  })`git ls-remote --exit-code origin refs/heads/${DEFAULT_FEATURE_BASE}`
+  // A probe, not a fetch, because planNewFeatureBranch fetches whichever base this picks.
+  const probe = await probeOriginBranch(DEFAULT_FEATURE_BASE)
 
-  if (probe.exitCode === 0) return DEFAULT_FEATURE_BASE
+  if (probe.state === 'present') return DEFAULT_FEATURE_BASE
 
-  if (probe.exitCode !== LS_REMOTE_NO_MATCH) {
+  if (probe.state === 'unknown') {
     throw new OperationError(undefined, {
       operation: 'create feature branch',
       remediation: 'check the network and your access to origin, or pass --base explicitly',
-      stderrExcerpt: probe.stderr.trim() || `could not ask origin whether ${DEFAULT_FEATURE_BASE} exists`,
+      stderrExcerpt: probe.stderr || `could not ask origin whether ${DEFAULT_FEATURE_BASE} exists`,
     })
   }
 
-  return (await readDefaultBranch()) ?? DEFAULT_FEATURE_BASE
+  return (await readOriginDefaultBranch()) ?? DEFAULT_FEATURE_BASE
 }
 
 /**
@@ -75,7 +58,7 @@ export const resolveFeatureBase = async (base: string | undefined): Promise<stri
     })
   }
 
-  if (trimmed === DEFAULT_FEATURE_BASE || trimmed === MAIN_BRANCH || trimmed === (await readDefaultBranch())) {
+  if (trimmed === DEFAULT_FEATURE_BASE || trimmed === MAIN_BRANCH || trimmed === (await readOriginDefaultBranch())) {
     return trimmed
   }
 
@@ -83,9 +66,9 @@ export const resolveFeatureBase = async (base: string | undefined): Promise<stri
 }
 
 const assertValidBranchName = async (branch: string): Promise<void> => {
-  const check = await $({ nothrow: true, quiet: true })`git check-ref-format --branch ${branch}`
+  const isValid = await hasValidBranchName(branch)
 
-  if (branch === FEATURE_PREFIX || check.exitCode !== 0) {
+  if (branch === FEATURE_PREFIX || !isValid) {
     throw new OperationError(undefined, {
       operation: 'create feature branch',
       remediation: 'pass a feature name made of letters, digits, `-`, `_`, `.` or `/`, e.g. --feature checkout-v2',
@@ -108,7 +91,7 @@ export const planNewFeatureBranch = async (args: PlanNewFeatureBranchArgs): Prom
 
   await assertValidBranchName(branch)
 
-  if (!(await fetchRemoteBranch(base))) {
+  if (!(await fetchOriginBranch(base))) {
     throw new OperationError(undefined, {
       operation: 'create feature branch',
       remediation: `pass --base dev, --base main or an existing release branch (\`infra-kit release list\` lists them); a repo with neither dev nor a recorded default branch needs \`git remote set-head origin --auto\``,

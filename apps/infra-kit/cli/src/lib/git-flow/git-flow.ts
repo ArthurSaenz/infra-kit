@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
 
+import { showFile } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { getInfraKitConfig, getInfraKitConfigPaths } from 'src/lib/infra-kit-config'
 
@@ -64,19 +64,14 @@ export const resolveGitFlow = async (): Promise<GitFlow> => {
  * Unreadable (no remote, no file there, not JSON) proves nothing and is ignored.
  */
 const assertNotBehindMainFlow = async (configPath: string): Promise<void> => {
-  const committedRef = `origin/${PRODUCTION_BRANCH}:${CONFIG_FILE}`
+  const shown = await showFile(path.dirname(configPath), `origin/${PRODUCTION_BRANCH}`, CONFIG_FILE)
 
-  const shown = await $({
-    quiet: true,
-    nothrow: true,
-  })`git -C ${path.dirname(configPath)} show ${committedRef}`
-
-  if (shown.exitCode !== 0) return
+  if (shown === null) return
 
   let committed: unknown
 
   try {
-    committed = JSON.parse(shown.stdout)
+    committed = JSON.parse(shown)
   } catch {
     return
   }

@@ -1,5 +1,12 @@
-import { $ } from 'zx'
-
+import {
+  fetchOrigin,
+  fetchOriginBranch,
+  hasLocalBranch,
+  listDatedRefs,
+  listRefs,
+  readOriginHeads,
+} from 'src/integrations/git'
+import type { DatedRef } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { logger } from 'src/lib/logger'
 
@@ -24,32 +31,14 @@ const REMOTE_REF_PREFIX = 'refs/remotes/origin/'
 const ORIGIN_PREFIX = 'origin/'
 const LOCAL_FEATURE_REFS = `${LOCAL_REF_PREFIX}${FEATURE_PREFIX}`
 const REMOTE_FEATURE_REFS = `${REMOTE_REF_PREFIX}${FEATURE_PREFIX}`
-const ROW_FORMAT = '--format=%(refname)%09%(committerdate:iso-strict)'
-const UPSTREAM_FORMAT = '--format=%(upstream:short)'
-const REFNAME_FORMAT = '--format=%(refname)'
 
-/** `git fetch origin <branch>` exits non-zero when the remote has no such branch — the existence probe. */
-export const fetchRemoteBranch = async (branch: string): Promise<boolean> => {
-  const fetched = await $({ nothrow: true, quiet: true })`git fetch origin ${branch}`
-
-  return fetched.exitCode === 0
-}
-
-export const hasLocalBranch = async (branch: string): Promise<boolean> => {
-  const ref = await $({ nothrow: true, quiet: true })`git show-ref --verify --quiet refs/heads/${branch}`
-
-  return ref.exitCode === 0
-}
-
-const parseRefLine = (line: string): FeatureBranchRow | null => {
-  const [ref = '', date = ''] = line.split('\t')
-
+const toRow = ({ ref, committedAt }: DatedRef): FeatureBranchRow | null => {
   if (ref.startsWith(LOCAL_REF_PREFIX)) {
-    return { branch: ref.slice(LOCAL_REF_PREFIX.length), location: 'local', committedAt: new Date(date) }
+    return { branch: ref.slice(LOCAL_REF_PREFIX.length), location: 'local', committedAt }
   }
 
   if (ref.startsWith(REMOTE_REF_PREFIX)) {
-    return { branch: ref.slice(REMOTE_REF_PREFIX.length), location: 'remote', committedAt: new Date(date) }
+    return { branch: ref.slice(REMOTE_REF_PREFIX.length), location: 'remote', committedAt }
   }
 
   return null
@@ -61,18 +50,14 @@ const parseRefLine = (line: string): FeatureBranchRow | null => {
  * tracks. A failed fetch (offline, auth) degrades to the cached remote refs.
  */
 export const listFeatureBranches = async (): Promise<FeatureBranchRow[]> => {
-  const fetched = await $({ nothrow: true, quiet: true })`git fetch origin`
-
-  if (fetched.exitCode !== 0) {
+  if (!(await fetchOrigin())) {
     logger.warn('⚠️ Could not fetch origin; listing local and cached remote feature branches')
   }
 
-  const refs = await $({ quiet: true })`git for-each-ref ${ROW_FORMAT} ${LOCAL_FEATURE_REFS} ${REMOTE_FEATURE_REFS}`
-
   const rows = new Map<string, FeatureBranchRow>()
 
-  for (const line of refs.stdout.split('\n')) {
-    const row = parseRefLine(line.trim())
+  for (const ref of await listDatedRefs(LOCAL_FEATURE_REFS, REMOTE_FEATURE_REFS)) {
+    const row = toRow(ref)
 
     if (row && (row.location === 'local' || !rows.has(row.branch))) rows.set(row.branch, row)
   }
@@ -89,7 +74,7 @@ export const classifyFeatureBranches = async (branches: string[]): Promise<Featu
   for (const branch of branches) {
     if (await hasLocalBranch(branch)) {
       result.local.push(branch)
-    } else if (await fetchRemoteBranch(branch)) {
+    } else if (await fetchOriginBranch(branch)) {
       result.remote.push(branch)
     } else {
       result.missing.push(branch)
@@ -137,18 +122,6 @@ export const findCaseCollision = (planned: string, refs: string[]): string[] => 
   })
 }
 
-/** The configured upstream (`origin/feature/x`), kept even when that remote branch is gone. */
-export const readUpstream = async (branch: string): Promise<string | undefined> => {
-  const upstream = await $({
-    nothrow: true,
-    quiet: true,
-  })`git for-each-ref ${UPSTREAM_FORMAT} refs/heads/${branch}`
-
-  const ref = upstream.exitCode === 0 ? upstream.stdout.trim() : ''
-
-  return ref === '' ? undefined : ref
-}
-
 export interface FeatureRefs {
   /** Local `feature/*` branch names. */
   local: string[]
@@ -163,36 +136,27 @@ export interface FeatureRefs {
  * @throws When origin cannot be asked: every decision built on this needs origin's current answer.
  */
 export const readFeatureRefs = async (): Promise<FeatureRefs> => {
-  const remoteHeads = await $({ nothrow: true, quiet: true })`git ls-remote --heads origin`
+  const heads = await readOriginHeads()
 
-  if (remoteHeads.exitCode !== 0) {
+  if ('stderr' in heads) {
     throw new OperationError(undefined, {
       operation: 'read feature branches on origin',
       remediation: 'check the network and your access to origin, then re-run',
-      stderrExcerpt: remoteHeads.stderr.trim() || 'git ls-remote --heads origin failed',
+      stderrExcerpt: heads.stderr || 'git ls-remote --heads origin failed',
     })
   }
 
-  const localHeads = await $({ quiet: true })`git for-each-ref ${REFNAME_FORMAT} ${LOCAL_FEATURE_REFS}`
-
-  const remote = remoteHeads.stdout
-    .split('\n')
-    .map((line) => {
-      return line.split('\t')[1]?.trim() ?? ''
-    })
+  const remote = heads.refs
     .filter((ref) => {
-      return ref.startsWith(`${LOCAL_REF_PREFIX}${FEATURE_PREFIX}`)
+      return ref.startsWith(LOCAL_FEATURE_REFS)
     })
     .map((ref) => {
       return ref.slice(LOCAL_REF_PREFIX.length)
     })
 
-  const local = localHeads.stdout
-    .split('\n')
-    .map((ref) => {
-      return ref.trim().slice(LOCAL_REF_PREFIX.length)
-    })
-    .filter(Boolean)
+  const local = (await listRefs(LOCAL_FEATURE_REFS)).map((ref) => {
+    return ref.slice(LOCAL_REF_PREFIX.length)
+  })
 
   return { local, remote }
 }

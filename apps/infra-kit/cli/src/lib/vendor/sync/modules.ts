@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import { runGit, splitNul } from './git'
+import { runGit, splitNul } from 'src/integrations/git'
+
 import type { EntryScope, ModuleSelection, SourceEntryFacts } from './types'
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const

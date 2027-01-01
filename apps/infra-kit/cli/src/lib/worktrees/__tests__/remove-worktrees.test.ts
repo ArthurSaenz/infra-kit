@@ -40,8 +40,11 @@ vi.mock('src/lib/logger', () => {
 
 // The registration check is NOT routed through the `$` mock: `listWorktrees` uses the curried
 // `$({ cwd })` form, which the flat `$` stub above cannot serve. Drive it with entry fixtures.
-vi.mock('src/integrations/git', () => {
-  return { listWorktrees: vi.fn() }
+vi.mock('src/integrations/git', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
+    listWorktrees: vi.fn(),
+  }
 })
 
 // Default import in the implementation — a named `import { rm }` would bypass this mock and hit

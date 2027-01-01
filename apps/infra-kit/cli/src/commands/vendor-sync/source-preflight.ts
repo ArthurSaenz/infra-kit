@@ -1,6 +1,7 @@
+import { runGit } from 'src/integrations/git'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import type { RunRow } from 'src/lib/render/run-report'
-import { parsePorcelainZ, runGit } from 'src/lib/vendor/sync'
+import { parsePorcelainZ } from 'src/lib/vendor/sync'
 
 const MAX_LISTED_DIRTY = 20
 

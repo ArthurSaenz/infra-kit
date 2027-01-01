@@ -25,8 +25,13 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/integrations/git', () => {
-  return { getCurrentWorktrees: vi.fn(), getProjectRoot: vi.fn(), getRepoName: vi.fn() }
+vi.mock('src/integrations/git', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
+    getCurrentWorktrees: vi.fn(),
+    getProjectRoot: vi.fn(),
+    getRepoName: vi.fn(),
+  }
 })
 
 // worktreesRemove now reads project config before its work (fail-honestly guard). Mock it so these

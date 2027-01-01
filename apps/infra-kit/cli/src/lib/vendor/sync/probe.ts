@@ -1,12 +1,11 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
-import { getMainRepoRoot, revParseVerify } from 'src/integrations/git'
+import { getMainRepoRoot, revParseVerify, runGit, splitNul } from 'src/integrations/git'
 
 import { readManifest } from '../manifest'
 import { VENDOR_DIR } from '../skip-sets'
 import { fingerprintOnDisk, fingerprintSourceFile } from './fingerprint'
-import { runGit, splitNul } from './git'
 import { entryScopes, pruneConflicts } from './modules'
 import {
   VENDOR_MANIFEST_PATH,

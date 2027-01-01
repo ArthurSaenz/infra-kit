@@ -27,6 +27,23 @@ export {
 } from './merge-refs'
 export type { AtomicPushRef, AtomicPushResult, MergeTreeResult } from './merge-refs'
 export {
+  fetchOrigin,
+  fetchOriginBranch,
+  hasLocalBranch,
+  hasValidBranchName,
+  listDatedRefs,
+  listOriginBranchLines,
+  listRefs,
+  probeOriginBranch,
+  readOriginDefaultBranch,
+  readOriginHeads,
+  readUpstream,
+  showFile,
+} from './refs'
+export type { DatedRef } from './refs'
+export { probeIgnored, verifyInsideRepo, verifyOriginExists } from './repo'
+export { runGit, shortSha, splitNul } from './run-git'
+export {
   assertPristineWorktree,
   branchSlug,
   hasMergeInProgress,
@@ -37,3 +54,4 @@ export {
   withScratchWorktree,
 } from './scratch-worktree'
 export type { ScratchWorktree } from './scratch-worktree'
+export { pruneWorktrees, readWorktreeStatus, removeWorktree } from './worktree-ops'

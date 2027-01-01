@@ -9,8 +9,9 @@ import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import { integrationBranchOf, resolveGitFlow, resolveIntegrationBranch } from '../git-flow'
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),
     getMainRepoRoot: vi.fn(),

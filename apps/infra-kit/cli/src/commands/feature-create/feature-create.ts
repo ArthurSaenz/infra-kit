@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import { getMainRepoRoot, getProjectRoot, readUpstream } from 'src/integrations/git'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -14,7 +14,6 @@ import {
   findCaseCollision,
   planNewFeatureBranch,
   readFeatureRefs,
-  readUpstream,
   resolveFeatureBase,
 } from 'src/lib/worktrees'
 import { defineMcpTool, textContent } from 'src/types'

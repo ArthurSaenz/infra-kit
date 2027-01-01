@@ -1,4 +1,4 @@
-import { runGit, shortSha } from './git'
+import { runGit, shortSha } from 'src/integrations/git'
 
 /**
  * The commit subject for a sync.

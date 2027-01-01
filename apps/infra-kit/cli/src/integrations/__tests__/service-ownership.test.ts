@@ -68,8 +68,15 @@ const spawnPrimitivesOf = ({ text }: SourceFile): string[] => {
 const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
   {
     name: 'runGit',
-    home: 'lib/vendor/sync/',
-    importers: ['commands/vendor-sync/source-preflight.ts'],
+    home: 'integrations/git/',
+    importers: [
+      'commands/vendor-sync/source-preflight.ts',
+      'lib/vendor/sync/apply.ts',
+      'lib/vendor/sync/commit.ts',
+      'lib/vendor/sync/modules.ts',
+      'lib/vendor/sync/probe.ts',
+      'lib/vendor/sync/tracked-files.ts',
+    ],
   },
   {
     name: 'runOrca',

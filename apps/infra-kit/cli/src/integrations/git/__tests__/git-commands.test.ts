@@ -1,0 +1,238 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  fetchOrigin,
+  fetchOriginBranch,
+  hasLocalBranch,
+  hasValidBranchName,
+  listDatedRefs,
+  listOriginBranchLines,
+  listRefs,
+  probeIgnored,
+  probeOriginBranch,
+  pruneWorktrees,
+  readOriginDefaultBranch,
+  readOriginHeads,
+  readUpstream,
+  readWorktreeStatus,
+  removeWorktree,
+  runGit,
+  showFile,
+  verifyInsideRepo,
+  verifyOriginExists,
+} from '..'
+import type { FakeCommandOptions, FakeCommandResult } from './zx-command-mock'
+
+const shell = vi.hoisted(() => {
+  return { calls: [] as { command: string; options: unknown }[], answer: {} as unknown }
+})
+
+vi.mock('zx', async (importOriginal) => {
+  const { zxCommandMock } = await import('./zx-command-mock')
+
+  return {
+    ...(await importOriginal<typeof import('zx')>()),
+    $: zxCommandMock((command: string, options: FakeCommandOptions) => {
+      shell.calls.push({ command, options })
+
+      return shell.answer as FakeCommandResult
+    }),
+  }
+})
+
+const answer = (result: FakeCommandResult): void => {
+  shell.answer = result
+}
+
+beforeEach(() => {
+  shell.calls = []
+  shell.answer = {}
+})
+
+const PROBE = { nothrow: true, quiet: true }
+const QUIET = { quiet: true }
+
+/** One row per function: the exact command line, and the options that decide relay, rejection and directory. */
+const COMMANDS: [name: string, run: () => Promise<unknown>, command: string, options: Record<string, unknown>][] = [
+  ['fetchOrigin', fetchOrigin, 'git fetch origin', PROBE],
+  [
+    'fetchOriginBranch',
+    () => {
+      return fetchOriginBranch('dev')
+    },
+    'git fetch origin dev',
+    PROBE,
+  ],
+  [
+    'hasLocalBranch',
+    () => {
+      return hasLocalBranch('dev')
+    },
+    'git show-ref --verify --quiet refs/heads/dev',
+    PROBE,
+  ],
+  [
+    'hasValidBranchName',
+    () => {
+      return hasValidBranchName('feature/x')
+    },
+    'git check-ref-format --branch feature/x',
+    PROBE,
+  ],
+  [
+    'listDatedRefs',
+    () => {
+      return listDatedRefs('refs/heads/a/', 'refs/heads/b/')
+    },
+    'git for-each-ref --format=%(refname)%09%(committerdate:iso-strict) refs/heads/a/ refs/heads/b/',
+    QUIET,
+  ],
+  [
+    'listOriginBranchLines',
+    () => {
+      return listOriginBranchLines('release/v*')
+    },
+    'git ls-remote --heads origin release/v*',
+    QUIET,
+  ],
+  [
+    'listRefs',
+    () => {
+      return listRefs('refs/heads/a/')
+    },
+    'git for-each-ref --format=%(refname) refs/heads/a/',
+    QUIET,
+  ],
+  [
+    'probeIgnored',
+    () => {
+      return probeIgnored('/pkg', '.auth/state.json')
+    },
+    'git -c core.excludesFile=/dev/null check-ignore -q .auth/state.json',
+    { ...PROBE, cwd: '/pkg' },
+  ],
+  [
+    'probeOriginBranch',
+    () => {
+      return probeOriginBranch('dev')
+    },
+    'git ls-remote --exit-code origin refs/heads/dev',
+    PROBE,
+  ],
+  ['pruneWorktrees', pruneWorktrees, 'git worktree prune', {}],
+  [
+    'readOriginDefaultBranch',
+    readOriginDefaultBranch,
+    'git symbolic-ref --quiet --short refs/remotes/origin/HEAD',
+    PROBE,
+  ],
+  ['readOriginHeads', readOriginHeads, 'git ls-remote --heads origin', PROBE],
+  [
+    'readUpstream',
+    () => {
+      return readUpstream('feature/x')
+    },
+    'git for-each-ref --format=%(upstream:short) refs/heads/feature/x',
+    PROBE,
+  ],
+  [
+    'readWorktreeStatus',
+    () => {
+      return readWorktreeStatus('/wt')
+    },
+    'git -C /wt status --porcelain',
+    {},
+  ],
+  [
+    'removeWorktree',
+    () => {
+      return removeWorktree('/wt')
+    },
+    'git worktree remove /wt',
+    {},
+  ],
+  [
+    'runGit',
+    () => {
+      return runGit('/repo', ['add', '--', 'a b'], { input: 'x', allowFailure: true })
+    },
+    'git add -- a b',
+    { ...PROBE, cwd: '/repo', input: 'x' },
+  ],
+  [
+    'showFile',
+    () => {
+      return showFile('/repo', 'origin/main', 'infra-kit.json')
+    },
+    'git -C /repo show origin/main:infra-kit.json',
+    PROBE,
+  ],
+  ['verifyInsideRepo', verifyInsideRepo, 'git rev-parse --git-dir', QUIET],
+  ['verifyOriginExists', verifyOriginExists, 'git remote get-url origin', QUIET],
+]
+
+describe('git command lines', () => {
+  it.each(COMMANDS)('%s', async (_name, run, command, options) => {
+    await run()
+
+    expect(shell.calls).toEqual([{ command, options }])
+  })
+})
+
+describe('answers read from git', () => {
+  it('tells an absent origin branch from an origin that cannot be asked', async () => {
+    expect(await probeOriginBranch('dev')).toEqual({ state: 'present' })
+
+    answer({ exitCode: 2 })
+    expect(await probeOriginBranch('dev')).toEqual({ state: 'absent' })
+
+    answer({ exitCode: 128, stderr: 'could not resolve host\n' })
+    expect(await probeOriginBranch('dev')).toEqual({ state: 'unknown', stderr: 'could not resolve host' })
+  })
+
+  it('reads the default branch without its remote, and null when there is none', async () => {
+    answer({ stdout: 'origin/trunk\n' })
+    expect(await readOriginDefaultBranch()).toBe('trunk')
+
+    answer({ exitCode: 1 })
+    expect(await readOriginDefaultBranch()).toBeNull()
+  })
+
+  it('reads the branches on origin, or why they cannot be read', async () => {
+    answer({ stdout: 'a1\trefs/heads/dev\nb2\trefs/heads/feature/x\n' })
+    expect(await readOriginHeads()).toEqual({ refs: ['refs/heads/dev', 'refs/heads/feature/x'] })
+
+    answer({ exitCode: 128, stderr: 'denied\n' })
+    expect(await readOriginHeads()).toEqual({ stderr: 'denied' })
+  })
+
+  it('reads refs with their dates', async () => {
+    answer({ stdout: 'refs/heads/feature/x\t2027-01-01T10:00:00+00:00\n' })
+
+    expect(await listDatedRefs('refs/heads/', 'refs/remotes/')).toEqual([
+      { ref: 'refs/heads/feature/x', committedAt: new Date('2027-01-01T10:00:00Z') },
+    ])
+  })
+
+  it('reports ignored, not ignored, and a git that failed', async () => {
+    expect(await probeIgnored('/pkg', 'a')).toEqual({ ignored: true })
+
+    answer({ exitCode: 1 })
+    expect(await probeIgnored('/pkg', 'a')).toEqual({ ignored: false })
+
+    answer({ exitCode: 128 })
+    expect(await probeIgnored('/pkg', 'a')).toEqual({ failure: 'exit 128' })
+  })
+
+  it('answers null for a file git cannot show', async () => {
+    answer({ exitCode: 128 })
+
+    expect(await showFile('/repo', 'origin/main', 'x')).toBeNull()
+  })
+
+  it('keeps the two status columns of a dirty worktree', async () => {
+    answer({ stdout: ' M a.ts\n?? b.ts\n' })
+
+    expect(await readWorktreeStatus('/wt')).toEqual([' M a.ts', '?? b.ts'])
+  })
+})
