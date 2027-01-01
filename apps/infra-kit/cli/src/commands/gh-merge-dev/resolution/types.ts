@@ -1,3 +1,5 @@
+import type { FlaggedPath, OutsideEdit } from './edit-scope'
+
 export type ResolutionState = 'needs-agent' | 'lockfile-only' | 'verify-failed' | 'exists'
 
 export interface Resolution {
@@ -50,6 +52,10 @@ export interface ContinuePlanRow {
   /** The rebuilt lockfile against dev's and the base branch's, when the lockfile conflicted. */
   lockfileDiffStat?: { vsDev: string; vsBase: string }
   rerereFiles: string[]
+  /** Every edit git did not ask for; absent until the resolution is ready. */
+  outsideConflict?: OutsideEdit[]
+  /** The edits a human should look at first. */
+  flagged?: FlaggedPath[]
   verify?: VerifyResult
   blocked?: Blocked
 }
@@ -72,6 +78,8 @@ export interface ResolutionResultEntry {
   conflictPaths?: string[]
   pushed: boolean
   reason?: string
+  outsideConflict?: OutsideEdit[]
+  flagged?: FlaggedPath[]
   blocked?: Blocked
 }
 

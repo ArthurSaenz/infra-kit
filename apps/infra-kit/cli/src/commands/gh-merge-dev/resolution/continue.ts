@@ -9,15 +9,17 @@ import { confirmOrExit } from 'src/lib/command-echo'
 import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
+import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { logger } from 'src/lib/logger'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 import { rerunArgv } from 'src/lib/parsed-argv'
 
 import { failureText, outputTail } from '../failure-text'
-import { reclassify } from '../merge-run'
+import { mergeMessage, reclassify } from '../merge-run'
 import type { ReclassifyResult } from '../merge-run'
 import { reportProgress } from '../progress'
+import { outsideEditsText } from './edit-scope'
 import { commitParents } from './git-probes'
 import { git } from './git-text'
 import { prepareBranch } from './prepare'
@@ -38,8 +40,11 @@ const COMMIT_TIMEOUT_MS = 120_000
 // `detached` puts git in its own session and process group, so a hook or a gpg pinentry that opens
 // `/dev/tty` fails instead of hanging the run, and a hook that hangs anyway is killed as a group at
 // the timeout. Either way it is `hook-failed`, never retried.
+// `message` is the whole one: without `-m` git takes MERGE_MSG, which a resolver could have edited and
+// which lists the conflicts as comments.
 export const commitMerge = async (
   cwd: string,
+  message: string,
   timeoutMs = COMMIT_TIMEOUT_MS,
 ): Promise<{ ok: true } | { ok: false; reason: string }> => {
   const commit = $({
@@ -48,7 +53,7 @@ export const commitMerge = async (
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  })`git commit --no-edit --cleanup=strip`
+  })`git commit --cleanup=strip -m ${message}`
 
   let timedOut = false
 
@@ -125,7 +130,9 @@ const commitApproved = async (
 
   if (row.committed && row.mergeSha) return { sha: row.mergeSha }
 
-  const committed = await commitMerge(wt)
+  const subject = mergeMessage(`origin/${await resolveIntegrationBranch()}`, row.branch)
+  const edits = outsideEditsText(row.outsideConflict ?? [], row.flagged ?? [])
+  const committed = await commitMerge(wt, edits ? `${subject}\n\n${edits}` : subject)
 
   if (!committed.ok) return fail('hook-failed', committed.reason)
 
@@ -203,6 +210,10 @@ const renderRows = (rows: ContinuePlanRow[]): void => {
       logger.info(`  ${row.branch} — BLOCKED ${row.blocked.code}: ${row.blocked.detail}`)
     } else {
       logger.info(`  ${row.branch} — ready${row.committed ? ' (already committed)' : ''}: tree ${row.treeSha}`)
+
+      const edits = outsideEditsText(row.outsideConflict ?? [], row.flagged ?? [])
+
+      if (edits) logger.info(edits.replace(/^/gm, '    '))
     }
   }
 }
@@ -366,13 +377,18 @@ const rerunWithTrees = (trees: Map<string, string>): string[] => {
   return [...args, '--versions', [...trees.keys()].join(','), '--tree', treeSpecs.join(','), '--yes']
 }
 
+/** A commit to push, with what its report row says about the edits in it. */
+interface ReadyCommit extends Pick<ResolutionResultEntry, 'outsideConflict' | 'flagged'> {
+  sha: string
+}
+
 /** Steps 10–11 for one branch: the pushable commit, or the branch's terminal result. */
 const commitAndReclassify = async (
   cwd: string,
   record: ResolutionRecord,
   verify: string | undefined,
   approvedTree: string | undefined,
-): Promise<{ sha: string } | ResolutionResultEntry> => {
+): Promise<ReadyCommit | ResolutionResultEntry> => {
   // The approval is the tree named in the confirming argv (`--tree`), never state a later preview
   // could have overwritten. Checked before any work: a verify of this branch could push nothing.
   if (!approvedTree) {
@@ -395,18 +411,20 @@ const commitAndReclassify = async (
 
   const reclassified = await reclassifyAgainstRecord(cwd, record, committed.sha)
 
-  return reclassified === 'keep' ? committed : reclassified
+  return reclassified === 'keep'
+    ? { ...committed, outsideConflict: row.outsideConflict, flagged: row.flagged }
+    : reclassified
 }
 
 /** Step 12: one atomic push, then look at origin rather than trusting a failed push's exit. */
 const pushResolved = async (
   cwd: string,
-  toPush: { record: ResolutionRecord; sha: string }[],
+  toPush: { record: ResolutionRecord; commit: ReadyCommit }[],
 ): Promise<Pick<ResolutionRunOutcome, 'results' | 'atomicPush'>> => {
   if (toPush.length === 0) return { results: [], atomicPush: { attempted: false, aborted: false } }
 
   const refs = toPush.map((item) => {
-    return { branch: item.record.branch, sha: item.sha }
+    return { branch: item.record.branch, sha: item.commit.sha }
   })
 
   logger.info(
@@ -422,13 +440,15 @@ const pushResolved = async (
 
   for (const item of toPush) {
     // A push that landed but lost its response reads as "aborted"; only origin knows.
-    const landed = pushed.pushed || (await lsRemoteHead(cwd, item.record.branch)) === item.sha
+    const landed = pushed.pushed || (await lsRemoteHead(cwd, item.record.branch)) === item.commit.sha
 
     results.push({
       branch: item.record.branch,
       status: landed ? 'merged' : 'push-aborted',
-      mergeSha: item.sha,
+      mergeSha: item.commit.sha,
       conflictPaths: item.record.conflictPaths,
+      outsideConflict: item.commit.outsideConflict,
+      flagged: item.commit.flagged,
       pushed: landed,
       ...(landed ? {} : { reason: outputTail(pushed.stderr) }),
     })
@@ -451,7 +471,7 @@ const executeContinue = async (
   trees: Map<string, string>,
 ): Promise<ResolutionRunOutcome> => {
   const settled: ResolutionResultEntry[] = []
-  const toPush: { record: ResolutionRecord; sha: string }[] = []
+  const toPush: { record: ResolutionRecord; commit: ReadyCommit }[] = []
 
   for (const [index, record] of records.entries()) {
     const startedAt = Date.now()
@@ -466,7 +486,7 @@ const executeContinue = async (
     })
 
     if ('sha' in outcome) {
-      toPush.push({ record, sha: outcome.sha })
+      toPush.push({ record, commit: outcome })
     } else {
       settled.push(outcome)
     }

@@ -6,6 +6,8 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 
 import { LOCKFILE } from '../lockfile-merge'
+import { flagPaths } from './edit-scope'
+import type { OutsideEdit } from './edit-scope'
 import { git, gitCommonDir, lines, nulFields, succeeds } from './git-text'
 import { lockfileRebuilt, scopeOf } from './record-logic'
 import type { ContinuePlanRow } from './types'
@@ -218,11 +220,44 @@ export const commitParents = async (cwd: string): Promise<string[]> => {
   return (await git(cwd, ['rev-list', '--parents', '-n', '1', 'HEAD'])).trim().split(' ').slice(1)
 }
 
+/** What the resolver changed in files git merged without a conflict; the lockfile is the CLI's. */
+const outsideEdits = async (cwd: string, record: ResolutionRecord): Promise<OutsideEdit[]> => {
+  const against = ['diff', '--cached', '-z', '--no-renames']
+  const conflicted = new Set([...record.conflictPaths, LOCKFILE])
+
+  const deleted = new Set(
+    nulFields(await git(cwd, [...against, '--name-only', '--diff-filter=D', record.autoMergeTree])),
+  )
+
+  return nulFields(await git(cwd, [...against, '--numstat', record.autoMergeTree])).flatMap((field) => {
+    const [added = '', removed = '', ...rest] = field.split('\t')
+    const file = rest.join('\t')
+
+    if (conflicted.has(file)) return []
+
+    // git prints `-` for both counts of a binary file.
+    return [
+      {
+        path: file,
+        added: Number(added) || 0,
+        removed: Number(removed) || 0,
+        ...(deleted.has(file) ? { deleted: true } : {}),
+      },
+    ]
+  })
+}
+
 /** The resolution itself — the index against AUTO_MERGE — with rerere's files labelled as such. */
 export const describeResolution = async (
   cwd: string,
   record: ResolutionRecord,
-): Promise<Pick<ContinuePlanRow, 'diffStat' | 'resolutionDiff' | 'resolutionDiffTruncated' | 'lockfileDiffStat'>> => {
+): Promise<
+  Pick<
+    ContinuePlanRow,
+    'diffStat' | 'resolutionDiff' | 'resolutionDiffTruncated' | 'lockfileDiffStat' | 'outsideConflict' | 'flagged'
+  >
+> => {
+  const outsideConflict = await outsideEdits(cwd, record)
   const diffStat = (await git(cwd, ['diff', '--cached', '--stat', record.autoMergeTree])).trim()
 
   const lockfileStat = async (against: string): Promise<string> => {
@@ -251,6 +286,8 @@ export const describeResolution = async (
 
   return {
     diffStat,
+    outsideConflict,
+    flagged: flagPaths(outsideConflict, record.conflictPaths),
     ...(lockfileDiffStat ? { lockfileDiffStat } : {}),
     resolutionDiff: truncated ? Buffer.from(labelled).subarray(0, RESOLUTION_DIFF_CAP).toString() : labelled,
     resolutionDiffTruncated: truncated,

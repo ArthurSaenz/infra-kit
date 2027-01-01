@@ -3064,8 +3064,55 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                 },
                 "type": "array",
               },
+              "flagged": {
+                "description": "Under \`continue\`: the edits a human should look at first, and why",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                    },
+                    "why": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "path",
+                    "why",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
+              },
               "mergeSha": {
                 "type": "string",
+              },
+              "outsideConflict": {
+                "description": "Under \`continue\`: every edit of the resolution in a file that did not conflict",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "added": {
+                      "type": "number",
+                    },
+                    "deleted": {
+                      "type": "boolean",
+                    },
+                    "path": {
+                      "type": "string",
+                    },
+                    "removed": {
+                      "type": "number",
+                    },
+                  },
+                  "required": [
+                    "path",
+                    "added",
+                    "removed",
+                  ],
+                  "type": "object",
+                },
+                "type": "array",
               },
               "pushed": {
                 "type": "boolean",

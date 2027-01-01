@@ -808,6 +808,16 @@ export const ghMergeDevMcpTool = defineMcpTool({
             .describe(
               'The `keepConflicts` hand-off for a conflicted branch, or for a clean merge that failed verify (`verify-failed`). Edit only the `editablePaths` of the JSON file at `statePath`',
             ),
+          outsideConflict: z
+            .array(
+              z.object({ path: z.string(), added: z.number(), removed: z.number(), deleted: z.boolean().optional() }),
+            )
+            .optional()
+            .describe('Under `continue`: every edit of the resolution in a file that did not conflict'),
+          flagged: z
+            .array(z.object({ path: z.string(), why: z.string() }))
+            .optional()
+            .describe('Under `continue`: the edits a human should look at first, and why'),
           blocked: z
             .object({
               code: z.enum([

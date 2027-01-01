@@ -1,11 +1,11 @@
 import { textContent } from 'src/types'
 
 import type { MergePlanEntry, MergeStatus, OriginMove } from './merge-run'
-import type { Blocked, HandOffOutcome, Resolution, ResolutionResultStatus } from './resolution'
+import type { HandOffOutcome, Resolution, ResolutionResultEntry, ResolutionResultStatus } from './resolution'
 
 export type ResultStatus = MergeStatus | ResolutionResultStatus | 'origin-moved'
 
-export interface MergeDevResultEntry {
+export interface MergeDevResultEntry extends Pick<ResolutionResultEntry, 'blocked' | 'outsideConflict' | 'flagged'> {
   branch: string
   status: ResultStatus
   mergeSha?: string
@@ -13,7 +13,6 @@ export interface MergeDevResultEntry {
   pushed: boolean
   reason?: string
   resolution?: Resolution
-  blocked?: Blocked
 }
 
 export type SkipReason = 'hotfix (targets main)' | 'title/base mismatch' | 'open PRs to both dev and main'

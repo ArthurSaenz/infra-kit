@@ -1268,7 +1268,10 @@ describe('the scope of a conflict hand-off', () => {
     await write(conflicted.wt, 'a.ts', 'resolved\n')
     await write(conflicted.wt, 'tsconfig.json', '{}\n')
 
-    expect((await preview('5.0.0')).row.blocked).toBeUndefined()
+    const { row } = await preview('5.0.0')
+
+    expect(row.blocked).toBeUndefined()
+    expect(row.flagged).toEqual([{ path: 'tsconfig.json', why: 'check configuration resolved inside a conflict' }])
   })
 
   it('finds a leftover marker although the file is in the editable scope', async () => {
@@ -1349,6 +1352,99 @@ describe('the scope of a conflict hand-off', () => {
 
       expect(await git(repo, 'show', `${await originSha(repo, RELEASE)}:pnpm-lock.yaml`)).toBe(
         await git(repo, 'show', 'origin/dev:pnpm-lock.yaml'),
+      )
+    })
+  })
+
+  describe('edits outside the conflicts', () => {
+    /** Resolves the conflict, and edits, rewrites and deletes files that merged cleanly. */
+    const resolveWithEdits = async () => {
+      const scope = await handOffScope({
+        release: async (repo) => {
+          await write(repo, 'deploy.ts', 'release\n')
+          await write(repo, 'gone.ts', 'release\n')
+        },
+      })
+
+      await write(scope.wt, 'a.ts', 'resolved\n')
+      await write(scope.wt, 'b.ts', 'fixed\nmore\n')
+      await write(scope.wt, 'deploy.ts', 'moved\n')
+      await fs.rm(path.join(scope.wt, 'gone.ts'))
+
+      return scope
+    }
+
+    const OUTSIDE = [
+      { path: 'b.ts', added: 2, removed: 1 },
+      { path: 'deploy.ts', added: 1, removed: 1 },
+      { path: 'gone.ts', added: 0, removed: 1, deleted: true },
+    ]
+
+    const FLAGGED = ['deploy.ts', 'gone.ts'].map((file) => {
+      return { path: file, why: expect.any(String) }
+    })
+
+    const BODY = [
+      `Merge remote-tracking branch 'origin/dev' into ${RELEASE}`,
+      '',
+      'Edits outside conflicts (3):',
+      '- deploy.ts (+1 -1, flagged)',
+      '- gone.ts (deleted, flagged)',
+      '- b.ts (+2 -1)',
+    ].join('\n')
+
+    it('are listed on the preview, on the result and in the merge commit, and equal git’s own numstat', async () => {
+      const { repo } = await resolveWithEdits()
+      const { autoMergeTree } = JSON.parse(await fs.readFile(statePathOf(repo, RELEASE), 'utf8'))
+      const { row } = await preview('5.0.0')
+
+      expect(row.outsideConflict).toEqual(OUTSIDE)
+      expect(row.flagged).toEqual(FLAGGED)
+
+      const [result] = (await confirmContinue('5.0.0')).results
+
+      expect(result).toMatchObject({ status: 'merged', outsideConflict: OUTSIDE, flagged: FLAGGED })
+      expect(await git(repo, 'log', '-1', '--format=%B', result?.mergeSha ?? '')).toBe(BODY)
+      const tree = await git(repo, 'rev-parse', `${result?.mergeSha}^{tree}`)
+
+      expect(approvedTree).toBe(`${RELEASE}=${tree}`)
+
+      expect(
+        (await git(repo, 'diff', '--numstat', '--no-renames', autoMergeTree, result?.mergeSha ?? ''))
+          .split('\n')
+          .filter((line) => {
+            return !line.endsWith('\ta.ts')
+          }),
+      ).toEqual(['2\t1\tb.ts', '1\t1\tdeploy.ts', '0\t1\tgone.ts'])
+    })
+
+    it('are in the commit body once after a failed push and a resume, which still reports them', async () => {
+      const { repo } = await resolveWithEdits()
+      const bare = await git(repo, 'config', 'remote.origin.url')
+
+      await preview('5.0.0')
+      await installHook(bare, 'pre-receive', 'exit 1')
+
+      expect((await confirmContinue('5.0.0')).results).toMatchObject([{ status: 'push-aborted' }])
+
+      await fs.rm(path.join(bare, 'hooks', 'pre-receive'))
+
+      const [result] = (await confirmContinue('5.0.0')).results
+
+      expect(result).toMatchObject({ status: 'merged', outsideConflict: OUTSIDE })
+      expect(await git(repo, 'log', '-1', '--format=%B', result?.mergeSha ?? '')).toBe(BODY)
+    })
+
+    it('add nothing to the commit when there are none', async () => {
+      const { repo, wt } = await handOffScope()
+
+      await write(wt, 'a.ts', 'resolved\n')
+
+      expect((await preview('5.0.0')).row).toMatchObject({ outsideConflict: [], flagged: [] })
+      await confirmContinue('5.0.0')
+
+      expect(await git(repo, 'log', '-1', '--format=%B', await originSha(repo, RELEASE))).toBe(
+        `Merge remote-tracking branch 'origin/dev' into ${RELEASE}`,
       )
     })
   })
@@ -2155,7 +2251,7 @@ describe('commitMerge', () => {
     await git(wt, 'add', 'conflict.txt')
 
     const startedAt = Date.now()
-    const outcome = await commitMerge(wt, 1000)
+    const outcome = await commitMerge(wt, 'merge', 1000)
 
     expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining('timed out') })
     expect(Date.now() - startedAt).toBeLessThan(15_000)
