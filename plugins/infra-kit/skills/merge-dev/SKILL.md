@@ -22,7 +22,7 @@ In a repo whose `infra-kit.json` sets `"gitFlow": "main"` there is no `dev`: the
 `origin/main`.
 
 **Version floor.** Read the lines above first. On `{"error": …}` from either, or an `infra-kit
-version` below `0.11.15`, or a `git --version` below `2.42` (git needs to be that new for
+version` below `0.71.0`, or a `git --version` below `2.42` (git needs to be that new for
 `AUTO_MERGE`, which the resolution hand-off reads per worktree), tell the human to update — `pnpm add
 -g infra-kit@<version>` with the version `pnpm view infra-kit version` prints (a bare `@latest` can
 reinstall the cached old one) or `infra-kit setup` for the CLI, their system package manager for git —
@@ -31,9 +31,9 @@ and stop.
 **cwd.** Every call runs from the directory Claude Code was launched in — the repo root. If the
 shell was `cd`'d elsewhere, `cd` back first (the CLI also accepts `-C <dir>`).
 
-Do not reproduce any step with `git merge`, `git commit`, `git push` or `gh`. Those skip the
-mechanical checks the CLI makes — the scope check against `AUTO_MERGE`, the tree binding, the atomic
-push, the recorded-dev reclassify.
+Do not reproduce any step with `git merge`, `git commit`, `git push` or `gh`: that skips the scope
+check, the tree binding and the atomic push. "Solve it yourself" from the human does not permit it
+either: name the branch and the refused files, and ask for an explicit yes to raw git.
 
 ## 0. The autonomy contract
 
@@ -42,12 +42,11 @@ release branch is only done once it is pushed. You drive it end to end with **no
 human:
 
 - **Clean merges** (git merged them with no conflict) are pushed without asking, but only after the
-  verify command (section 1) passes on each one. A clean merge that fails verify is not pushed: it
-  is handed off like a conflict, and you fix it (section 4, `verify-failed`) — unless dev itself is
-  red, which no merge commit can fix.
+  verify command (section 1) passes on each one. One that fails is handed off like a conflict
+  (section 4, `verify-failed`).
 - **Conflicted branches** and **clean merges that failed verify** are handed off, fixed by you, and
-  verified by you in a loop until `--continue`'s preview is clean; then you commit and push them
-  (section 6) without asking. The passing verify is the gate, not a human.
+  verified by you in a loop until `--continue`'s preview is clean; then you review, commit and push
+  them (section 6) without asking.
 
 Do not ask which branches, do not ask before the first run, do not stop mid-resolution to ask about a
 hunk, and do not ask whether to push: resolve on your best judgement, flag doubtful hunks in the
@@ -91,27 +90,29 @@ only for the same tree and the same command, so changing it re-runs the whole su
 2. **Run.** Execute exactly the `rerun` given, `--yes` appended, unchanged. This verifies and
    atomically pushes every clean branch that passed, and for each conflicted branch — and each
    clean merge that failed verify — creates a resolution worktree at
-   `<root>-worktrees/merge-dev/<branch-slug>` — detached, mid-merge, with a state file recording
-   `baseSha`, `devSha` and `conflictPaths` (or `editablePaths`).
+   `<root>-worktrees/merge-dev/<branch-slug>` — detached, mid-merge, with a JSON state file at
+   `resolution.statePath` (`baseSha`, `devSha`, `conflictPaths`, `editablePaths`).
 3. **Exit 1 with parseable JSON `results` is the expected hand-off, not a failure** — the CLI exits 1
    whenever a branch was handed off, so CI sees an incomplete run. Exit 1 with
    `{"status": "error", "message"}` (no `results`) is an unexpected failure: relay `message` and stop.
    Non-JSON stdout, or exit 1 with no JSON (an older CLI), is a crash: stop and show stderr.
 
-Nothing in section 2 is retried. `hook-failed`, `error`, a clean `push-aborted`, and a
-`verify-failed` row **without** a `resolution` (a fast-forward — dev itself fails verify — or a
-hand-off that could not be built, its cause after `hand-off:` in `reason`) go into the final report
-(section 8) with the CLI's `reason` verbatim. A `verify-failed` row **with** a `resolution` is a
+An `origin-moved` row (someone pushed to, rewound or deleted the branch during verify): run section 2
+once more for it with `--versions`, unless `reason` says it was deleted. Nothing else here is retried.
+
+`hook-failed`, `error`, a clean `push-aborted`, and a `verify-failed` row **without** a `resolution` (a
+fast-forward — dev itself fails verify — or a hand-off that could not be built, its cause after
+`hand-off:` in `reason`) go into the final report (section 8) with the CLI's `reason` verbatim. A `verify-failed` row **with** a `resolution` is a
 hand-off like any other.
 
 **Resolution states**, per handed-off branch's `resolution.state`:
 
-| State           | Meaning                                                     | What you do                                                                                                              |
-| --------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `needs-agent`   | A real conflict outside the lockfile.                       | Resolve it — section 4.                                                                                                  |
-| `lockfile-only` | The only conflict is `pnpm-lock.yaml`.                      | No editing; go straight to section 5 — the CLI merges the lockfile itself.                                               |
-| `verify-failed` | A clean merge whose verify failed; `conflictPaths` is `[]`. | Fix it within `editablePaths` — section 4, last part.                                                                    |
-| `exists`        | A hand-off for this branch was left unfinished by a run.    | Resume it with `--continue` (section 5) as if you had just handed it off — its scope is `editablePaths` when it has one. |
+| State           | Meaning                                                     | What you do                                                                |
+| --------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `needs-agent`   | A real conflict outside the lockfile.                       | Resolve it — section 4.                                                    |
+| `lockfile-only` | The only conflict is `pnpm-lock.yaml`.                      | No editing; go straight to section 5 — the CLI merges the lockfile itself. |
+| `verify-failed` | A clean merge whose verify failed; `conflictPaths` is `[]`. | Fix it — section 4, last part.                                             |
+| `exists`        | A hand-off for this branch was left unfinished by a run.    | Resume it as if you had just handed it off.                                |
 
 ## 3. Permissions
 
@@ -123,16 +124,20 @@ rules, carry on, and name `infra-kit setup` once in the final report as the fix.
 
 ## 4. Resolving conflicts in the worktree
 
-Before editing a `needs-agent` hand-off, run the read-only `git -C <worktreePath> rev-parse -q
---verify AUTO_MERGE` (a `verify-failed` one has none: git writes it only for a conflict). If it is
-missing, that worktree's git is below the floor — report the branch as blocked with the manual fallback
-(section 9) and move to the next branch.
+**One scope for every hand-off:** the `editablePaths` in the file at `statePath` — the conflicts, and
+every file either side changed (only `conflictPaths` when the file has no such list). The CLI refuses a
+new file, a file neither side changed, and lint, TypeScript or Vitest config that did not conflict.
+Edit outside the conflicts only to repair what the merge broke. Moved routes, merged functions, a new
+deployment structure or a product rule is not a merge fix: report the branch as blocked.
+
+With four or more hand-offs, give groups of them to fresh agents that only edit files, and copy this
+section into their brief. Only you run the CLI.
 
 Inside `worktreePath`:
 
-- Edit or delete **only** paths in `conflictPaths`, and never `pnpm-lock.yaml` — the CLI rebuilds it
-  from dev's side inside `--continue`. **Never run `pnpm` yourself while the lockfile has conflict
-  markers**: pnpm silently re-resolves the whole tree and can bump ranged dependencies.
+- Never edit `pnpm-lock.yaml`: the CLI rebuilds it from dev inside `--continue` when it conflicted, both
+  sides changed it, or you edited a `package.json` (`lockfileMerged: true` — name it in the report).
+  **Never run `pnpm` yourself while it has conflict markers**: pnpm re-resolves the whole tree.
 - Run **no mutating git command** — no `add`, `commit`, `merge --continue`, `checkout --`, `reset`,
   `stash`. The CLI stages, commits and pushes; you only edit files on disk.
 - Read freely for context: `git show :1:<path>` / `:2:<path>` / `:3:<path>` (base/ours/theirs),
@@ -147,12 +152,8 @@ Inside `worktreePath`:
   **⚠ needs review** with the question in one sentence. Do not stop to ask.
 
 **A `verify-failed` hand-off** has no markers: git merged it cleanly, and the row's `reason` is the
-tail of the failing verify. Its scope is `resolution.editablePaths` (every path either side changed
-since the merge base, never `pnpm-lock.yaml`) instead of `conflictPaths`; every other rule above
-holds. The lockfile stays git's merge of it unless both sides changed it or you edit a
-`package.json`; then the CLI rebuilds it from dev on every `--continue` (`lockfileMerged: true`
-in the row — name it in the report line). Either way you never edit it. First decide whose failure
-it is; the three readings are exclusive:
+tail of the failing verify. Every rule above holds. First decide whose failure it is; the three
+readings are exclusive:
 
 - **the environment failed** — the failure names no file of ours: a registry or network error,
   `ENOSPC`, out of memory, a timeout, `command not found`. Edit nothing. `--abort` the hand-off
@@ -167,8 +168,7 @@ diff --name-only <baseSha>...<devSha>`) and names nothing the release side chang
   red** with the failing line, next step "fix on dev, then re-run".
 - **the merge is red** — a semantic conflict: dev's change and the release branch's change break
   each other with no textual overlap (a renamed export the release still calls, a changed type the
-  release still passes). Fix it within `editablePaths`, keeping both intents as for a conflict, and
-  keep one report line per edited file.
+  release still passes). Fix it, keeping both intents, with one report line per edited file.
 
 A fix makes the merged code work; it never makes the check quiet. Do not delete, skip or `.only` a
 test, weaken an assertion, edit lint, `tsconfig` or CI config to silence a failure, or revert one
@@ -186,14 +186,11 @@ After each round of edits, run `infra-kit release merge-dev --continue --version
 exits 2 with a clean preview or a `blocked` row. Act on the code:
 
 - `unmerged-paths`, `markers-remaining`: finish the named paths, preview again.
-- `verify-failed`: read `reason` (the tail of the failing command's output). When the failure is in
-  a conflicted path, or caused by how you resolved one (a type error, a lint error, a failing test
-  touching the merged code), fix it in the conflicted paths — `editablePaths` for a `verify-failed`
-  hand-off — and preview again. When the fix would need a file outside that scope, the hand-off
-  cannot carry it: stop this branch and report it as blocked with the failing output and the
-  manual fallback (section 9).
-- `out-of-scope-edit`: you touched a path outside the scope (`conflictPaths`, or `editablePaths`)
-  — revert that edit by hand (edit the file back; no git command), preview again.
+- `verify-failed`: read `reason` (the tail of the failing command's output), fix the cause inside the
+  scope and preview again. When the fix needs a file outside the scope, stop this branch and report it
+  as blocked with the failing output and the manual fallback (section 9).
+- `out-of-scope-edit`: revert the named paths by hand (edit the file back; no git command), preview
+  again.
 - `tree-changed` on `pnpm-lock.yaml` saying **the registry moved**: the CLI already rebuilt it —
   preview again.
 - `verify-mutated-tree`, `parents-mismatch`, any other `tree-changed`, `git-too-old`: stop this
@@ -206,6 +203,10 @@ A preview that is clean has already run `V` on that exact tree; the `--yes` run 
 (`verify.reused: true`) instead of running the suite again.
 
 ## 6. Commit and push — no stop
+
+**Review first.** When a clean preview row has a non-empty `outsideConflict` or `flagged`, or you resolved
+a schema, auth or payment file, a fresh agent reads the worktree's diff against both sides and answers
+one question: "Which behaviour of either side is lost?" Fix what it finds and preview again.
 
 When every handed-off branch is either clean in its last preview or stopped, run each clean branch's
 `rerun` verbatim (`--continue --tree <branch>=<treeSha> … --yes`), batched as the CLI gave it — do
@@ -220,29 +221,36 @@ hook rewrote the tree, that commit is never pushable — report it with `--abort
 A **resolved** branch's `push-aborted` keeps its commit: the same `--continue` rerun resumes and
 pushes that commit. Run it once more; report if it aborts a second time.
 
-## 7. `--abort`
+## 7. `--abort` and `--hold`
 
-Only on the human's request, as the recorded next step in the report, or for a `verify-failed`
+**`--abort`** only on the human's request, as the recorded next step in the report, or for a `verify-failed`
 hand-off section 4 reads as **the environment failed** or **dev is red** — never otherwise on your
 own initiative. It is confirm-gated: run the preview, show which worktrees and state files go, and run
 the `rerun` with `--yes` on their "go" — for those two `verify-failed` readings, without asking,
-since nothing is lost a re-run cannot rebuild. It deletes the worktree and state file only — no commit,
-push or ref move.
+since nothing is lost a re-run cannot rebuild. It deletes the worktree and state file only.
+
+**When the human refuses a branch** ("not now", "do not merge it"), store it at once, in their words:
+`infra-kit release merge-dev --hold "<reason>" --versions <b> --json --agent`. Every later run then leaves
+the branch out, and lists it in `skipped` with `reason: held`. Only the human releases a hold, with
+`--no-hold` in their own terminal: never ask for it, and never work around it.
 
 ## 8. Report
 
 The report is where the human reviews your resolutions, after the push. Per resolved branch, list
-your per-file lines from section 4 with every **⚠ needs review** question first, the `diffStat`, and
+your per-file lines from section 4 with every **⚠ needs review** question first — every `flagged` file is
+one — then `review: <what the second agent found>` or `review: not needed`, the `diffStat`, and
 `lockfileMerged` with `lockfileDiffStat` (`vsDev` should show only what the release branch itself
 added). Label hunks `rerere` pre-resolved **"rerere (recorded resolution)"**, never as your own work.
 
-Then end with one markdown table, one row per branch, including skipped rows:
+Then end with one markdown table, one row per branch, including skipped rows (a `held` one with its
+`detail` word for word):
 
 | Branch           | Result               | Commit / reason                        | Next step          |
 | ---------------- | -------------------- | -------------------------------------- | ------------------ |
 | `release/v1.2.3` | ✅ pushed (clean)    | `a1b2c3d`                              | —                  |
 | `release/v1.2.4` | ✅ pushed (resolved) | `e4f5a6b` · 2 files, 1 ⚠               | —                  |
-| `release/v1.3.0` | ⏸ blocked            | `verify-failed`: needs `src/other.ts`  | manual fallback    |
+| `release/v1.3.0` | ⏸ blocked            | `verify-failed`: needs a new file      | manual fallback    |
+| `release/v1.5.0` | ⏸ held               | the human's reason                     | human: `--no-hold` |
 | `release/v1.4.0` | ❌ dev is red        | `pnpm run qa` — the first failing line | fix on dev, re-run |
 | `release/v1.1.9` | ⏭ skipped            | hotfix (targets main)                  | —                  |
 
@@ -253,8 +261,7 @@ the strength of exit 0 alone; read its own row in `results`.
 ## 9. The manual fallback
 
 For a branch the hand-off cannot carry (`git-too-old`, a repeated `verify-mutated-tree` /
-`parents-mismatch`, or a fix that needs a file outside `conflictPaths` / `editablePaths`). Every
-step is the **human's**, in their own terminal:
+`parents-mismatch`, or a fix outside the scope). Every step is the **human's**, in their own terminal:
 
 1. `infra-kit worktrees add <release>` for a normal worktree of the release branch.
 2. Merge `origin/dev` there, resolve, commit.
@@ -262,15 +269,7 @@ step is the **human's**, in their own terminal:
 
 ## 10. What not to do
 
-- Do not run `git merge`, `git commit`, `git push` or `gh` for any part of this flow.
 - Do not read exit 2 `confirmation_required`, or exit 1 with hand-off JSON, as a failure.
-- Do not edit outside `resolution.conflictPaths` (`resolution.editablePaths` for `verify-failed`),
-  and never edit `pnpm-lock.yaml`.
-- Do not fix dev's own failure inside a merge — `--abort` it and report **dev is red** instead.
 - Do not make verify green by deleting, skipping or loosening a test or a check.
-- Do not run `pnpm` in a resolution worktree while `pnpm-lock.yaml` carries conflict markers.
-- Do not ask whether to push — not for clean merges, not for resolved ones.
-- Do not run `--yes` on a `--continue` whose last preview was not clean.
 - Do not retry `hook-failed`, `git-too-old`, a clean branch's `push-aborted`, or a `verify-failed`
   row that carries no `resolution`.
-- Do not exceed the section 5 budget.

@@ -1147,10 +1147,24 @@ test('U18: no procedure body carries a retired clause', () => {
 
 // merge-dev's resolution hand-off needs a newer CLI than the other procedure skills (§2.3 of
 // .omc/plans/merge-dev-skill.md: AUTO_MERGE support requires git ≥ 2.42, published only once the
-// CLI hand-off itself is out), so its floor is pinned higher; 0.11.15 is where a `qa`-style verify's
-// build output stops failing the scope check. Every other skill keeps the 0.8.0 floor that has
-// applied since the plugin went skills-only.
-const VERSION_FLOORS = { 'merge-dev': '0.11.15' }
+// CLI hand-off itself is out), so its floor is pinned higher; 0.71.0 is where a conflict hand-off
+// carries the one scope the skill describes, and where `--hold` exists. Every other skill keeps the
+// 0.8.0 floor that has applied since the plugin went skills-only.
+const VERSION_FLOORS = { 'merge-dev': '0.71.0' }
+
+// A resolution can pass qa and still drop what one side did (two sessions of December 2026): the
+// second reader is the only step that looks for it, and a report with no `review:` line hides that the
+// step was skipped. The size cap keeps every later rule paying for itself.
+test('U20: merge-dev keeps its review step and its report line, and does not grow', () => {
+  const { file, body } = procedureSkill('merge-dev')
+  const text = joinedParagraphs(body)
+  for (const rule of ['"Which behaviour of either side is lost?"', '`review: not needed`', '`outsideConflict` or `flagged`', '--hold "<reason>"']) {
+    assert.ok(text.includes(rule), `${rel(file)} must state ${rule}`)
+  }
+  const raw = readText(file)
+  assert.ok(Buffer.byteLength(raw) <= 18321, `${rel(file)} is ${Buffer.byteLength(raw)} bytes, over 18321`)
+  assert.ok(raw.split('\n').length - 1 <= 276, `${rel(file)} is over 276 lines`)
+})
 
 // The floor line is the same bytes in every procedure skill AND in doctor: a drifted copy would read
 // a different command, and `--version` is not one the CLI has.
