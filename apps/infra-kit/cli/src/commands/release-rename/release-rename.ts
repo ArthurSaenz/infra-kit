@@ -9,8 +9,8 @@ import type { PRMetadata } from 'src/integrations/gh/pr-lifecycle'
 import { fetchPRReviewState } from 'src/integrations/gh/pr-status'
 import type { PRReviewState } from 'src/integrations/gh/pr-status'
 import { getProjectRoot } from 'src/integrations/git/git-utils'
-import { buildJiraVersionUrl, loadJiraConfigOptional } from 'src/integrations/jira/api'
-import type { JiraConfig } from 'src/integrations/jira/types'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
+import type { ReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
@@ -157,15 +157,15 @@ const resolveRefs = async (options: ReleaseRenameArgs): Promise<{ oldRef: string
   return { oldRef, newRef }
 }
 
-const requireJiraConfig = async (): Promise<JiraConfig> => {
-  const config = await loadJiraConfigOptional()
+const requireTracker = async (): Promise<ReleaseTracker> => {
+  const provider = getReleaseTracker()
+  const tracker = await provider.connectOptional()
 
-  if (config !== null) return config
+  if (tracker !== null) return tracker
 
   return refuse({
     operation: OPERATION,
-    remediation:
-      'set JIRA_BASE_URL / JIRA_TOKEN / JIRA_PROJECT_ID / JIRA_EMAIL (e.g. `infra-kit env-load`), then re-run',
+    remediation: `${provider.setupHint} (e.g. \`infra-kit env-load\`), then re-run`,
     stderrExcerpt: 'Jira is not configured, so the fix version cannot be renamed',
   })
 }
@@ -193,21 +193,21 @@ interface PreflightInput {
   probe: RenameProbe
   details: ProbeDetails
   classification: Exclude<RenameClassification, { kind: 'conflict' | 'done' }>
-  jiraConfig: JiraConfig
+  tracker: ReleaseTracker
 }
 
 /** Each check is skipped once the step it protects is done, so a resume is not refused by its own progress. */
 const runPreflight = async (input: PreflightInput): Promise<PreflightResult> => {
-  const { target, probe, details, classification, jiraConfig } = input
+  const { target, probe, details, classification, tracker } = input
   const { places } = classification
 
   assertActive(target, hasActiveRename(probe, places))
   await assertGitHubPermissions(target, places)
-  await assertJiraPermission(places, jiraConfig)
+  await assertJiraPermission(places, tracker)
   await assertNoActiveRuns(target, places)
   await assertNoMergeDevRecord(target)
 
-  if (classification.kind === 'fresh') await assertFreshAnchor({ target, probe, details, config: jiraConfig })
+  if (classification.kind === 'fresh') await assertFreshAnchor({ target, probe, details })
 
   const anchorNumber = probe.anchorPr?.number ?? null
 
@@ -343,13 +343,13 @@ const alreadyRenamed = async (target: RenameTarget, probe: RenameProbe) => {
 const renameRelease = async (options: ReleaseRenameArgs, config: InfraKitConfig) => {
   const { oldRef, newRef } = await resolveRefs(options)
   const { oldId, newId } = parseRenameRefs(oldRef, newRef)
-  const jiraConfig = await requireJiraConfig()
+  const tracker = await requireTracker()
   const target = buildRenameTarget(await getProjectRoot(), oldId, newId)
-  const { probe, details } = await probeRename(target, jiraConfig)
+  const { probe, details } = await probeRename(target, tracker)
 
   logger.debug({ probe }, 'release rename: probe')
 
-  const expectedLink = details.jiraByOldName ? buildJiraVersionUrl(jiraConfig, details.jiraByOldName) : null
+  const expectedLink = details.jiraByOldName?.url ?? null
 
   assertAnchorLinked(target, probe, expectedLink)
 
@@ -358,7 +358,7 @@ const renameRelease = async (options: ReleaseRenameArgs, config: InfraKitConfig)
   if (classification.kind === 'conflict') return refuseConflict(target, classification)
   if (classification.kind === 'done') return alreadyRenamed(target, probe)
 
-  const preflight = await runPreflight({ target, probe, details, classification, jiraConfig })
+  const preflight = await runPreflight({ target, probe, details, classification, tracker })
   const openInOrca = config.worktrees?.openInOrca === true
   const newPrTitle = preflight.prType === null ? null : formatPrTitle(newId, preflight.prType)
 
@@ -382,7 +382,7 @@ const renameRelease = async (options: ReleaseRenameArgs, config: InfraKitConfig)
     probe,
     details,
     places: classification.places,
-    jiraConfig,
+    tracker,
     prMetadata: preflight.prMetadata,
     prType: preflight.prType,
     openInOrca,

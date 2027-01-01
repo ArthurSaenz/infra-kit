@@ -11,14 +11,13 @@ import {
 import type { PRMetadata } from 'src/integrations/gh/pr-lifecycle'
 import { moveWorktree, renameLocalBranch, setUpstream } from 'src/integrations/git/git-utils'
 import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/integrations/git/merge-refs'
-import { findVersionById, updateJiraVersion } from 'src/integrations/jira/api'
-import type { JiraConfig } from 'src/integrations/jira/types'
 import {
   buildOrcaTerminalTitle,
   closeOrcaWorktreeTerminals,
   openOrcaWorktreeTerminal,
   probeOrca,
 } from 'src/integrations/orca'
+import type { ReleaseTracker } from 'src/integrations/release-tracker'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { logger } from 'src/lib/logger'
 import { formatPrTitle } from 'src/lib/release-id'
@@ -36,7 +35,7 @@ export interface StepContext {
   probe: RenameProbe
   details: ProbeDetails
   places: RenamePlaces
-  jiraConfig: JiraConfig
+  tracker: ReleaseTracker
   /** Present whenever `pr-open` is pending. */
   prMetadata: PRMetadata | null
   prType: ReleaseType | null
@@ -69,20 +68,20 @@ function requireValue<T>(value: T | null | undefined, what: string): T {
 }
 
 const renameJira = async (ctx: StepContext): Promise<string> => {
-  const versionId = String(requireValue(ctx.details.jiraVersion, 'the Jira version').id)
-  const current = await findVersionById(versionId, ctx.jiraConfig)
+  const versionId = requireValue(ctx.details.jiraVersion, 'the Jira version').id
+  const current = await ctx.tracker.findById(versionId)
 
   if (current === null) throw new Error(`Jira version ${versionId} no longer exists`)
 
-  if (current.released || current.archived) {
+  if (current.state !== 'open') {
     refuse({
       operation: `rename Jira fix version ${current.name}`,
       remediation: 'an active release only — un-release or un-archive it in Jira first',
-      stderrExcerpt: `it was ${current.released ? 'released' : 'archived'} after preflight`,
+      stderrExcerpt: `it was ${current.state} after preflight`,
     })
   }
 
-  await updateJiraVersion({ versionId, name: ctx.target.newName }, ctx.jiraConfig)
+  await ctx.tracker.update(versionId, { name: ctx.target.newName })
 
   return `${current.name} → ${ctx.target.newName}`
 }

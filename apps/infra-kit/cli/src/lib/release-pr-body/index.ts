@@ -1,1 +1,1 @@
-export { buildReleasePrBody, parseJiraVersionIdFromPrBody } from './release-pr-body'
+export { buildReleasePrBody } from './release-pr-body'

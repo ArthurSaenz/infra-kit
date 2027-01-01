@@ -10,11 +10,11 @@ import {
   listOpenPRBodies,
 } from 'src/integrations/gh/pr-lifecycle'
 import { hasOperationInProgress } from 'src/integrations/git/scratch-worktree'
-import { buildJiraVersionUrl, getMyJiraPermissions } from 'src/integrations/jira/api'
-import type { JiraConfig } from 'src/integrations/jira/types'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
 import { defaultIsListening } from 'src/integrations/portless'
 import type { IsListening } from 'src/integrations/portless'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
+import type { ReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode } from 'src/lib/agent-mode'
 import { readDevContext } from 'src/lib/dev-context/dev-context'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -24,7 +24,6 @@ import { logger } from 'src/lib/logger'
 import { readRecord, recordPath } from 'src/lib/merge-dev-records/merge-dev-records'
 import { parseBranchName, parseReleaseRef } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import { parseJiraVersionIdFromPrBody } from 'src/lib/release-pr-body'
 
 import { STEP_ORDER } from './rename-classifier'
 import type { RenameClassification, RenamePlaces, RenameProbe, RenameStep } from './rename-classifier'
@@ -171,20 +170,18 @@ export const assertGitHubPermissions = async (target: RenameTarget, places: Rena
   }
 }
 
-const JIRA_ADMIN_PERMISSIONS = ['ADMINISTER_PROJECTS', 'ADMINISTER']
-
-/** Renaming a version needs Administer Projects or Administer Jira; caught here so a 403 never lands mid-run. */
-export const assertJiraPermission = async (places: RenamePlaces, config: JiraConfig): Promise<void> => {
+/** Renaming a version can need a permission of its own; caught here so a 403 never lands mid-run. */
+export const assertJiraPermission = async (places: RenamePlaces, tracker: ReleaseTracker): Promise<void> => {
   if (hasDoneStep(places, 'jira')) return
 
-  const granted = await getMyJiraPermissions(config, JIRA_ADMIN_PERMISSIONS)
+  const access = await tracker.checkRenameAccess()
 
-  if (Object.values(granted).some(Boolean)) return
+  if (access.allowed) return
 
   refuse({
     operation: 'rename the Jira fix version',
-    remediation: 'ask a Jira admin for the Administer Projects permission on this project, then re-run',
-    stderrExcerpt: 'the Jira user has neither Administer Projects nor Administer Jira',
+    remediation: access.remediation,
+    stderrExcerpt: access.reason,
   })
 }
 
@@ -249,18 +246,16 @@ interface FreshAnchorInput {
   target: RenameTarget
   probe: RenameProbe
   details: ProbeDetails
-  config: JiraConfig
 }
 
 /** Ownership never rests on the Jira id alone: the body link must match the name, and no other PR may claim it. */
 export const assertFreshAnchor = async (input: FreshAnchorInput): Promise<void> => {
-  const { target, probe, details, config } = input
+  const { target, probe, details } = input
   const linked = probe.anchorPr?.bodyJiraId ?? null
   const byName = details.jiraByOldName
 
-  if (linked === null || byName === null || String(byName.id) !== linked) {
-    const expected =
-      byName === null ? `a Jira fix version named ${target.oldName}` : buildJiraVersionUrl(config, byName)
+  if (linked === null || byName === null || byName.id !== linked) {
+    const expected = byName === null ? `a Jira fix version named ${target.oldName}` : byName.url
 
     refuse({
       operation: `rename release ${target.oldLabel}`,
@@ -273,7 +268,7 @@ export const assertFreshAnchor = async (input: FreshAnchorInput): Promise<void> 
     return (
       pr.headRefName !== target.oldBranch &&
       parseBranchName(pr.headRefName) !== null &&
-      parseJiraVersionIdFromPrBody(pr.body) === linked
+      getReleaseTracker().findReleaseId(pr.body) === linked
     )
   })
 

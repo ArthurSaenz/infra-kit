@@ -77,7 +77,7 @@ beforeEach(() => {
     releaseDate: '2026-10-28',
   } as never)
 
-  vi.mocked(updateJiraVersion).mockResolvedValue({ success: true } as never)
+  vi.mocked(updateJiraVersion).mockResolvedValue({ success: true, version: { id: '1', name: 'v1.2.5' } } as never)
 })
 
 afterEach(() => {

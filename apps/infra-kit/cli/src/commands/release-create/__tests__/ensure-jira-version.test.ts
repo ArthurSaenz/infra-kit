@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createJiraReleaseTracker } from 'src/integrations/release-tracker/jira-release-tracker'
 import { expectRejection } from 'src/lib/errors/__tests__/expect-rejection'
 import { OperationError } from 'src/lib/errors/operation-error'
 
@@ -59,7 +60,7 @@ const version = (overrides: Record<string, unknown> = {}) => {
 const run = (description?: string, releaseDate?: string) => {
   return createSingleRelease({
     id,
-    jiraConfig,
+    tracker: createJiraReleaseTracker(jiraConfig),
     description,
     ...(releaseDate === undefined ? {} : { releaseDate }),
     type: 'regular',
@@ -143,6 +144,7 @@ describe('createSingleRelease — Jira fix version reuse', () => {
   // leave the PR and the fix version permanently disagreeing with nothing to say which is current.
   it('writes a changed description through to the existing version', async () => {
     mocks.findVersionByName.mockResolvedValue(version({ description: 'stale' }))
+    mocks.updateJiraVersion.mockResolvedValue({ success: true, version: version({ description: 'current' }) })
 
     await run('current')
 

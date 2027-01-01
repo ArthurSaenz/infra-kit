@@ -1,6 +1,6 @@
 import { $ } from 'zx'
 
-import { getProjectVersions, loadJiraConfigOptional } from 'src/integrations/jira'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
 import { logger } from 'src/lib/logger'
 import { parseBranchName } from 'src/lib/release-id'
 
@@ -45,14 +45,14 @@ const parseRemoteRefs = async (): Promise<string[]> => {
 }
 
 const fetchJiraVersionNames = async (): Promise<string[]> => {
-  const config = await loadJiraConfigOptional()
+  const tracker = await getReleaseTracker().connectOptional()
 
-  if (!config) return []
+  if (!tracker) return []
 
-  const versions = await getProjectVersions(config)
+  const releases = await tracker.listReleases()
 
-  return versions.map((v) => {
-    return v.name
+  return releases.map(({ name }) => {
+    return name
   })
 }
 

@@ -21,10 +21,9 @@ import {
   lsRemoteHead,
   revParseVerify,
 } from 'src/integrations/git'
-import { buildJiraVersionUrl, findVersionByName, loadJiraConfigOptional } from 'src/integrations/jira'
-import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
-import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { listOrcaTerminals, orcaCallerInsideTargets } from 'src/integrations/orca'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
+import type { LinkedIssueCount, ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
@@ -77,10 +76,8 @@ interface DoneStep {
 }
 
 interface JiraPlan {
-  version: JiraVersion
-  fixCount: number
-  affectsCount: number
-  url: string
+  version: TrackedRelease
+  issueCounts: LinkedIssueCount[]
 }
 
 interface ReleaseRemovePlan {
@@ -104,8 +101,8 @@ interface ReleaseRemovePlan {
   remoteTipSha: string | null
   pr: PRStatus | null
   jira: JiraPlan | null
-  jiraConfig: JiraConfig | null
-  moveIssuesTo: JiraVersion | null
+  tracker: ReleaseTracker | null
+  moveIssuesTo: TrackedRelease | null
 }
 
 interface ReleaseRemoveStructured {
@@ -218,33 +215,37 @@ const assertJiraRemovable = (plan: ReleaseRemovePlan, args: ReleaseRemoveArgs): 
   // itself fails. It follows that D2c is unenforceable on this path by construction, not by choice.
   if (args.skipJira) return
 
-  if (!plan.jiraConfig) {
+  if (!plan.tracker) {
     // `--skip-jira` is named here although `assertAgentRemoveInput` refuses it for an agent: the
     // refusal text already routes the agent to a human's terminal, so the loop "pass --skip-jira" →
     // "not permitted under agent mode" ends there rather than here.
     refuse({
       operation: `remove release ${plan.label}`,
-      remediation:
-        'set JIRA_BASE_URL / JIRA_TOKEN / JIRA_PROJECT_ID / JIRA_EMAIL, or pass --skip-jira to tear down the branch and PR and leave any fix version alone',
+      remediation: `${getReleaseTracker().setupHint}, or pass --skip-jira to tear down the branch and PR and leave any fix version alone`,
       stderrExcerpt: 'Jira is not configured, so a fix version for this release cannot be checked or removed',
     })
   }
 
   if (!plan.jira) return
 
-  const { version, fixCount, affectsCount } = plan.jira
+  const { version, issueCounts } = plan.jira
 
   // D2c: a released or archived version means the release has shipped and is history rather than
   // scaffolding — the same class of signal as the MERGED PR guard — so it refuses the whole teardown.
-  if (version.released || version.archived) {
+  if (version.state !== 'open') {
     refuse({
       operation: `remove Jira fix version "${version.name}"`,
       remediation: 'un-release it in Jira first, or remove the release without it via --skip-jira',
-      stderrExcerpt: `fix version "${version.name}" is already ${version.released ? 'released' : 'archived'}`,
+      stderrExcerpt: `fix version "${version.name}" is already ${version.state}`,
     })
   }
 
-  if (fixCount === 0 && affectsCount === 0) return
+  // Every row, so a link the tracker counts is never lost silently.
+  const hasLinkedIssues = issueCounts.some(({ count }) => {
+    return count !== 0
+  })
+
+  if (!hasLinkedIssues) return
   if (plan.moveIssuesTo) return
 
   // The two counts are never summed: they count two different fields and one issue can carry the
@@ -253,7 +254,11 @@ const assertJiraRemovable = (plan: ReleaseRemovePlan, args: ReleaseRemoveArgs): 
     operation: `remove Jira fix version "${version.name}"`,
     remediation:
       'deleting it would clear both fields on those issues with no way to restore them — pass --move-issues-to <version> to reassign both, or clear the version from the issues in Jira first',
-    stderrExcerpt: `${version.name} is set as fixVersion on ${fixCount} issue(s) and as affectsVersion on ${affectsCount} issue(s)`,
+    stderrExcerpt: `${version.name} is set ${issueCounts
+      .map(({ field, count }) => {
+        return `as ${field} on ${count} issue(s)`
+      })
+      .join(' and ')}`,
   })
 }
 
@@ -349,42 +354,31 @@ const assertCallerOutsideOrcaWorktree = async (worktreePath: string): Promise<vo
 }
 
 interface JiraPreflight {
-  jiraConfig: JiraConfig | null
+  tracker: ReleaseTracker | null
   jira: JiraPlan | null
-  moveIssuesTo: JiraVersion | null
+  moveIssuesTo: TrackedRelease | null
 }
 
 /** `--move-issues-to` is resolved HERE so a typo'd target fails before any mutation, not at step 5. */
 const buildJiraPreflight = async (id: ReleaseId, args: ReleaseRemoveArgs): Promise<JiraPreflight> => {
-  const empty: JiraPreflight = { jiraConfig: null, jira: null, moveIssuesTo: null }
+  const empty: JiraPreflight = { tracker: null, jira: null, moveIssuesTo: null }
 
   if (args.skipJira) return empty
 
-  const jiraConfig = await loadJiraConfigOptional()
+  const tracker = await getReleaseTracker().connectOptional()
 
-  if (!jiraConfig) return empty
+  if (!tracker) return empty
 
-  const version = await findVersionByName(formatJiraName(id), jiraConfig)
-  const moveIssuesTo = args.moveIssuesTo ? await resolveMoveTarget(args.moveIssuesTo, jiraConfig) : null
+  const version = await tracker.findByName(formatJiraName(id))
+  const moveIssuesTo = args.moveIssuesTo ? await resolveMoveTarget(args.moveIssuesTo, tracker) : null
 
-  if (!version) return { jiraConfig, jira: null, moveIssuesTo }
+  if (!version) return { tracker, jira: null, moveIssuesTo }
 
-  const counts = await getVersionRelatedIssueCounts(version.id, jiraConfig)
-
-  return {
-    jiraConfig,
-    moveIssuesTo,
-    jira: {
-      version,
-      fixCount: counts.issuesFixedCount,
-      affectsCount: counts.issuesAffectedCount,
-      url: buildJiraVersionUrl(jiraConfig, version),
-    },
-  }
+  return { tracker, moveIssuesTo, jira: { version, issueCounts: await tracker.countLinkedIssues(version.id) } }
 }
 
-const resolveMoveTarget = async (name: string, config: JiraConfig): Promise<JiraVersion> => {
-  const target = await findVersionByName(name, config)
+const resolveMoveTarget = async (name: string, tracker: ReleaseTracker): Promise<TrackedRelease> => {
+  const target = await tracker.findByName(name)
 
   if (target) return target
 
@@ -442,7 +436,16 @@ const buildPlan = async (branch: string, args: ReleaseRemoveArgs): Promise<Relea
   }
 }
 
-/** Projection for `logger.debug`: the plan carries live Jira credentials, which must never reach a log. */
+/** How many issues carry the version in `field`; `null` when the tracker has no such field. */
+const countOf = (jira: JiraPlan | null, field: string): number | null => {
+  return (
+    jira?.issueCounts.find((row) => {
+      return row.field === field
+    })?.count ?? null
+  )
+}
+
+/** Projection for `logger.debug`: the plan carries live objects, and a log needs their names only. */
 const describePlan = (plan: ReleaseRemovePlan): Record<string, unknown> => {
   return {
     branch: plan.branch,
@@ -455,25 +458,31 @@ const describePlan = (plan: ReleaseRemovePlan): Record<string, unknown> => {
     localTipSha: plan.localTipSha,
     remoteTipSha: plan.remoteTipSha,
     pr: plan.pr,
-    jiraConfigured: plan.jiraConfig !== null,
+    jiraConfigured: plan.tracker !== null,
     jiraVersion: plan.jira ? { id: plan.jira.version.id, name: plan.jira.version.name } : null,
-    jiraFixCount: plan.jira?.fixCount ?? null,
-    jiraAffectsCount: plan.jira?.affectsCount ?? null,
+    jiraFixCount: countOf(plan.jira, 'fixVersion'),
+    jiraAffectsCount: countOf(plan.jira, 'affectsVersion'),
     moveIssuesTo: plan.moveIssuesTo ? { id: plan.moveIssuesTo.id, name: plan.moveIssuesTo.name } : null,
   }
 }
 
-// Keyed on the FLAG, not on `jiraConfig === null`. Those coincide only because `assertJiraRemovable`
+// Keyed on the FLAG, not on `tracker === null`. Those coincide only because `assertJiraRemovable`
 // refuses an unconfigured Jira before the confirm is ever rendered; derive the label from the absent
 // config and the day that refusal is relaxed the confirm text starts attributing a flag the operator
 // never passed — and no test can catch it, because the wrong-label case is unreachable until then.
 const describeJiraLine = (plan: ReleaseRemovePlan, skipJira: boolean): string => {
   if (skipJira) return 'skipped (--skip-jira)'
-  if (!plan.jiraConfig) return 'skipped (Jira not configured)'
+  if (!plan.tracker) return 'skipped (Jira not configured)'
   if (!plan.jira) return 'none found'
 
-  const { version, fixCount, affectsCount } = plan.jira
-  const attached = `fixVersion on ${fixCount} issue(s), affectsVersion on ${affectsCount} issue(s)`
+  const { version, issueCounts } = plan.jira
+
+  const attached = issueCounts
+    .map(({ field, count }) => {
+      return `${field} on ${count} issue(s)`
+    })
+    .join(', ')
+
   const move = plan.moveIssuesTo ? `, reassigned to ${plan.moveIssuesTo.name}` : ''
 
   return `${version.name} — ${attached}${move}`
@@ -679,18 +688,26 @@ const deleteRemoteBranchStep = async (plan: ReleaseRemovePlan): Promise<'deleted
 const assertIssueCountsUnchanged = async (
   plan: ReleaseRemovePlan,
   jira: JiraPlan,
-  config: JiraConfig,
+  tracker: ReleaseTracker,
 ): Promise<void> => {
-  const counts = await getVersionRelatedIssueCounts(jira.version.id, config)
+  const counts = await tracker.countLinkedIssues(jira.version.id)
 
-  if (counts.issuesFixedCount === jira.fixCount && counts.issuesAffectedCount === jira.affectsCount) return
+  const isUnchanged = counts.every(({ count }, index) => {
+    return count === jira.issueCounts[index]?.count
+  })
+
+  if (isUnchanged) return
 
   const rerun = `re-run \`infra-kit release remove --version ${plan.label}\``
 
   refuse({
     operation: `remove Jira fix version "${jira.version.name}"`,
     remediation: `the fix version was NOT removed and every other step is complete — ${rerun} so the guard re-evaluates the new counts`,
-    stderrExcerpt: `issue counts changed since preflight: fixVersion ${jira.fixCount} → ${counts.issuesFixedCount}, affectsVersion ${jira.affectsCount} → ${counts.issuesAffectedCount}`,
+    stderrExcerpt: `issue counts changed since preflight: ${counts
+      .map(({ field, count }, index) => {
+        return `${field} ${jira.issueCounts[index]?.count} → ${count}`
+      })
+      .join(', ')}`,
   })
 }
 
@@ -699,9 +716,9 @@ const removeJiraStep = async (
   args: ReleaseRemoveArgs,
 ): Promise<ReleaseRemoveStructured['jira']> => {
   if (args.skipJira) return 'skipped'
-  if (!plan.jira || !plan.jiraConfig) return 'absent'
+  if (!plan.jira || !plan.tracker) return 'absent'
 
-  await assertIssueCountsUnchanged(plan, plan.jira, plan.jiraConfig)
+  await assertIssueCountsUnchanged(plan, plan.jira, plan.tracker)
 
   // Logged BEFORE the delete: afterwards the id is the only handle that still exists, and it is what
   // an Atlassian support request needs.
@@ -710,17 +727,7 @@ const removeJiraStep = async (
     '🗑️ removing Jira fix version',
   )
 
-  await removeJiraVersion(
-    {
-      versionId: plan.jira.version.id,
-      // ONE flag, BOTH parameters: mapping it to `moveFixIssuesTo` alone would lose the affects links
-      // through the very flag that exists to prevent data loss, and would leave a version with only
-      // affects links permanently unremovable.
-      moveFixIssuesTo: plan.moveIssuesTo?.id,
-      moveAffectedIssuesTo: plan.moveIssuesTo?.id,
-    },
-    plan.jiraConfig,
-  )
+  await plan.tracker.remove(plan.jira.version.id, { moveIssuesTo: plan.moveIssuesTo?.id })
 
   return 'removed'
 }
@@ -746,7 +753,9 @@ const buildResult = (plan: ReleaseRemovePlan, results: StepResults): ReleaseRemo
     remoteBranch: results.remoteBranch,
     remoteTipSha: plan.remoteTipSha,
     jira: results.jira,
-    jiraVersion: plan.jira ? { id: plan.jira.version.id, name: plan.jira.version.name, url: plan.jira.url } : null,
+    jiraVersion: plan.jira
+      ? { id: plan.jira.version.id, name: plan.jira.version.name, url: plan.jira.version.url }
+      : null,
   }
 }
 

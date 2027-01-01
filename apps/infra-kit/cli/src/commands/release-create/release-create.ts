@@ -4,12 +4,8 @@ import select from '@inquirer/select'
 import { z } from 'zod'
 
 import { createReleaseFormProvider } from 'src/commands/release-create/release-form'
-import { loadJiraConfig } from 'src/integrations/jira'
-// Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
-// `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
-// calls, and a partial mock drops every export it does not name — so a barrel import both broke
-// those tests and, worse, would have silently sent a mocked run down the wrong branch.
-import { matchesJiraApiError } from 'src/integrations/jira/jira-api-error'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
+import type { ReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -357,13 +353,13 @@ const confirmReleases = async (entries: ReleaseEntry[], confirmedCommand: boolea
 
 interface ExecuteOneArgs {
   entry: ReleaseEntry
-  jiraConfig: Awaited<ReturnType<typeof loadJiraConfig>>
+  tracker: ReleaseTracker
 }
 
 const executeOne = async (
   args: ExecuteOneArgs,
 ): Promise<{ result?: ReleaseCreationResult; failure?: FailedRelease }> => {
-  const { entry, jiraConfig } = args
+  const { entry, tracker } = args
   const label = displayLabel(entry.id)
   const prTitleLabel = entry.id.kind === 'version' ? `v${entry.id.raw}` : entry.id.name
 
@@ -379,7 +375,7 @@ const executeOne = async (
 
     const result = await createSingleRelease({
       id: entry.id,
-      jiraConfig,
+      tracker,
       description: entry.description,
       ...(entry.releaseDate === undefined ? {} : { releaseDate: entry.releaseDate }),
       type: entry.type,
@@ -397,21 +393,19 @@ const executeOne = async (
     // `cause.message`, so a JiraApiError — which has neither — rendered as nothing but the generic
     // remediation below. A dead token used to advise "verify the version or name is unique", which
     // sent operators to check two things that were both fine.
-    const jiraFailure = matchesJiraApiError(error) ? error : undefined
+    const trackerFailure = getReleaseTracker().readFailure(error)
 
     // A refusal raised with its own next step keeps it: the generic advice below would replace the one
     // sentence that says what to do about THIS failure (see the existing-branch refusal).
     const ownRemediation = error instanceof OperationError ? error.remediation : undefined
 
     const fallbackRemediation =
-      jiraFailure?.kind === 'auth'
-        ? 'reissue the Atlassian API token and update JIRA_TOKEN'
-        : 'verify the version or name is unique and the base branch is clean'
+      trackerFailure?.authHint ?? 'verify the version or name is unique and the base branch is clean'
 
     const err = new OperationError(error, {
       operation: `create release ${prTitleLabel} (${entry.type})`,
       remediation: ownRemediation ?? fallbackRemediation,
-      stderrExcerpt: jiraFailure?.message,
+      stderrExcerpt: trackerFailure?.message,
     })
 
     logger.error(`❌ ${err.message}\n`)
@@ -460,7 +454,7 @@ export const releaseCreate = async (args: ReleaseCreateArgs) => {
     argument: 'release',
   })
 
-  const jiraConfig = await loadJiraConfig()
+  const tracker = await getReleaseTracker().connect()
 
   let known: SemVer[] | null = null
 
@@ -508,7 +502,7 @@ export const releaseCreate = async (args: ReleaseCreateArgs) => {
   // refused pull, an existing branch, a Jira error) still leaves the checkout on its base branch.
   try {
     for (const entry of entries) {
-      const { result, failure } = await executeOne({ entry, jiraConfig })
+      const { result, failure } = await executeOne({ entry, tracker })
 
       if (result) created.push(result)
       if (failure) failed.push(failure)

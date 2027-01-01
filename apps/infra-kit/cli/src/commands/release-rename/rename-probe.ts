@@ -7,12 +7,11 @@ import { fetchOpenPRsByHead, fetchPRComments, fetchPRsByHeadAllStates } from 'sr
 import { listWorktrees } from 'src/integrations/git/git-utils'
 import type { WorktreeEntry } from 'src/integrations/git/git-utils'
 import { lsRemoteHead, revParseVerify } from 'src/integrations/git/merge-refs'
-import { getProjectVersions } from 'src/integrations/jira/api'
-import type { JiraConfig, JiraVersion } from 'src/integrations/jira/types'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
+import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
 import { displayLabel, formatBranchName, formatJiraName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
-import { parseJiraVersionIdFromPrBody } from 'src/lib/release-pr-body'
 import { classifyDirectory } from 'src/lib/worktrees/sweep-leftover'
 import type { DirectoryState } from 'src/lib/worktrees/sweep-leftover'
 
@@ -56,8 +55,8 @@ export const buildRenameTarget = (projectRoot: string, oldId: ReleaseId, newId: 
 
 /** What preflight and the steps need beyond the classifier's input. */
 export interface ProbeDetails {
-  jiraVersion: JiraVersion | null
-  jiraByOldName: JiraVersion | null
+  jiraVersion: TrackedRelease | null
+  jiraByOldName: TrackedRelease | null
   /** The worktree registered at the old path, for the lock and operation guards. */
   oldWorktree: WorktreeEntry | null
 }
@@ -70,7 +69,7 @@ export interface RenameProbeResult {
 const PR_FIELDS_WITH_BODY = 'number,state,title,baseRefName,headRefName,body'
 
 const toHeadPr = (pr: { number: number; body?: string }): HeadPr => {
-  return { number: pr.number, bodyJiraId: parseJiraVersionIdFromPrBody(pr.body ?? '') }
+  return { number: pr.number, bodyJiraId: getReleaseTracker().findReleaseId(pr.body ?? '') }
 }
 
 const openPrsOn = async (head: string): Promise<HeadPr[]> => {
@@ -159,20 +158,20 @@ const probeAnchor = async (oldBranch: string): Promise<AnchorPr | null> => {
   return {
     number: anchor.number,
     state: anchor.state,
-    bodyJiraId: parseJiraVersionIdFromPrBody(anchor.body),
+    bodyJiraId: getReleaseTracker().findReleaseId(anchor.body),
     comments,
   }
 }
 
-const probeJira = async (target: RenameTarget, bodyJiraId: string | null, config: JiraConfig) => {
-  const versions = await getProjectVersions(config)
+const probeJira = async (target: RenameTarget, bodyJiraId: string | null, tracker: ReleaseTracker) => {
+  const versions = await tracker.listReleases()
   const newLower = target.newName.toLowerCase()
 
   const jiraVersion =
     bodyJiraId === null
       ? null
       : (versions.find((version) => {
-          return String(version.id) === bodyJiraId
+          return version.id === bodyJiraId
         }) ?? null)
 
   // Case-insensitive: whether Jira Cloud treats version names that way for uniqueness is unverified.
@@ -190,7 +189,7 @@ const probeJira = async (target: RenameTarget, bodyJiraId: string | null, config
 }
 
 /** Read-only: git, GitHub and Jira are the journal, so every run starts from what they say now. */
-export const probeRename = async (target: RenameTarget, jiraConfig: JiraConfig): Promise<RenameProbeResult> => {
+export const probeRename = async (target: RenameTarget, tracker: ReleaseTracker): Promise<RenameProbeResult> => {
   const { projectRoot, oldBranch, newBranch } = target
 
   const [anchorPr, openOldPrs, openNewPrs, oldRemoteSha, newRemoteSha, localOldSha, localNewSha, worktree] =
@@ -207,7 +206,7 @@ export const probeRename = async (target: RenameTarget, jiraConfig: JiraConfig):
 
   const [compareOldToNew, jira, childPrs, localNewTracksNew] = await Promise.all([
     probeCompare(oldRemoteSha, newRemoteSha),
-    probeJira(target, anchorPr?.bodyJiraId ?? null, jiraConfig),
+    probeJira(target, anchorPr?.bodyJiraId ?? null, tracker),
     // No PR can target a base that is gone from origin.
     oldRemoteSha === null ? Promise.resolve([]) : listOpenPRsByBase(oldBranch),
     localNewSha === null ? Promise.resolve(false) : tracksOwnOriginBranch(projectRoot, newBranch),
@@ -234,8 +233,8 @@ export const probeRename = async (target: RenameTarget, jiraConfig: JiraConfig):
       ? {
           id: jiraVersion.id,
           name: jiraVersion.name,
-          released: jiraVersion.released,
-          archived: jiraVersion.archived,
+          released: jiraVersion.state === 'released',
+          archived: jiraVersion.state === 'archived',
         }
       : null,
     jiraByNewName: jira.byNewName ? { id: jira.byNewName.id } : null,

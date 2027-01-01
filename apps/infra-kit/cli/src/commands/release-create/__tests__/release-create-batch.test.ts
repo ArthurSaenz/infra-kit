@@ -1,6 +1,7 @@
 import select from '@inquirer/select'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { JiraApiError } from 'src/integrations/jira/jira-api-error'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -21,8 +22,8 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('src/integrations/jira', () => {
-  return { loadJiraConfig: mocks.loadJiraConfig }
+vi.mock('src/integrations/jira', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/jira')>()), loadJiraConfig: mocks.loadJiraConfig }
 })
 
 vi.mock('src/lib/git-guard', () => {
@@ -173,6 +174,36 @@ describe('releaseCreate — batch behaviour around the per-entry guard', () => {
     const result = await releaseCreate({ releases, confirmedCommand: true })
 
     expect(result.structuredContent.failedReleases[0]?.error).toContain('M src/foo.ts')
+  })
+
+  // OperationError renders neither the cause's message nor its kind, so both have to be put there.
+  it('names the token and quotes Jira when Jira rejects the credentials', async () => {
+    const failure = new JiraApiError({
+      status: 404,
+      seraphLoginReason: 'AUTHENTICATED_FAILED',
+      body: 'no project could be found with id 1',
+      context: 'Failed to get Jira project versions',
+    })
+
+    mocks.createSingleRelease.mockRejectedValue(failure)
+
+    const result = await releaseCreate({ releases, confirmedCommand: true })
+    const error = result.structuredContent.failedReleases[0]?.error
+
+    expect(error).toContain('reissue the Atlassian API token and update JIRA_TOKEN')
+    expect(error).toContain(failure.message)
+  })
+
+  it('keeps the generic advice for a Jira failure that is not about credentials', async () => {
+    mocks.createSingleRelease.mockRejectedValue(
+      new JiraApiError({ status: 500, seraphLoginReason: null, body: '', context: 'Failed to create Jira version' }),
+    )
+
+    const result = await releaseCreate({ releases, confirmedCommand: true })
+    const error = result.structuredContent.failedReleases[0]?.error
+
+    expect(error).toContain('verify the version or name is unique and the base branch is clean')
+    expect(error).toContain('Jira returned HTTP 500')
   })
 
   // One spec string carries the whole release: the date has to reach Jira AND the `--yes` echo, or

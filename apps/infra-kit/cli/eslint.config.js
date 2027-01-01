@@ -209,8 +209,16 @@ const noImportCycles = {
 const SPAWN_MESSAGE =
   'Call an external service through its adapter in src/integrations/<service>. A local process that is not a service call needs an entry in scripts/service-boundary.js.'
 
+const TRACKER_PATTERN = {
+  group: ['**/integrations/jira'],
+  message: 'Use getReleaseTracker() from src/integrations/release-tracker, so that the tracker stays replaceable.',
+}
+
+const EXEMPT_FROM_SPAWN_BAN = [...Object.keys(LOCAL_PROCESS_FILES), ...PENDING_ADAPTER_FILES]
+
 /**
- * Only `src/integrations` runs external services, so nothing else imports a spawn primitive.
+ * Only `src/integrations` runs external services, so nothing else imports a spawn primitive. And only the
+ * release tracker knows that the tracker is Jira.
  *
  * It uses the typescript-eslint twin of `no-restricted-imports`: a second object that set the core rule
  * would REPLACE the ink/react and zx `question` bans above. The twin also allows type-only imports.
@@ -218,7 +226,7 @@ const SPAWN_MESSAGE =
  */
 const serviceBoundary = {
   files: ['src/**/*.{ts,tsx}'],
-  ignores: ['src/integrations/**', '**/__tests__/**', ...Object.keys(LOCAL_PROCESS_FILES), ...PENDING_ADAPTER_FILES],
+  ignores: ['src/integrations/**', '**/__tests__/**', ...EXEMPT_FROM_SPAWN_BAN],
   rules: {
     'ts/no-restricted-imports': [
       'error',
@@ -229,8 +237,17 @@ const serviceBoundary = {
             return { name, message: SPAWN_MESSAGE, allowTypeImports: true }
           }),
         ],
+        patterns: [TRACKER_PATTERN],
       },
     ],
+  },
+}
+
+/** The files `serviceBoundary` skips may spawn, and nothing more. The two file sets must stay disjoint. */
+const serviceBoundaryOfExemptFiles = {
+  files: EXEMPT_FROM_SPAWN_BAN,
+  rules: {
+    'ts/no-restricted-imports': ['error', { patterns: [TRACKER_PATTERN] }],
   },
 }
 
@@ -285,6 +302,7 @@ export default config().then((base) => {
     layerBoundary,
     noImportCycles,
     serviceBoundary,
+    serviceBoundaryOfExemptFiles,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
     nodeOwnedIsNames,

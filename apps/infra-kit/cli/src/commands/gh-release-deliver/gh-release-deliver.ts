@@ -11,11 +11,13 @@ import {
 } from 'src/integrations/gh'
 import type { PRStatus } from 'src/integrations/gh'
 import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch, getProjectRoot } from 'src/integrations/git'
+// eslint-disable-next-line ts/no-restricted-imports -- delivery moves to the release tracker last
 import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
 // Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
 // `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
 // calls, and a partial mock drops every export it does not name — so a barrel import both broke
 // those tests and, worse, would have silently sent a mocked run down the wrong branch.
+// eslint-disable-next-line ts/no-restricted-imports -- delivery moves to the release tracker last
 import { matchesJiraApiError } from 'src/integrations/jira/jira-api-error'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'

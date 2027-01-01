@@ -5,13 +5,16 @@ import { describe, expect, it } from 'vitest'
 import { LOCAL_PROCESS_FILES, PENDING_ADAPTER_FILES } from '../../../scripts/service-boundary.js'
 import {
   BINARY_OWNERS,
+  exportedNames,
   fetchCallers,
   forbiddenDynamicImports,
   foreignLiteralArgv,
   foreignTaggedCalls,
   importersOf,
+  importersOfPath,
   nodeHttpImporters,
   staticImports,
+  trackerTermsIn,
   unlistedAdapterBinaries,
 } from './service-scan'
 import type { SourceFile } from './service-scan'
@@ -167,6 +170,46 @@ describe('raw doors are open to the pinned callers only', () => {
   })
 })
 
+const JIRA_PATH = /integrations\/jira(?:\/|$)|^\.\.\/jira(?:\/|$)/
+
+const textOf = (path: string): string => {
+  return files.find((file) => {
+    return file.path === path
+  })?.text as string
+}
+
+describe('only the release tracker knows Jira', () => {
+  it('has one importer of the Jira adapter, and delivery until it moves', () => {
+    expect(importersOfPath(JIRA_PATH, 'integrations/jira/', files)).toEqual([
+      'commands/gh-release-deliver/gh-release-deliver.ts',
+      'integrations/release-tracker/jira-release-tracker.ts',
+    ])
+  })
+
+  it('has one importer of the Jira mapping', () => {
+    expect(importersOfPath(/jira-release-tracker/, '-', files)).toEqual(['integrations/release-tracker/index.ts'])
+  })
+
+  it('exports the choice and the port types, and no Jira type', () => {
+    expect(exportedNames(textOf('integrations/release-tracker/index.ts'))).toEqual([
+      'LinkedIssueCount',
+      'NewRelease',
+      'ReleaseChanges',
+      'ReleaseState',
+      'ReleaseTracker',
+      'ReleaseTrackerProvider',
+      'RenameAccess',
+      'TrackedRelease',
+      'TrackerFailure',
+      'getReleaseTracker',
+    ])
+  })
+
+  it('has no Jira term in the port', () => {
+    expect(trackerTermsIn(textOf('integrations/release-tracker/types.ts'))).toEqual([])
+  })
+})
+
 describe('other ways around an adapter', () => {
   it('has no dynamic import of a spawn primitive or of an adapter leaf', () => {
     expect(settled(forbiddenDynamicImports(files))).toEqual([
@@ -263,6 +306,26 @@ describe('the scanner reports each forbidden form', () => {
     ])
 
     expect(importersOf(name, home, at('commands/x/x.ts', `import { type ${name} } from 'y'`))).toEqual([])
+  })
+
+  it.each([
+    "import type { JiraConfig } from 'src/integrations/jira'",
+    "import { findVersionById } from 'src/integrations/jira/api'",
+    "import { findVersionById } from '../jira/api'",
+  ])('a new importer of Jira: %s', (text) => {
+    expect(importersOfPath(JIRA_PATH, 'integrations/jira/', at('integrations/gh/x.ts', text))).toEqual([
+      'integrations/gh/x.ts',
+    ])
+  })
+
+  it('a Jira term in the port and an extra export of the tracker index', () => {
+    expect(trackerTermsIn('interface A { projectId: number }')).toEqual(['projectId'])
+
+    expect(exportedNames("export type {\n  A,\n  JiraConfig,\n} from './x'\nexport const b = 1")).toEqual([
+      'A',
+      'JiraConfig',
+      'b',
+    ])
   })
 
   it('a new importer of node:http and a new fetch', () => {

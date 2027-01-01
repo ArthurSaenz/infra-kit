@@ -25,8 +25,8 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('src/integrations/jira', () => {
-  return { loadJiraConfig: mocks.loadJiraConfig }
+vi.mock('src/integrations/jira', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/jira')>()), loadJiraConfig: mocks.loadJiraConfig }
 })
 
 vi.mock('src/lib/git-guard', () => {

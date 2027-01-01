@@ -280,8 +280,14 @@ describe('release remove — Jira unconfigured (D2d)', () => {
       return e
     })
 
-    expect((error as Error).message).toContain('Jira is not configured')
-    expect((error as Error).message).toContain('--skip-jira')
+    expect((error as Error).message).toContain(
+      'Jira is not configured, so a fix version for this release cannot be checked or removed',
+    )
+
+    expect((error as Error).message).toContain(
+      'set JIRA_BASE_URL / JIRA_TOKEN / JIRA_PROJECT_ID / JIRA_EMAIL, or pass --skip-jira to tear down the branch and PR and leave any fix version alone',
+    )
+
     expect(removeReleaseWorktreeIfPresent).not.toHaveBeenCalled()
   })
 

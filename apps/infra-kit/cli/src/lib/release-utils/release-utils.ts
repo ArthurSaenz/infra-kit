@@ -1,4 +1,4 @@
-import { getProjectVersions, loadJiraConfigOptional } from 'src/integrations/jira'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { logger } from 'src/lib/logger'
 // Type-only cross-layer import: src/lib/prompts/types.ts is intentionally a
@@ -21,15 +21,14 @@ export interface JiraVersionInfo {
 export const getJiraVersionInfo = async (): Promise<Map<string, JiraVersionInfo>> => {
   const info = new Map<string, JiraVersionInfo>()
 
-  const jiraConfig = await loadJiraConfigOptional()
+  const provider = getReleaseTracker()
+  const tracker = await provider.connectOptional()
 
-  if (!jiraConfig) return info
+  if (!tracker) return info
 
   try {
-    const versions = await getProjectVersions(jiraConfig)
-
-    for (const version of versions) {
-      info.set(version.name, { description: version.description || null, releaseDate: version.releaseDate || null })
+    for (const { name, description, plannedDate } of await tracker.listReleases()) {
+      info.set(name, { description, releaseDate: plannedDate })
     }
   } catch (error) {
     // WARN, not ERROR: the only residue is cosmetic — release rows render without their Jira
@@ -38,7 +37,7 @@ export const getJiraVersionInfo = async (): Promise<Map<string, JiraVersionInfo>
     // `Promise.all`, so throwing here would take the whole listing down over missing decoration.
     logger.warn(
       { err: error },
-      'Jira descriptions unavailable — the release list will render without them. If this persists, check JIRA_EMAIL / JIRA_TOKEN.',
+      `Jira descriptions unavailable — the release list will render without them. If this persists, ${provider.credentialsHint}.`,
     )
   }
 

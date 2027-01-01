@@ -2,7 +2,7 @@ import input from '@inquirer/input'
 import { z } from 'zod'
 
 import { getReleasePRsWithInfo, updateReleasePRBody } from 'src/integrations/gh'
-import { buildJiraVersionUrl, findVersionByName, loadJiraConfig, updateJiraVersion } from 'src/integrations/jira'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -163,7 +163,7 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
   // Normalised once, at the boundary, so nothing below has to know two spellings of "clear".
   const wantedDate = normaliseClearIntent(releaseDateArg)
 
-  const jiraConfig = await loadJiraConfig()
+  const tracker = await getReleaseTracker().connect()
 
   let selectedBranch: string
 
@@ -194,9 +194,9 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
 
   // Jira fix version is named by the Jira convention: `v1.2.3` | `<name>`.
   const versionName = formatJiraName(releaseId)
-  const jiraVersion = await findVersionByName(versionName, jiraConfig)
+  const release = await tracker.findByName(versionName)
 
-  if (!jiraVersion) {
+  if (!release) {
     throw new OperationError(undefined, {
       operation: `edit release ${versionName}`,
       remediation: `create the Jira fix version "${versionName}" first or pick a different release`,
@@ -204,8 +204,8 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
   }
 
   const previous: EditableFields = {
-    description: jiraVersion.description ?? '',
-    releaseDate: jiraVersion.releaseDate || null,
+    description: release.description ?? '',
+    releaseDate: release.plannedDate,
   }
 
   const anyFlag = descriptionArg !== undefined || wantedDate !== undefined
@@ -241,7 +241,7 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
   const descriptionChanged = changedFields.includes('description')
   const dateChanged = changedFields.includes('releaseDate')
 
-  const jiraVersionUrl = buildJiraVersionUrl(jiraConfig, jiraVersion)
+  const jiraVersionUrl = release.url
 
   const buildResult = (changed: boolean) => {
     const structuredContent = {
@@ -290,14 +290,10 @@ export const releaseEdit = async (args: ReleaseEditArgs) => {
     await updateReleasePRBody({ branch: selectedBranch, body: buildReleasePrBody(jiraVersionUrl, next.description) })
   }
 
-  await updateJiraVersion(
-    {
-      versionId: jiraVersion.id,
-      ...(descriptionChanged ? { description: next.description } : {}),
-      ...(dateChanged ? { releaseDate: next.releaseDate } : {}),
-    },
-    jiraConfig,
-  )
+  await tracker.update(release.id, {
+    ...(descriptionChanged ? { description: next.description } : {}),
+    ...(dateChanged ? { plannedDate: next.releaseDate } : {}),
+  })
 
   logger.info(`✅ Updated ${changedFields.join(' and ')} for ${versionName}`)
   logger.info(`🔗  Jira Version: ${jiraVersionUrl}`)

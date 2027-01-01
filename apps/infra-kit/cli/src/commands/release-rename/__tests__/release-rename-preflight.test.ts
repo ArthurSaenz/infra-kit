@@ -121,12 +121,14 @@ const PERMISSION_CASES: RefusalCase[] = [
         env: { JIRA_BASE_URL: undefined, JIRA_TOKEN: undefined, JIRA_EMAIL: undefined, JIRA_PROJECT_ID: undefined },
       }
     },
-    cause: /Jira is not configured/u,
+    cause:
+      /Jira is not configured, so the fix version cannot be renamed.*set JIRA_BASE_URL \/ JIRA_TOKEN \/ JIRA_PROJECT_ID \/ JIRA_EMAIL \(e\.g\. `infra-kit env-load`\), then re-run/u,
   },
   {
     name: 'the Jira user lacks Administer Projects / Administer Jira',
     options: { jiraPermissions: { ADMINISTER_PROJECTS: false } },
-    cause: /neither Administer Projects nor Administer Jira/u,
+    cause:
+      /the Jira user has neither Administer Projects nor Administer Jira.*ask a Jira admin for the Administer Projects permission on this project, then re-run/u,
   },
   {
     name: 'the gh token has no push permission',

@@ -126,6 +126,43 @@ export const unlistedAdapterBinaries = (files: SourceFile[]): string[] => {
   )
 }
 
+/** Files outside `home` that import from a path `pattern` matches, types included. */
+export const importersOfPath = (pattern: RegExp, home: string, files: SourceFile[]): string[] => {
+  return files
+    .filter(({ path, text }) => {
+      return (
+        !path.startsWith(home) &&
+        staticImports(text).some(({ from }) => {
+          return pattern.test(from)
+        })
+      )
+    })
+    .map(({ path }) => {
+      return path
+    })
+}
+
+/** Words that would tie the tracker port to Jira. */
+export const trackerTermsIn = (text: string): string[] => {
+  return captures(text, /(jira|atlassian|fixVersion|projectId)/gi)
+}
+
+/** Every name a module re-exports or declares as an export. */
+export const exportedNames = (text: string): string[] => {
+  const declared = captures(text, /^export (?:const|function|class|interface|type) (\w+)/gm)
+
+  const listed = captures(text, /^export (?:type )?\{([^}]*)\}/gm).flatMap((names) => {
+    return names
+      .split(',')
+      .map((name) => {
+        return name.trim()
+      })
+      .filter(Boolean)
+  })
+
+  return [...declared, ...listed].sort()
+}
+
 /** Files outside `home` that import `name` at runtime. */
 export const importersOf = (name: string, home: string, files: SourceFile[]): string[] => {
   return files

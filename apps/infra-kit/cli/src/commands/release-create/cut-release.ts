@@ -3,8 +3,7 @@ import { $ } from 'zx'
 
 import { createReleaseBranch, fetchOpenPRsByHead } from 'src/integrations/gh'
 import { lsRemoteHead } from 'src/integrations/git/merge-refs'
-import { buildJiraVersionUrl, createJiraVersion, findVersionByName, updateJiraVersion } from 'src/integrations/jira'
-import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
+import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { integrationBranchOf, resolveGitFlow } from 'src/lib/git-flow'
 import { logger } from 'src/lib/logger'
@@ -105,7 +104,7 @@ export const returnToIntegrationBranch = async (): Promise<void> => {
 
 interface CreateSingleReleaseArgs {
   id: ReleaseId
-  jiraConfig: JiraConfig
+  tracker: ReleaseTracker
   description?: string
   /** Planned production date (`yyyy-mm-dd`), written to the Jira fix version. */
   releaseDate?: string
@@ -116,7 +115,7 @@ interface CreateSingleReleaseArgs {
 
 interface EnsureJiraVersionArgs {
   versionName: string
-  jiraConfig: JiraConfig
+  tracker: ReleaseTracker
   description?: string
   releaseDate?: string
 }
@@ -124,11 +123,11 @@ interface EnsureJiraVersionArgs {
 /**
  * Return the project's fix version named `versionName`, creating it only if it is absent.
  *
- * Idempotent on purpose. `createJiraVersion` POSTs unconditionally and Jira answers a
+ * Idempotent on purpose. `ReleaseTracker.create` POSTs unconditionally and Jira answers a
  * duplicate name with a 4xx, so the unconditional create made a *retry* impossible: the
  * version outlives any later git failure, and the next attempt at the same release dies on
  * the leftover rather than on whatever actually went wrong. Reusing it costs one lookup — the
- * same `getProjectVersions` call this module already makes elsewhere — and keeps the older
+ * same version listing this module already makes elsewhere — and keeps the older
  * invariant that a release PR never exists without its fix version.
  */
 // Reuse is deliberately not silent about two things:
@@ -142,31 +141,23 @@ interface EnsureJiraVersionArgs {
 // - A released or archived version is refused rather than reused. Re-cutting a release whose
 //   version was already delivered is a plausible mistake, and quietly attaching a new branch
 //   to a closed version would misreport the delivered scope.
-const ensureJiraVersion = async (args: EnsureJiraVersionArgs): Promise<JiraVersion> => {
-  const { versionName, jiraConfig, description, releaseDate } = args
-  const existing = await findVersionByName(versionName, jiraConfig)
+const ensureJiraVersion = async (args: EnsureJiraVersionArgs): Promise<TrackedRelease> => {
+  const { versionName, tracker, description, releaseDate } = args
+  const existing = await tracker.findByName(versionName)
 
   if (!existing) {
-    const created = await createJiraVersion(
-      {
-        name: versionName,
-        projectId: jiraConfig.projectId,
-        description: description || '',
-        released: false,
-        archived: false,
-        ...(releaseDate === undefined ? {} : { releaseDate }),
-      },
-      jiraConfig,
-    )
-
-    return created.version!
+    return tracker.create({
+      name: versionName,
+      description: description || '',
+      ...(releaseDate === undefined ? {} : { plannedDate: releaseDate }),
+    })
   }
 
-  if (existing.released || existing.archived) {
+  if (existing.state !== 'open') {
     throw new OperationError(undefined, {
       operation: `reuse Jira fix version "${versionName}"`,
       remediation: 'pick a different version, or un-release it in Jira first',
-      stderrExcerpt: `fix version "${versionName}" is already ${existing.released ? 'released' : 'archived'}`,
+      stderrExcerpt: `fix version "${versionName}" is already ${existing.state}`,
     })
   }
 
@@ -174,12 +165,12 @@ const ensureJiraVersion = async (args: EnsureJiraVersionArgs): Promise<JiraVersi
 
   const changes = {
     ...(wanted !== '' && wanted !== (existing.description ?? '') ? { description: wanted } : {}),
-    ...(releaseDate !== undefined && releaseDate !== (existing.releaseDate ?? '') ? { releaseDate } : {}),
+    ...(releaseDate !== undefined && releaseDate !== (existing.plannedDate ?? '') ? { plannedDate: releaseDate } : {}),
   }
 
   if (Object.keys(changes).length === 0) return existing
 
-  const updated = await updateJiraVersion({ versionId: existing.id, ...changes }, jiraConfig)
+  const updated = await tracker.update(existing.id, changes)
 
   // The date is read back from the PUT echo, not taken from the request, because it is reported to
   // the caller (`ReleaseCreationResult.releaseDate`) and Jira may normalise it. Nothing reports the
@@ -187,7 +178,7 @@ const ensureJiraVersion = async (args: EnsureJiraVersionArgs): Promise<JiraVersi
   return {
     ...existing,
     ...changes,
-    ...(changes.releaseDate === undefined ? {} : { releaseDate: updated.version.releaseDate }),
+    ...(changes.plannedDate === undefined ? {} : { plannedDate: updated.plannedDate }),
   }
 }
 
@@ -195,7 +186,7 @@ const ensureJiraVersion = async (args: EnsureJiraVersionArgs): Promise<JiraVersi
  * Create a single release by creating both Jira version and GitHub release branch
  */
 export const createSingleRelease = async (args: CreateSingleReleaseArgs): Promise<ReleaseCreationResult> => {
-  const { id, jiraConfig, description, releaseDate, type = 'regular', baseSha } = args
+  const { id, tracker, description, releaseDate, type = 'regular', baseSha } = args
   // 1. Ensure the Jira version exists (mandatory). For versioned releases this is
   // "v1.2.3" (byte-identical to before); for named releases it is "<name>".
   const versionName = formatJiraName(id)
@@ -236,12 +227,12 @@ export const createSingleRelease = async (args: CreateSingleReleaseArgs): Promis
 
   const jiraVersion = await ensureJiraVersion({
     versionName,
-    jiraConfig,
+    tracker,
     description,
     ...(releaseDate === undefined ? {} : { releaseDate }),
   })
 
-  const jiraVersionUrl = buildJiraVersionUrl(jiraConfig, jiraVersion)
+  const jiraVersionUrl = jiraVersion.url
 
   // 2. Create GitHub release branch
   const releaseInfo = await createReleaseBranch({ id, jiraVersionUrl, type, description, baseSha })
@@ -252,6 +243,6 @@ export const createSingleRelease = async (args: CreateSingleReleaseArgs): Promis
     branchName: releaseInfo.branchName,
     prUrl: releaseInfo.prUrl,
     jiraVersionUrl,
-    releaseDate: jiraVersion.releaseDate || null,
+    releaseDate: jiraVersion.plannedDate,
   }
 }

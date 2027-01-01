@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildJiraVersionUrl } from 'src/integrations/jira/api'
+import { buildReleasePrBody } from 'src/lib/release-pr-body'
 
-import { buildReleasePrBody, parseJiraVersionIdFromPrBody } from '../release-pr-body'
+import { parseJiraVersionIdFromPrBody } from '../pr-body-link'
 
 describe('parseJiraVersionIdFromPrBody', () => {
   const url = buildJiraVersionUrl(
