@@ -1,6 +1,10 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getMainRepoRoot, withScratchWorktree } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -201,7 +205,7 @@ describe('gh-merge-dev — the confirm site propagates its refusal', () => {
   it('an unconfirmed agent run with the branches named throws confirmation_required, pushing nothing', async () => {
     agentMode.source = 'env'
 
-    const error = await ghMergeDev({ confirmedCommand: false, versions: '1.2.5' }).catch((e: unknown) => {
+    const error = await ghMergeDev({ confirmedCommand: false, versions: '1.2.5', verify: true }).catch((e: unknown) => {
       return e
     })
 
@@ -240,9 +244,11 @@ describe('gh-merge-dev — the confirm site propagates its refusal', () => {
       { branch: 'release/v1.2.7', status: 'conflict', conflictPaths: ['src/a.ts', 'pnpm-lock.yaml'] },
     ])
 
-    const error = await ghMergeDev({ confirmedCommand: false, all: true, keepConflicts: true }).catch((e: unknown) => {
-      return e
-    })
+    const error = await ghMergeDev({ confirmedCommand: false, all: true, keepConflicts: true, verify: true }).catch(
+      (e: unknown) => {
+        return e
+      },
+    )
 
     expect((error as StructuredRefusalError).structuredContent).toMatchObject({
       status: 'confirmation_required',
@@ -281,5 +287,71 @@ describe('gh-merge-dev — resolution modes', () => {
     expect(error).toBeInstanceOf(OperationError)
     expect(String((error as Error).message)).toContain(named)
     expect(assertRepoWithOrigin).not.toHaveBeenCalled()
+  })
+})
+
+describe('gh-merge-dev — an agent must check what it pushes', () => {
+  let root: string
+
+  const rootWith = async (scripts: Record<string, string>): Promise<void> => {
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ scripts }))
+    vi.mocked(getMainRepoRoot).mockResolvedValue(root)
+  }
+
+  const run = (args: Partial<Parameters<typeof ghMergeDev>[0]>): Promise<unknown> => {
+    return ghMergeDev({ confirmedCommand: false, all: true, ...args }).catch((e: unknown) => {
+      return e
+    })
+  }
+
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), 'ik-guard-'))
+  })
+
+  afterEach(async () => {
+    agentMode.source = null
+    vi.mocked(getMainRepoRoot).mockResolvedValue('/repo')
+    await fs.rm(root, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['no --verify', undefined, { qa: 'x' }, "--verify='pnpm install --frozen-lockfile && pnpm run qa'"],
+    ['a bare --verify where qa exists', true, { qa: 'x' }, "--verify='pnpm install --frozen-lockfile && pnpm run qa'"],
+    ['no --verify where qa does not exist', undefined, {}, '--verify'],
+  ])('refuses %s, before the PR listing, the fetch and the worktree', async (_name, verify, scripts, required) => {
+    agentMode.source = 'flag'
+    await rootWith(scripts as Record<string, string>)
+
+    for (const keepConflicts of [false, true]) {
+      const error = (await run({ verify, keepConflicts })) as StructuredRefusalError
+
+      expect(error).toBeInstanceOf(StructuredRefusalError)
+      expect(error.exitCode).toBe(2)
+      expect(error.structuredContent).toMatchObject({ status: 'argument_required', argument: 'verify', required })
+      expect(error.message).toContain(required)
+    }
+
+    expect(getReleasePRsWithInfo).not.toHaveBeenCalled()
+    expect(withScratchWorktree).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a bare --verify with no qa script', { verify: true }, {}],
+    ['a named command', { verify: 'pnpm run qa' }, { qa: 'x' }],
+    ['a --dry-run', { dryRun: true }, { qa: 'x' }],
+  ])('lets %s through', async (_name, args, scripts) => {
+    agentMode.source = 'flag'
+    await rootWith(scripts as Record<string, string>)
+    await run(args)
+
+    expect(getReleasePRsWithInfo).toHaveBeenCalledOnce()
+  })
+
+  it('never refuses a human run', async () => {
+    agentMode.source = null
+    await rootWith({ qa: 'x' })
+    await run({ confirmedCommand: true })
+
+    expect(getReleasePRsWithInfo).toHaveBeenCalledOnce()
   })
 })

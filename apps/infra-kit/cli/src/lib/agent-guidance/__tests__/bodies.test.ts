@@ -253,6 +253,9 @@ describe('buildRootBody', () => {
     expect(rendered).toContain('`ik env-load [-c <config>]`')
     expect(rendered).toContain("the project's `defaultEnv`")
     expect(rendered).toContain('`ik release merge-dev`')
+    // The skill has `disable-model-invocation`: sending an agent to it made agents run the CLI with no qa.
+    expect(rendered).not.toContain('`/infra-kit:merge-dev` skill is the agent entry point')
+    expect(rendered).toContain('an agent cannot invoke it and asks the human to type it')
     expect(rendered).toContain('Tickets are prefixed by area')
   })
 

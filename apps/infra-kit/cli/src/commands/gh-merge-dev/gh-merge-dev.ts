@@ -33,6 +33,7 @@ import type { MergePlanEntry, MergeStatus, OriginMove, ReclassifyResult } from '
 import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
 import type { ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
+import { assertAgentVerify } from './verify-guard'
 
 interface GhMergeDevArgs extends RequiredConfirmedOptionArg {
   all?: boolean
@@ -484,6 +485,8 @@ export const ghMergeDev = async (args: GhMergeDevArgs) => {
 
   if (args.continue || args.abort) return runResolutionMode(args)
 
+  if (!dryRun) await assertAgentVerify(verify)
+
   // Per-row exclusion, never a run-level throw: one retitled or dual-base PR must not block
   // merging dev into every other release.
   const candidates: string[] = []
@@ -735,7 +738,7 @@ export const ghMergeDevMcpTool = defineMcpTool({
       .union([z.boolean(), z.string()])
       .optional()
       .describe(
-        'Check each merge before pushing it. `true` runs `pnpm install --frozen-lockfile` — which catches the characteristic dev→release failure, a pnpm-lock.yaml whose text merge is clean but whose result is broken. A string runs that command instead. A branch that fails verification is dropped from the push; nothing is ever rolled back, because verification runs pre-push. Under `continue`, a string runs after the mandatory `pnpm install --frozen-lockfile --ignore-scripts`.',
+        'Check each merge before pushing it. `true` runs `pnpm install --frozen-lockfile` — which catches the characteristic dev→release failure, a pnpm-lock.yaml whose text merge is clean but whose result is broken. A string runs that command instead. A branch that fails verification is dropped from the push; nothing is ever rolled back, because verification runs pre-push. An agent run that omits it, or passes `true` in a repo whose root has a `qa` script, is refused with `argument_required`. Under `continue`, a string runs after the mandatory `pnpm install --frozen-lockfile --ignore-scripts`.',
       ),
     keepConflicts: z
       .boolean()
