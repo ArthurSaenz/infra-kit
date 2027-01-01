@@ -38,7 +38,7 @@ import { installDefaults } from './release-remove-mocks'
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -52,7 +52,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertBaseBranchSwitchable: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),

@@ -5,11 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildProgram } from 'src/entry/program'
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import type { ReleasePRInfo } from 'src/integrations/gh'
+import { lsRemoteHead, pushAtomic, revParseVerify, withScratchWorktree } from 'src/integrations/git'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { CommandDeclinedError } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
-import { lsRemoteHead, pushAtomic, revParseVerify, withScratchWorktree } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { ghMergeDev } from '../gh-merge-dev'
@@ -33,7 +33,7 @@ vi.mock('src/lib/git-flow', async (importOriginal) => {
  * Orchestration-level tests for `ghMergeDev`.
  *
  * The git *semantics* are covered by real-repository tests in `merge-run.test.ts`
- * and `src/lib/git-utils/__tests__/`. What is left here is policy: selector
+ * and `src/integrations/git/__tests__/`. What is left here is policy: selector
  * resolution, the plan → select → confirm → push ordering, the decline path, and
  * the shape of the reported result. Those are worth mocking for, because the
  * question is what this function DOES with its collaborators, not what git does.
@@ -53,7 +53,7 @@ vi.mock('src/integrations/gh', () => {
   return { getReleasePRsWithInfo: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getMainRepoRoot: vi.fn().mockResolvedValue('/repo'),
     withScratchWorktree: vi.fn(),

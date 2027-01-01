@@ -29,7 +29,7 @@ vi.mock('src/lib/infra-kit-config', () => {
 })
 
 // Never spawn git from a unit test — and never let a real repo lookup steer the paths.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

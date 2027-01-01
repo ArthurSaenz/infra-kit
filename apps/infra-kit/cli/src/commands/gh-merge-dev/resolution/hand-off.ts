@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { $ } from 'zx'
 
-import { resolutionWorktreePath, revParseVerify } from 'src/lib/git-utils'
+import { resolutionWorktreePath, revParseVerify } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { readRecord, recordPath, writeRecord } from 'src/lib/merge-dev-records'
 

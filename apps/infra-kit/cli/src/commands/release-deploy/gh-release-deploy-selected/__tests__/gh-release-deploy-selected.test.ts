@@ -48,7 +48,7 @@ vi.mock('src/lib/workflow-envs', async (importOriginal) => {
 // Pin the root at a path with no .github/workflows, so `parseServicesFromWorkflow` returns [] and the
 // run stops at a NAMED downstream gate. Without this the zx mock above makes `getProjectRoot` itself
 // fail, and the tests below would pass on an incidental error rather than the one they claim.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn().mockResolvedValue('/nonexistent-infra-kit-test-root') }
 })
 

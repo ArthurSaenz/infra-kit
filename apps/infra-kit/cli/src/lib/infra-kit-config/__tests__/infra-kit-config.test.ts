@@ -3,14 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/integrations/git'
 // Import AFTER the mock is declared so the module picks up the mocked dep.
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/lib/git-utils'
 
 import { infraKitConfigSchema, vendorSourceSchema, vendorTargetSchema } from '../config-schema'
 import { getInfraKitConfig, getInfraKitConfigPaths, resetInfraKitConfigCache } from '../infra-kit-config'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

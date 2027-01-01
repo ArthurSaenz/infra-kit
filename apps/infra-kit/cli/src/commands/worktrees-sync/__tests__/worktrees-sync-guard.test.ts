@@ -4,8 +4,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getReleasePRs } from 'src/integrations/gh'
+import { getCurrentWorktrees, listWorktrees } from 'src/integrations/git'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, listWorktrees } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import { worktreesSync } from '../worktrees-sync'
@@ -17,7 +17,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getMainRepoRoot: vi.fn(),
@@ -46,7 +46,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-sync-guard-'))
 
-  const { getProjectRoot, getMainRepoRoot } = await import('src/lib/git-utils')
+  const { getProjectRoot, getMainRepoRoot } = await import('src/integrations/git')
 
   vi.mocked(getProjectRoot).mockResolvedValue(tmp)
   vi.mocked(getMainRepoRoot).mockResolvedValue(tmp)

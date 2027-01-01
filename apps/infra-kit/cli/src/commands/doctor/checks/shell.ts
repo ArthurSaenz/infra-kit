@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { getProjectRoot } from 'src/lib/git-utils/git-utils'
+import { getProjectRoot } from 'src/integrations/git/git-utils'
 import { MARKER_END, MARKER_START, buildShellBlock, buildZshenvBlock } from 'src/lib/shell-block'
 
 import type { CheckResult } from '../check-result'

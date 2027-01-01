@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     liesInsideLinkedWorktree: mocks.liesInsideLinkedWorktree,
     hasCleanWorkingTree: mocks.hasCleanWorkingTree,

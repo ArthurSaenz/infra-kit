@@ -9,13 +9,13 @@ import {
   getReleasePRsWithInfo,
 } from 'src/integrations/gh'
 import type { PRStatus } from 'src/integrations/gh'
+import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch } from 'src/integrations/git'
 import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
 import { commandEcho } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveGitFlow } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch } from 'src/lib/git-utils'
 import { jsonOutput } from 'src/lib/json-output'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
@@ -82,7 +82,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     deleteLocalBranch: vi.fn(),
     deleteRemoteBranch: vi.fn(),

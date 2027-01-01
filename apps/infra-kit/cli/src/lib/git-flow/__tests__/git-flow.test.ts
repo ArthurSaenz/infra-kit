@@ -4,12 +4,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/lib/git-utils'
+import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/integrations/git'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import { integrationBranchOf, resolveGitFlow, resolveIntegrationBranch } from '../git-flow'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

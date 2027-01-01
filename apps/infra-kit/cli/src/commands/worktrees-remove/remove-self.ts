@@ -1,12 +1,12 @@
 import fs from 'node:fs/promises'
 import { $ } from 'zx'
 
+import { getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/integrations/git'
 import { OrcaError, probeOrca, runOrca } from 'src/integrations/orca'
 import type { OrcaTerminalCreateResult } from 'src/integrations/orca'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { matchesReleaseBranch } from 'src/lib/release-id'
 import { releaseBranchLabels } from 'src/lib/release-utils'

@@ -19,8 +19,8 @@ const projectRoot = vi.hoisted(() => {
   return { value: '' }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/git-utils')>()
+vi.mock('src/integrations/git', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/integrations/git')>()
 
   return {
     ...actual,

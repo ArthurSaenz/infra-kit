@@ -3,7 +3,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 import { MANIFEST_FILE, VENDOR_DIR, compareToManifest, hasUnknownSchema, readManifest } from 'src/lib/vendor'
 import { defineMcpTool, textContent } from 'src/types'

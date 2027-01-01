@@ -64,7 +64,7 @@ vi.mock('src/lib/git-guard', () => {
 // The picker now runs AFTER the plan, so reaching it means getting through the
 // scratch worktree and the merge planner first. Both are covered against real git
 // elsewhere; here they only need to not touch the disk.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getMainRepoRoot: vi.fn().mockResolvedValue('/repo'),
     withScratchWorktree: vi.fn(async (_args: unknown, fn: (wt: { path: string }) => Promise<unknown>) => {

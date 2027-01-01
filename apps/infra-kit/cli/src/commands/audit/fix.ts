@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 
+import { getProjectRoot } from 'src/integrations/git'
 import {
   resetAdoptionCache,
   resolveAdoption,
@@ -10,7 +11,6 @@ import {
   writeManaged,
 } from 'src/lib/agent-guidance'
 import type { GuidanceWrite, WriteAction } from 'src/lib/agent-guidance'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { wrapHeavyScripts } from 'src/lib/heavy-wrap'
 import { logger } from 'src/lib/logger'
 import {

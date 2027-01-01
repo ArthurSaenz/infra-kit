@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getProjectRoot, getRepoName } from 'src/lib/git-utils'
+import { getProjectRoot, getRepoName } from 'src/integrations/git'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import {
@@ -44,7 +44,7 @@ vi.mock('../migrate-config', () => {
   }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

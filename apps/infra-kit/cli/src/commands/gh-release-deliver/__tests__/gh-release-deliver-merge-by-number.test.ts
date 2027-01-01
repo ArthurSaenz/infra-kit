@@ -83,7 +83,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     deleteLocalBranch: vi.fn(),
     deleteRemoteBranch: vi.fn(),

@@ -3,8 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { readTokenStore, setToken } from 'src/lib/env-tokens'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 
@@ -13,7 +13,7 @@ import { envTokenRemove } from '../env-token-remove'
 const DEV_TOKEN = 'dp.st.dev.REMOVE_CANARY_00001111'
 const PROD_TOKEN = 'dp.st.prod.REMOVE_CANARY_2222aaaa'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn(), getRepoName: vi.fn() }
 })
 

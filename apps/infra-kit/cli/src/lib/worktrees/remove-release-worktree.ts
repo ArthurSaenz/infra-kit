@@ -1,6 +1,6 @@
+import { getCurrentWorktrees, getProjectRoot } from 'src/integrations/git'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { getCurrentWorktrees, getProjectRoot } from 'src/lib/git-utils'
 
 import { removeWorktrees } from './remove-worktrees'
 

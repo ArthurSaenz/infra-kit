@@ -2,13 +2,13 @@ import input from '@inquirer/input'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildProgram } from 'src/entry/program/program'
+import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import type { FakeCommandResult } from 'src/integrations/git/__tests__/zx-command-mock'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveGitFlow, resolveIntegrationBranch } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import type { FakeCommandResult } from 'src/lib/git-utils/__tests__/zx-command-mock'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { jsonOutput } from 'src/lib/json-output'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
@@ -80,7 +80,7 @@ const answer = (command: string): FakeCommandResult => {
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -104,9 +104,9 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
-    ...(await importOriginal<typeof import('src/lib/git-utils')>()),
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getCurrentWorktrees: vi.fn(),
     getMainRepoRoot: vi.fn(),
     getProjectRoot: vi.fn(),

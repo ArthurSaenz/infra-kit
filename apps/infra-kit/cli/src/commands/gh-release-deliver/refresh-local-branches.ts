@@ -1,7 +1,7 @@
 import { $ } from 'zx'
 
+import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/integrations/git'
 import { formatZxError } from 'src/lib/errors/format-zx-error'
-import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 export interface LocalRefreshOutcome {

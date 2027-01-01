@@ -1,10 +1,10 @@
 import confirm from '@inquirer/confirm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { branchExists, deleteLocalBranch, deleteRemoteBranch, getCurrentBranch } from 'src/integrations/git'
 import { removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
-import { branchExists, deleteLocalBranch, deleteRemoteBranch, getCurrentBranch } from 'src/lib/git-utils'
 
 import { releaseRemove } from '../release-remove'
 import { BASE_BRANCH, BRANCH, LABEL, installDefaults } from './release-remove-mocks'
@@ -38,7 +38,7 @@ const state = vi.hoisted(() => {
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
   // Imported INSIDE the factory: this file’s top-level bindings are still in their temporal dead zone.
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -54,7 +54,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertBaseBranchSwitchable: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),

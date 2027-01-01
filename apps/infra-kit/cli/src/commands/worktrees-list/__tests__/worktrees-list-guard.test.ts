@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getCurrentWorktrees } from 'src/lib/git-utils'
+import { getCurrentWorktrees } from 'src/integrations/git'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import { worktreesList } from '../worktrees-list'
@@ -11,7 +11,7 @@ import { worktreesList } from '../worktrees-list'
 // Real `getInfraKitConfig`: git-utils is pointed at a config-less tmpdir so the command's hoisted
 // config read throws the REAL Step 4 message (test 6). getCurrentWorktrees is a spy so the
 // side-effect assertion (test 5) proves the read precedes it.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getMainRepoRoot: vi.fn(),
@@ -30,7 +30,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-list-guard-'))
 
-  const { getProjectRoot, getMainRepoRoot } = await import('src/lib/git-utils')
+  const { getProjectRoot, getMainRepoRoot } = await import('src/integrations/git')
 
   vi.mocked(getProjectRoot).mockResolvedValue(tmp)
   vi.mocked(getMainRepoRoot).mockResolvedValue(tmp)

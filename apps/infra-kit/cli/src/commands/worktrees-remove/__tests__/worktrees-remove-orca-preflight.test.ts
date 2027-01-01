@@ -1,12 +1,12 @@
 import confirm from '@inquirer/confirm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getCurrentWorktrees, getProjectRoot } from 'src/integrations/git'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, getProjectRoot } from 'src/lib/git-utils'
 import { removeWorktrees } from 'src/lib/worktrees'
 
 import { worktreesRemove } from '../worktrees-remove'
@@ -28,7 +28,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getCurrentWorktrees: vi.fn(), getProjectRoot: vi.fn() }
 })
 

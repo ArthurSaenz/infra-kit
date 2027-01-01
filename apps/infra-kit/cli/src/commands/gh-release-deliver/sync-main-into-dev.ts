@@ -1,7 +1,7 @@
 import { $ } from 'zx'
 
+import { fetchOriginBranches, hasAncestorCommit, mergeTree, pushAtomic, revParseVerify } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { fetchOriginBranches, hasAncestorCommit, mergeTree, pushAtomic, revParseVerify } from 'src/lib/git-utils'
 
 export type DevSyncOutcome = 'merged' | 'fast-forward' | 'up-to-date'
 

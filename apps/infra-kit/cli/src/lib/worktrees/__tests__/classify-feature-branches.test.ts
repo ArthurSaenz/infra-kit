@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { FakeCommandResult } from 'src/lib/git-utils/__tests__/zx-command-mock'
+import type { FakeCommandResult } from 'src/integrations/git/__tests__/zx-command-mock'
 
 import { classifyFeatureBranches, readUpstream } from '../feature-branch-refs'
 
@@ -28,7 +28,7 @@ const exitCodes = vi.hoisted(() => {
 // "configured but gone" is git's behaviour, not a string this test could type.
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   const fake = zxCommandMock((command): FakeCommandResult => {
     shellCommands.push(command)

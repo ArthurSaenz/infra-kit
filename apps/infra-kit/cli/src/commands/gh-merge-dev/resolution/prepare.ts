@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { listWorktrees } from 'src/lib/git-utils'
+import { listWorktrees } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 

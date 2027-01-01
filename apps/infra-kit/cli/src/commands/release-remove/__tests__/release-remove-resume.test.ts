@@ -2,10 +2,10 @@ import confirm from '@inquirer/confirm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchPRByHead } from 'src/integrations/gh/pr-status'
+import { getCurrentWorktrees, lsRemoteHead, revParseVerify } from 'src/integrations/git'
 import { findVersionByName } from 'src/integrations/jira'
 import { removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { commandEcho } from 'src/lib/command-echo'
-import { getCurrentWorktrees, lsRemoteHead, revParseVerify } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 
@@ -65,7 +65,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertBaseBranchSwitchable: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),

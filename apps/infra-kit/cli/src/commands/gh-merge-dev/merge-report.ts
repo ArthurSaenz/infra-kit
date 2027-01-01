@@ -1,5 +1,5 @@
+import type { WorktreeEntry } from 'src/integrations/git'
 import { commandEcho } from 'src/lib/command-echo'
-import type { WorktreeEntry } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { SUCCESS_STATUSES, toResponse } from './merge-result'

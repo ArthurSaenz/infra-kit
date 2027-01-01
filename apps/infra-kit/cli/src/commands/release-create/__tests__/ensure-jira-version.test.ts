@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('src/lib/git-utils/merge-refs', () => {
+vi.mock('src/integrations/git/merge-refs', () => {
   return { lsRemoteHead: mocks.lsRemoteHead }
 })
 

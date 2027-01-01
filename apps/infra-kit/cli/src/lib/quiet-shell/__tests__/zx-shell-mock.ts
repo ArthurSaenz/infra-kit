@@ -7,7 +7,7 @@ import { vi } from 'vitest'
  * shell at all. A mock that answers a bare `` $`cmd` `` and a `` $({ quiet: true })`cmd` `` identically
  * stays green when the `quiet` is deleted — and `quiet` is the whole fix for a read-only probe printing
  * `command not found` into the user's terminal. Same reasoning, and the same assertion shape, as
- * `src/lib/git-utils/__tests__/zx-command-mock.ts`.
+ * `src/integrations/git/__tests__/zx-command-mock.ts`.
  */
 export const zxFactoryArgs: unknown[] = []
 

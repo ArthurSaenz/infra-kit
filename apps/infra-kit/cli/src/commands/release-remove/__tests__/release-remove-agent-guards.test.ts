@@ -1,12 +1,12 @@
 import confirm from '@inquirer/confirm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { deleteLocalBranch, deleteRemoteBranch } from 'src/integrations/git'
 import { findVersionByName, loadJiraConfigOptional } from 'src/integrations/jira'
 import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { deleteLocalBranch, deleteRemoteBranch } from 'src/lib/git-utils'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 
 import { releaseRemove, releaseRemoveMcpTool } from '../release-remove'
@@ -67,7 +67,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertBaseBranchSwitchable: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),

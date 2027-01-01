@@ -31,7 +31,7 @@ vi.mock('src/dev/discovery', async (importOriginal) => {
   }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getMainRepoRoot: async () => {
       return MAIN

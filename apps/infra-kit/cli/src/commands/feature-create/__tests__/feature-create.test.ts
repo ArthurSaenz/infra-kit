@@ -8,11 +8,11 @@ import { $, cd } from 'zx'
 
 import { resolveLeaf } from 'src/entry/command-catalog/palette'
 import { buildProgram } from 'src/entry/program/program'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import type { FakeCommandResult } from 'src/integrations/git/__tests__/zx-command-mock'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import type { FakeCommandResult } from 'src/lib/git-utils/__tests__/zx-command-mock'
 
 import { featureCreate } from '../feature-create'
 
@@ -74,7 +74,7 @@ const answer = (command: string): FakeCommandResult => {
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   const fake = zxCommandMock((command) => {
     git.commands.push(command)
@@ -92,9 +92,9 @@ vi.mock('zx', async (importOriginal) => {
   return { ...actual, $ }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
-    ...(await importOriginal<typeof import('src/lib/git-utils')>()),
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: vi.fn(),
     getMainRepoRoot: vi.fn(),
   }

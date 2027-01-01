@@ -5,7 +5,7 @@ import process from 'node:process'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { $ } from 'zx'
 
-import { withScratchWorktree } from 'src/lib/git-utils'
+import { withScratchWorktree } from 'src/integrations/git'
 
 import { planMergeRun, pushableRefs, reclassify, verifyMerges } from '../merge-run'
 

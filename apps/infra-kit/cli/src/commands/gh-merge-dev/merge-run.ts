@@ -6,7 +6,7 @@ import {
   hasMergeInProgress,
   resetScratchWorktree,
   revParseVerify,
-} from 'src/lib/git-utils'
+} from 'src/integrations/git'
 
 /**
  * Terminal state of one release branch in a merge-dev run.

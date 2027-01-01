@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { envLoad } from 'src/commands/env-load'
 import { INFRA_KIT_ENV_TOKEN_VAR } from 'src/integrations/doppler'
+import { getProjectRoot } from 'src/integrations/git'
 import {
   ENV_CLEAR_FILE,
   ENV_LOAD_FILE,
@@ -13,7 +14,6 @@ import {
   INFRA_KIT_SESSION_VAR,
   getSessionCacheDir,
 } from 'src/lib/constants'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 
 import { envClear } from '../env-clear'
@@ -47,8 +47,8 @@ vi.mock('src/lib/infra-kit-config', () => {
   return { getInfraKitConfig: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/git-utils')>()
+vi.mock('src/integrations/git', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/integrations/git')>()
 
   return { ...actual, getProjectRoot: vi.fn() }
 })

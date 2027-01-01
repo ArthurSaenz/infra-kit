@@ -10,9 +10,9 @@
 import * as path from 'node:path'
 import process from 'node:process'
 
+import { getMainRepoRoot } from 'src/integrations/git'
 import { findOrcaRepo, hasOrcaWorktreeListing, probeOrca, runOrca } from 'src/integrations/orca'
 import type { OrcaTerminalCreateResult, OrcaTerminalSplitResult } from 'src/integrations/orca'
-import { getMainRepoRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { discoverApiApps, findMonorepoRoot, normalizeAppInclude } from './discovery.js'

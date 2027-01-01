@@ -1,6 +1,6 @@
 import os from 'node:os'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 
 /**
  * The git toplevel, or `null` when there is no root safe to write into — a failed resolve,

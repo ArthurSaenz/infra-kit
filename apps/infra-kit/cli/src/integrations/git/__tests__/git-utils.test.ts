@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getCurrentWorktrees, listWorktrees } from 'src/lib/git-utils'
+import { getCurrentWorktrees, listWorktrees } from 'src/integrations/git'
 
 const worktreeList = vi.hoisted(() => {
   return { stdout: '' }

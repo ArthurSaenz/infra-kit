@@ -3,11 +3,6 @@ import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import type { ReleasePRInfo } from 'src/integrations/gh'
-import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
-import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
-import { OperationError } from 'src/lib/errors/operation-error'
-import { resolveIntegrationBranch } from 'src/lib/git-flow'
-import { assertRepoWithOrigin } from 'src/lib/git-guard'
 import {
   getMainRepoRoot,
   listWorktrees,
@@ -15,8 +10,13 @@ import {
   pushAtomic,
   revParseVerify,
   withScratchWorktree,
-} from 'src/lib/git-utils'
-import type { WorktreeEntry } from 'src/lib/git-utils'
+} from 'src/integrations/git'
+import type { WorktreeEntry } from 'src/integrations/git'
+import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
+import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
+import { OperationError } from 'src/lib/errors/operation-error'
+import { resolveIntegrationBranch } from 'src/lib/git-flow'
+import { assertRepoWithOrigin } from 'src/lib/git-guard'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, formatJiraName, parseBranchName, parseReleaseRef } from 'src/lib/release-id'

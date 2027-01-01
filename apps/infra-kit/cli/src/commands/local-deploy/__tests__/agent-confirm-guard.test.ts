@@ -79,8 +79,8 @@ vi.mock('zx', async (importOriginal) => {
   return { ...actual, $ }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/git-utils')>()
+vi.mock('src/integrations/git', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/integrations/git')>()
 
   return {
     ...actual,

@@ -7,7 +7,7 @@ import {
   getMainRepoRoot,
   hasCleanWorkingTree,
   liesInsideLinkedWorktree,
-} from 'src/lib/git-utils'
+} from 'src/integrations/git'
 
 // Controllable per-command git output. The mocked `$` dispatches on the command
 // text so a single test can make `--absolute-git-dir` and `--git-common-dir`

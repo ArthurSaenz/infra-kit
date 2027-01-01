@@ -9,7 +9,7 @@ import type {
   ReleaseRenameFixtureOptions,
   RunCliOverrides,
 } from 'src/__tests__/helpers/release-rename-fixture'
-import { branchSlug } from 'src/lib/git-utils/scratch-worktree'
+import { branchSlug } from 'src/integrations/git/scratch-worktree'
 
 import {
   SPAWN_TEST_TIMEOUT_MS,

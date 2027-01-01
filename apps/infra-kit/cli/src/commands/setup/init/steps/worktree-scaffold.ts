@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { getMainRepoRoot } from 'src/integrations/git'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
-import { getMainRepoRoot } from 'src/lib/git-utils'
 
 import type { InitEntry } from '../init-report'
 

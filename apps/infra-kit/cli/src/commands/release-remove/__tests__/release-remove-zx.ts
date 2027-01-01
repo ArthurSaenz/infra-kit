@@ -1,4 +1,4 @@
-import { zxCommandMock } from 'src/lib/git-utils/__tests__/zx-command-mock'
+import { zxCommandMock } from 'src/integrations/git/__tests__/zx-command-mock'
 
 /**
  * The `zx` half of the `release remove` test harness, split into its own module for one reason: a

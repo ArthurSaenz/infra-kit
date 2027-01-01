@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setup } from 'src/commands/setup'
 import type { InitStepName } from 'src/commands/setup/init'
 import { migrateConfigShapes } from 'src/commands/setup/init/migrate-config'
+import { getProjectRoot, getRepoName } from 'src/integrations/git'
 import type { ProbeDeps } from 'src/lib/dependency-probe'
-import { getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { formatUpdateCommand } from 'src/lib/install-manager'
 import {
@@ -40,7 +40,7 @@ vi.mock('src/commands/setup/init/migrate-config', () => {
   }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

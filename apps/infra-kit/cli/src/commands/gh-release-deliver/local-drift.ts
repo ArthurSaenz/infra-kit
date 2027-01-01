@@ -1,6 +1,6 @@
 import { $ } from 'zx'
 
-import { revParseVerify } from 'src/lib/git-utils'
+import { revParseVerify } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 
 export const formatLocalDrift = (branch: string, ahead: number, behind: number): string | null => {

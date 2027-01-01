@@ -9,6 +9,7 @@ import {
   fetchRenamePermissions,
   listOpenPRBodies,
 } from 'src/integrations/gh/pr-lifecycle'
+import { hasOperationInProgress } from 'src/integrations/git/scratch-worktree'
 import { buildJiraVersionUrl, getMyJiraPermissions } from 'src/integrations/jira/api'
 import type { JiraConfig } from 'src/integrations/jira/types'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
@@ -19,7 +20,6 @@ import { readDevContext } from 'src/lib/dev-context/dev-context'
 import { OperationError } from 'src/lib/errors/operation-error'
 import type { OperationErrorContext } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { hasOperationInProgress } from 'src/lib/git-utils/scratch-worktree'
 import { logger } from 'src/lib/logger'
 import { readRecord, recordPath } from 'src/lib/merge-dev-records/merge-dev-records'
 import { parseBranchName, parseReleaseRef } from 'src/lib/release-id'

@@ -68,7 +68,7 @@ vi.mock('src/lib/workflow-envs', async (importOriginal) => {
   }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(() => {
       return Promise.resolve(fixture.root)

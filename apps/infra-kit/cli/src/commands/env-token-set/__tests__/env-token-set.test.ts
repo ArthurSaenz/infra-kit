@@ -9,9 +9,9 @@ import process from 'node:process'
 import { Readable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { listProjectEnvs } from 'src/lib/project-envs'
@@ -80,7 +80,7 @@ vi.mock('src/lib/project-envs', () => {
   return { listProjectEnvs: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn(), getRepoName: vi.fn() }
 })
 

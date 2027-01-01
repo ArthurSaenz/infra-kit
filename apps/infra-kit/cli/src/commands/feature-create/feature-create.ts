@@ -2,10 +2,10 @@ import { z } from 'zod'
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { shellLine } from 'src/lib/shell-quote'
 import {

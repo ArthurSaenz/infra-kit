@@ -4,6 +4,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  deleteLocalBranch,
+  deleteRemoteBranch,
+  getCurrentWorktrees,
+  getMainRepoRoot,
+  getProjectRoot,
+  getRepoName,
+} from 'src/integrations/git'
 import { loadJiraConfigOptional } from 'src/integrations/jira'
 import { removeJiraVersion } from 'src/integrations/jira/remove-version'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
@@ -13,14 +21,6 @@ import { CommandDeclinedError } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertBaseBranchSwitchable, assertManagementContext } from 'src/lib/git-guard'
-import {
-  deleteLocalBranch,
-  deleteRemoteBranch,
-  getCurrentWorktrees,
-  getMainRepoRoot,
-  getProjectRoot,
-  getRepoName,
-} from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 
@@ -49,7 +49,7 @@ import { BRANCH, LABEL, installDefaults } from './release-remove-mocks'
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -65,7 +65,7 @@ vi.mock('src/lib/git-guard', () => {
 
 // `getMainRepoRoot`/`getRepoName` are here for the REAL config module, which resolves its layer-1 and
 // layer-3 paths through them.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     branchExists: vi.fn(),
     deleteLocalBranch: vi.fn(),

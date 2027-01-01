@@ -4,8 +4,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { INFRA_KIT_ENV_TOKEN_VAR } from 'src/integrations/doppler'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { setToken } from 'src/lib/env-tokens'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { listProjectEnvs } from 'src/lib/project-envs'
@@ -14,7 +14,7 @@ import { envList } from '../env-list'
 
 const DEV_TOKEN = 'dp.st.dev.LIST_CANARY_dev_00001111'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn(), getRepoName: vi.fn() }
 })
 

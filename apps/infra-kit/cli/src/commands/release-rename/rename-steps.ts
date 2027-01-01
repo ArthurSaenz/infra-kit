@@ -9,6 +9,8 @@ import {
   retargetPrBase,
 } from 'src/integrations/gh/pr-lifecycle'
 import type { PRMetadata } from 'src/integrations/gh/pr-lifecycle'
+import { moveWorktree, renameLocalBranch, setUpstream } from 'src/integrations/git/git-utils'
+import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/integrations/git/merge-refs'
 import { findVersionById, updateJiraVersion } from 'src/integrations/jira/api'
 import type { JiraConfig } from 'src/integrations/jira/types'
 import {
@@ -18,8 +20,6 @@ import {
   probeOrca,
 } from 'src/integrations/orca'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { moveWorktree, renameLocalBranch, setUpstream } from 'src/lib/git-utils/git-utils'
-import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/lib/git-utils/merge-refs'
 import { logger } from 'src/lib/logger'
 import { formatPrTitle } from 'src/lib/release-id'
 import type { ReleaseType } from 'src/lib/release-type'

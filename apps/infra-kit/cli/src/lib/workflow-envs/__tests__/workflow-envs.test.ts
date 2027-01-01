@@ -3,11 +3,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 
 import { listWorkflowEnvs, readWorkflowEnvOptions } from '../workflow-envs'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn() }
 })
 

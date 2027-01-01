@@ -5,10 +5,10 @@ import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { INFRA_KIT_ENV_TOKEN_VAR } from 'src/integrations/doppler'
+import { getProjectRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { INFRA_KIT_SESSION_VAR } from 'src/lib/constants'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { listProjectEnvs } from 'src/lib/project-envs'
 
@@ -45,7 +45,7 @@ vi.mock('src/lib/project-envs', async (importOriginal) => {
   return { ...(await importOriginal<object>()), listProjectEnvs: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return { ...(await importOriginal<object>()), getProjectRoot: vi.fn() }
 })
 

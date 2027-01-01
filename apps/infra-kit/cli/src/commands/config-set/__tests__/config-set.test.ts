@@ -4,14 +4,14 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { configUnset } from 'src/commands/config-unset'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { parseConfigValue } from 'src/lib/config-layer'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import { configSet } from '../config-set'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn(), getRepoName: vi.fn() }
 })
 

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { getReleasePRs } from 'src/integrations/gh'
+import { getCurrentWorktrees, getProjectRoot, listWorktrees } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, getProjectRoot, listWorktrees } from 'src/lib/git-utils'
 import { removeWorktrees } from 'src/lib/worktrees'
 
 import { worktreesSync, worktreesSyncMcpTool } from '../worktrees-sync'
@@ -24,7 +24,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getCurrentWorktrees: vi.fn(), getProjectRoot: vi.fn(), listWorktrees: vi.fn() }
 })
 

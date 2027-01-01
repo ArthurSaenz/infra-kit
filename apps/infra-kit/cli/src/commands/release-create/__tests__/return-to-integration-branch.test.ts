@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { zxCommandMock } from 'src/integrations/git/__tests__/zx-command-mock'
 import type { GitFlow } from 'src/lib/git-flow'
-import { zxCommandMock } from 'src/lib/git-utils/__tests__/zx-command-mock'
 
 import { returnToIntegrationBranch } from '../cut-release'
 

@@ -6,10 +6,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getMainRepoRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
-import { getMainRepoRoot } from 'src/lib/git-utils'
 
 import { ghMergeDev } from '../gh-merge-dev'
 import { commitMerge, handOffBranches } from '../resolution'
@@ -38,8 +38,8 @@ vi.mock('src/lib/git-guard', () => {
   return { assertRepoWithOrigin: vi.fn(), assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/git-utils')>()
+vi.mock('src/integrations/git', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/integrations/git')>()
 
   return { ...actual, getMainRepoRoot: vi.fn() }
 })

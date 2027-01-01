@@ -23,9 +23,9 @@ const resourceEdited = vi.hoisted(() => {
   return { value: false }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
-    ...(await importOriginal<typeof import('src/lib/git-utils')>()),
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: async () => {
       return projectRoot.value
     },

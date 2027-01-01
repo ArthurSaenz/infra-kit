@@ -2,10 +2,10 @@ import fs from 'node:fs/promises'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { $ } from 'zx'
 
+import { listWorktrees } from 'src/integrations/git'
+import type { WorktreeEntry } from 'src/integrations/git'
 // The leaf, not the (mocked) barrel: the real error class is what `failedOutcome` wraps.
 import { OrcaError } from 'src/integrations/orca/run-orca'
-import { listWorktrees } from 'src/lib/git-utils'
-import type { WorktreeEntry } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { removeWorktrees } from '../remove-worktrees'
@@ -40,7 +40,7 @@ vi.mock('src/lib/logger', () => {
 
 // The registration check is NOT routed through the `$` mock: `listWorktrees` uses the curried
 // `$({ cwd })` form, which the flat `$` stub above cannot serve. Drive it with entry fixtures.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { listWorktrees: vi.fn() }
 })
 

@@ -6,11 +6,6 @@ import { getReleasePRsWithInfo } from 'src/integrations/gh'
 // imports from its leaf, and the real `gh`/Jira/`git worktree` call would run inside a "mocked" test.
 import { fetchPRByHead } from 'src/integrations/gh/pr-status'
 import type { PRStatus } from 'src/integrations/gh/pr-status'
-import { findVersionByName, loadJiraConfigOptional } from 'src/integrations/jira'
-import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
-import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
-import { listOrcaTerminals, orcaCallerInsideTargets } from 'src/integrations/orca'
-import { assertBaseBranchSwitchable, assertManagementContext } from 'src/lib/git-guard'
 import {
   branchExists,
   deleteLocalBranch,
@@ -20,7 +15,12 @@ import {
   getProjectRoot,
   lsRemoteHead,
   revParseVerify,
-} from 'src/lib/git-utils'
+} from 'src/integrations/git'
+import { findVersionByName, loadJiraConfigOptional } from 'src/integrations/jira'
+import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
+import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
+import { listOrcaTerminals, orcaCallerInsideTargets } from 'src/integrations/orca'
+import { assertBaseBranchSwitchable, assertManagementContext } from 'src/lib/git-guard'
 import { getJiraDescriptions } from 'src/lib/release-utils'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 

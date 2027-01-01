@@ -3,10 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 // Imported AFTER the hoisted mock factory below, so the modules under test see the fakes.
 import type { EnvAuthError } from 'src/lib/errors/env-auth-error'
 import { matchesEnvAuthFailure } from 'src/lib/errors/env-auth-error'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 import { getInfraKitConfig, resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 
 import {
@@ -19,7 +19,7 @@ import {
 } from '../env-tokens'
 import type { TokenStore } from '../env-tokens'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

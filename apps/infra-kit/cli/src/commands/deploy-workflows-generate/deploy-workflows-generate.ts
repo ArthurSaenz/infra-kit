@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 
+import { getProjectRoot } from 'src/integrations/git'
 import {
   PILOT_WORKFLOW_PATHS,
   V1_WORKFLOW_PATHS,
@@ -11,7 +12,6 @@ import {
   loadDeployConfig,
   renderDeployWorkflows,
 } from 'src/lib/deploy-workflows'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { textContent } from 'src/types'
 

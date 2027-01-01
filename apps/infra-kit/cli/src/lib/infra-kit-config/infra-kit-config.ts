@@ -4,11 +4,11 @@ import path from 'node:path'
 import process from 'node:process'
 import { z } from 'zod'
 
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { hasAgentMode } from 'src/lib/agent-mode'
 import { assertNever } from 'src/lib/assert-never'
 import { tryAutoMigrateLayer } from 'src/lib/config-migrations'
 import { USER_CONFIG_DIR_NAME } from 'src/lib/constants'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 
 import { infraKitConfigSchema, infraKitOverrideConfigSchema } from './config-schema'
 import type { InfraKitConfig } from './config-schema'

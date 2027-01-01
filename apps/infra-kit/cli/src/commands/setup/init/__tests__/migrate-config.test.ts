@@ -4,15 +4,15 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 
+import { getProjectRoot, getRepoName } from 'src/integrations/git'
 // Import AFTER the mock is declared so the module picks up the mocked dep.
 import { ConfigFileChangedError, migrateConfigFile } from 'src/lib/config-migrations'
-import { getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 
 import { migrateConfigShapes, migrateLegacyConfig, migrateUserGlobalConfigFilename } from '../migrate-config'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

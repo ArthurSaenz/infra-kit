@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
 import { $ } from 'zx'
 
+import { listWorktrees } from 'src/integrations/git'
 import { closeOrcaWorktreeTerminals, probeOrca } from 'src/integrations/orca'
 import type { OrcaProbe } from 'src/integrations/orca'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { listWorktrees } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { classifyLeftover, sweepLeftover } from './sweep-leftover'

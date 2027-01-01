@@ -11,6 +11,16 @@ import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import { closePrWithComment } from 'src/integrations/gh/pr-lifecycle'
 import { fetchPRByHead } from 'src/integrations/gh/pr-status'
 import type { PRStatus } from 'src/integrations/gh/pr-status'
+import {
+  branchExists,
+  deleteLocalBranch,
+  deleteRemoteBranch,
+  getCurrentBranch,
+  getCurrentWorktrees,
+  getProjectRoot,
+  lsRemoteHead,
+  revParseVerify,
+} from 'src/integrations/git'
 import { buildJiraVersionUrl, findVersionByName, loadJiraConfigOptional } from 'src/integrations/jira'
 import type { JiraConfig, JiraVersion } from 'src/integrations/jira'
 import { getVersionRelatedIssueCounts, removeJiraVersion } from 'src/integrations/jira/remove-version'
@@ -26,16 +36,6 @@ import type { OperationErrorContext } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveGitFlow } from 'src/lib/git-flow'
 import { assertBaseBranchSwitchable, assertManagementContext } from 'src/lib/git-guard'
-import {
-  branchExists,
-  deleteLocalBranch,
-  deleteRemoteBranch,
-  getCurrentBranch,
-  getCurrentWorktrees,
-  getProjectRoot,
-  lsRemoteHead,
-  revParseVerify,
-} from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { refuseMissingArguments } from 'src/lib/prompts/refuse-missing-arguments'

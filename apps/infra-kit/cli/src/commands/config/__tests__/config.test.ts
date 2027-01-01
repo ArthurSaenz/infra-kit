@@ -3,15 +3,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { buildUserProjectExample } from 'src/lib/config-templates'
 // Imported AFTER the hoisted mock factory below, so the module under test sees the fakes.
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import { buildUserProjectExample } from 'src/lib/config-templates'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 
 import { configEdit, configPath } from '../config'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

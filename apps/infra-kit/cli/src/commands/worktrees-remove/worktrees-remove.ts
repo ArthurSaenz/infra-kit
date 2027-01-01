@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getCurrentWorktrees, getProjectRoot } from 'src/integrations/git'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
@@ -10,7 +11,6 @@ import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, getProjectRoot } from 'src/lib/git-utils'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'

@@ -2,8 +2,8 @@ import { $ } from 'zx'
 
 import { fetchPRMergeInfo, listDispatchRuns } from 'src/integrations/gh'
 import type { WorkflowRun } from 'src/integrations/gh'
+import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 const DEPLOY_WORKFLOW = 'deploy-all.yml'

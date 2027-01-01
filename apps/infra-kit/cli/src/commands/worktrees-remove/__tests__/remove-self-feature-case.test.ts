@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { $ } from 'zx'
 
+import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/integrations/git'
+import type { WorktreeEntry } from 'src/integrations/git'
 import { orcaCallerInsideTargets, probeOrca, runOrca } from 'src/integrations/orca'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
-import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/lib/git-utils'
-import type { WorktreeEntry } from 'src/lib/git-utils'
 import { removeWorktrees } from 'src/lib/worktrees'
 
 import { worktreesRemove } from '../worktrees-remove'
@@ -40,7 +40,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn(), listWorktrees: vi.fn(), getCurrentWorktrees: vi.fn() }
 })
 

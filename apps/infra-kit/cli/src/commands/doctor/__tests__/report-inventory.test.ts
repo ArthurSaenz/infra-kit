@@ -134,7 +134,7 @@ let gitTopLevel: string | null = null
  * `zx` mock command-aware is the wrong fix — it means string-matching template literals, and it
  * perturbs every other `$` consumer inside `doctor()`.
  */
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(() => {
       return Promise.resolve(gitTopLevel ?? ensureFixture())

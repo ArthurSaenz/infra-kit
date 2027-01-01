@@ -3,12 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 
 import { resolveGitRootForWrites, resolveInfraKitRoot } from '../agent-files'
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

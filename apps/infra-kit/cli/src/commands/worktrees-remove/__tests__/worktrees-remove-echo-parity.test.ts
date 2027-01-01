@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getCurrentWorktrees, getProjectRoot, getRepoName } from 'src/integrations/git'
 import { commandEcho } from 'src/lib/command-echo'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { getCurrentWorktrees, getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 
 import { worktreesRemove } from '../worktrees-remove'
@@ -26,7 +26,7 @@ vi.mock('src/lib/git-guard', () => {
   return { assertManagementContext: vi.fn() }
 })
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getCurrentWorktrees: vi.fn(), getProjectRoot: vi.fn(), getRepoName: vi.fn() }
 })
 

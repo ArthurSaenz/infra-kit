@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { getCurrentWorktrees } from 'src/lib/git-utils'
+import { getCurrentWorktrees } from 'src/integrations/git'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import { displayLabel, formatJiraName, parseBranchName } from 'src/lib/release-id'

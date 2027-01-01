@@ -22,7 +22,7 @@ vi.mock('zx', async (importOriginal) => {
   // Imported INSIDE the factory, not at module scope. This file also imports `$` from 'zx' (the
   // assertions below read `$.quiet`), so the factory runs while the module's own imports are still
   // in their temporal dead zone — a top-level import of the helper is unreachable from here.
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   const $fn = zxCommandMock((command) => {
     state.commands.push(command)

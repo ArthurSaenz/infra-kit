@@ -1,9 +1,9 @@
 import process from 'node:process'
 import { $ } from 'zx'
 
+import { fetchOriginBranches, mergeTree } from 'src/integrations/git'
+import type { MergeTreeResult } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
-import { fetchOriginBranches, mergeTree } from 'src/lib/git-utils'
-import type { MergeTreeResult } from 'src/lib/git-utils'
 
 /**
  * Stand-in for the commit a `gh pr merge --squash` will create on `onto`: the merged tree with

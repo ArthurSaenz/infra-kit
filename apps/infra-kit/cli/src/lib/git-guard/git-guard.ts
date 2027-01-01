@@ -1,13 +1,13 @@
 import { $ } from 'zx'
 
-import { OperationError } from 'src/lib/errors/operation-error'
 import {
   getCurrentBranch,
   getProjectRoot,
   getWorkingTreeStatus,
   liesInsideLinkedWorktree,
   listWorktrees,
-} from 'src/lib/git-utils'
+} from 'src/integrations/git'
+import { OperationError } from 'src/lib/errors/operation-error'
 import { logger } from 'src/lib/logger'
 
 export interface AssertManagementContextArgs {

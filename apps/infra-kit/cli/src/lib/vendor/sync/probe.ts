@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 
-import { getMainRepoRoot, revParseVerify } from 'src/lib/git-utils'
+import { getMainRepoRoot, revParseVerify } from 'src/integrations/git'
 
 import { readManifest } from '../manifest'
 import { VENDOR_DIR } from '../skip-sets'

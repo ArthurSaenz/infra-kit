@@ -4,7 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 import { fileExists, tildify } from 'src/lib/path-display'
 import { expandTilde, getFactoryConfigPath, loadFactoryConfig } from 'src/lib/vendor/factory-config'

@@ -3,14 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
 
 import { getInfraKitConfig, resetInfraKitConfigCache } from '../infra-kit-config'
 
 // Real config module, mocked git-utils: a config-less tmpdir stands in for "this git repo is not an
 // infra-kit project" so the REAL `getInfraKitConfig` missing-config throw (Step 4) is exercised.
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getMainRepoRoot: vi.fn(),

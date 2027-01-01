@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { z } from 'zod'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 import type { ArgumentFormProvider } from 'src/types'
 
 import { createDeployFormProvider } from '../deploy-form'
@@ -23,7 +23,7 @@ vi.mock('src/lib/git-flow', async (importOriginal) => {
   }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return { ...(await importOriginal<object>()), getProjectRoot: vi.fn() }
 })
 

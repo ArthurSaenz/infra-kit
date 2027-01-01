@@ -3,10 +3,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/integrations/git'
 import { tryAutoMigrateLayer } from 'src/lib/config-migrations'
 import { applyConfigMigrations } from 'src/lib/config-migrations/apply-config-migrations'
 import { ConfigFileChangedError, writeMigratedConfigFile } from 'src/lib/config-migrations/migrate-config-file'
-import { getMainRepoRoot, getProjectRoot, getRepoName } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 
 import { getInfraKitConfig, resetInfraKitConfigCache } from '../infra-kit-config'
@@ -18,7 +18,7 @@ import { getInfraKitConfig, resetInfraKitConfigCache } from '../infra-kit-config
  * `config-migrations/__tests__/auto-migrate-layer.test.ts`).
  */
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),

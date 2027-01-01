@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getProjectRoot } from 'src/integrations/git'
 import { resolveIntegrationBranch } from 'src/lib/git-flow'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { releaseBranchLabels } from 'src/lib/release-utils'
 import {

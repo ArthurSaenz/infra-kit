@@ -8,7 +8,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { $ } from 'zx'
 
-import { branchSlug } from 'src/lib/git-utils'
+import { branchSlug } from 'src/integrations/git'
 
 const gitCommonDir = async (cwd: string): Promise<string> => {
   return path.resolve(cwd, (await $({ cwd, quiet: true })`git rev-parse --git-common-dir`).stdout.trim())

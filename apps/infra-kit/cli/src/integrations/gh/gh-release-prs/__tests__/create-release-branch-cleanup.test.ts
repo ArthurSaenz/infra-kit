@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { zxCommandMock } from 'src/lib/git-utils/__tests__/zx-command-mock'
+import { zxCommandMock } from 'src/integrations/git/__tests__/zx-command-mock'
 
 import { createReleaseBranch } from '../gh-release-prs'
 

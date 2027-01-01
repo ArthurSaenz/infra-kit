@@ -14,11 +14,11 @@ import {
 import { releaseRemove, releaseRemoveMcpTool } from 'src/commands/release-remove'
 import { releaseRename, releaseRenameMcpTool } from 'src/commands/release-rename'
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
+import { getProjectRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import { readTokenStore } from 'src/lib/env-tokens'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { jsonOutput } from 'src/lib/json-output'
 import { listProjectEnvs } from 'src/lib/project-envs'
 import { getJiraDescriptions } from 'src/lib/release-utils'
@@ -80,7 +80,7 @@ vi.mock('src/lib/git-guard', () => {
   }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return { ...(await importOriginal<object>()), getProjectRoot: vi.fn() }
 })
 

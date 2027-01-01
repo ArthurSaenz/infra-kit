@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
 import { version, versionMcpTool } from '../version'
@@ -12,7 +12,7 @@ import { version, versionMcpTool } from '../version'
  * would make the verdict depend on where vitest was launched.
  */
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return { getProjectRoot: vi.fn(), getMainRepoRoot: vi.fn() }
 })
 

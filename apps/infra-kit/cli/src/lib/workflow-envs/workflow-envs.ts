@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import yaml from 'yaml'
 
-import { getProjectRoot } from 'src/lib/git-utils'
+import { getProjectRoot } from 'src/integrations/git'
 
 /** Where GitHub keeps dispatchable workflows. The only place we look for environment declarations. */
 const WORKFLOWS_DIR = '.github/workflows'

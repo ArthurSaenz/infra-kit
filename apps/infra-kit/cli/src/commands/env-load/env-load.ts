@@ -12,6 +12,7 @@ import {
   getDopplerProject,
   readPayloadValue,
 } from 'src/integrations/doppler'
+import { getProjectRoot } from 'src/integrations/git'
 import { agentMode, hasAgentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
 import {
@@ -28,7 +29,6 @@ import {
   getSessionCacheDir,
 } from 'src/lib/constants'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { listProjectEnvNames, readDefaultEnv } from 'src/lib/project-envs'
 import { withEscape } from 'src/lib/prompts/escapable-context'

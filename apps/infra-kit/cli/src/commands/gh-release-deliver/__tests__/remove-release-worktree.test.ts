@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getCurrentWorktrees, getProjectRoot } from 'src/lib/git-utils'
+import { getCurrentWorktrees, getProjectRoot } from 'src/integrations/git'
 import { removeReleaseWorktreeIfPresent } from 'src/lib/worktrees/remove-release-worktree'
 import { removeWorktrees } from 'src/lib/worktrees/remove-worktrees'
 
@@ -16,7 +16,7 @@ const RELEASE_BRANCH = 'release/v1.2.5'
 // by production callers (e.g. gh-release-deliver's own test coverage), not by this generic helper.
 const MESSAGES = { operation: 'remove the release worktree', remediation: 'resolve manually, then retry' }
 
-vi.mock('src/lib/git-utils', () => {
+vi.mock('src/integrations/git', () => {
   return {
     getCurrentWorktrees: vi.fn(),
     getProjectRoot: vi.fn(),

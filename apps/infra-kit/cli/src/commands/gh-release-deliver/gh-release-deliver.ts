@@ -10,6 +10,7 @@ import {
   getReleasePRsWithInfo,
 } from 'src/integrations/gh'
 import type { PRStatus } from 'src/integrations/gh'
+import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch, getProjectRoot } from 'src/integrations/git'
 import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
 // Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
 // `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
@@ -25,7 +26,6 @@ import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { PRODUCTION_BRANCH, resolveGitFlow } from 'src/lib/git-flow'
 import type { GitFlow } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
-import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch, getProjectRoot } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
 import { displayLabel, formatJiraName, formatRcTitle, parseBranchName } from 'src/lib/release-id'

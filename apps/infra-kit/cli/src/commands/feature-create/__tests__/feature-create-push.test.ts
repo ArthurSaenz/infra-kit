@@ -2,10 +2,10 @@ import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildProgram } from 'src/entry/program/program'
+import { getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import type { FakeCommandResult } from 'src/integrations/git/__tests__/zx-command-mock'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho } from 'src/lib/command-echo'
-import { getMainRepoRoot, getProjectRoot } from 'src/lib/git-utils'
-import type { FakeCommandResult } from 'src/lib/git-utils/__tests__/zx-command-mock'
 import { emit } from 'src/lib/json-output'
 
 import { featureCreate } from '../feature-create'
@@ -84,7 +84,7 @@ const answer = (command: string): FakeCommandResult => {
 
 vi.mock('zx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('zx')>()
-  const { zxCommandMock } = await import('src/lib/git-utils/__tests__/zx-command-mock')
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
     ...actual,
@@ -96,9 +96,9 @@ vi.mock('zx', async (importOriginal) => {
   }
 })
 
-vi.mock('src/lib/git-utils', async (importOriginal) => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
-    ...(await importOriginal<typeof import('src/lib/git-utils')>()),
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: vi.fn(),
     getMainRepoRoot: vi.fn(),
   }
