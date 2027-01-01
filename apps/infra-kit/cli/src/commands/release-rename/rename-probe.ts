@@ -2,11 +2,15 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { $ } from 'zx'
 
-import { fetchCompareStatus, listOpenPRsByBase } from 'src/integrations/gh/pr-lifecycle'
-import { fetchOpenPRsByHead, fetchPRComments, fetchPRsByHeadAllStates } from 'src/integrations/gh/pr-status'
-import { listWorktrees } from 'src/integrations/git/git-utils'
-import type { WorktreeEntry } from 'src/integrations/git/git-utils'
-import { lsRemoteHead, revParseVerify } from 'src/integrations/git/merge-refs'
+import {
+  fetchCompareStatus,
+  fetchOpenPRsByHead,
+  fetchPRComments,
+  fetchPRsByHeadAllStates,
+  listOpenPRsByBase,
+} from 'src/integrations/gh'
+import { listWorktrees, lsRemoteHead, revParseVerify } from 'src/integrations/git'
+import type { WorktreeEntry } from 'src/integrations/git'
 import { getReleaseTracker } from 'src/integrations/release-tracker'
 import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'

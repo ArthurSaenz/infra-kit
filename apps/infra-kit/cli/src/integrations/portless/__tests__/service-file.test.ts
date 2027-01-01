@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { xmlUnescape } from 'src/lib/xml-unescape'
+
 import {
   parseLaunchdProgramArguments,
   parseQuotedWords,
   parseServiceArgv,
   parseSystemdExecStart,
-  xmlUnescape,
 } from '../service-file'
 import { launchdPlist, systemdUnit, xmlEscape } from './service-fixtures'
 

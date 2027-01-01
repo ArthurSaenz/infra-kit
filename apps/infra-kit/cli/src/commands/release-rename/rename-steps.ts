@@ -7,10 +7,17 @@ import {
   listOpenPRsByBase,
   openReleasePr,
   retargetPrBase,
-} from 'src/integrations/gh/pr-lifecycle'
-import type { PRMetadata } from 'src/integrations/gh/pr-lifecycle'
-import { moveWorktree, renameLocalBranch, setUpstream } from 'src/integrations/git/git-utils'
-import { deleteRemoteBranchWithLease, lsRemoteHead, pushAtomic, revParseVerify } from 'src/integrations/git/merge-refs'
+} from 'src/integrations/gh'
+import type { PRMetadata } from 'src/integrations/gh'
+import {
+  deleteRemoteBranchWithLease,
+  lsRemoteHead,
+  moveWorktree,
+  pushAtomic,
+  renameLocalBranch,
+  revParseVerify,
+  setUpstream,
+} from 'src/integrations/git'
 import {
   buildOrcaTerminalTitle,
   closeOrcaWorktreeTerminals,

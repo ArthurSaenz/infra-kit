@@ -3,13 +3,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { $ } from 'zx'
 
-import {
-  fetchActiveRuns,
-  fetchCompareStatus,
-  fetchRenamePermissions,
-  listOpenPRBodies,
-} from 'src/integrations/gh/pr-lifecycle'
-import { hasOperationInProgress } from 'src/integrations/git/scratch-worktree'
+import { fetchActiveRuns, fetchCompareStatus, fetchRenamePermissions, listOpenPRBodies } from 'src/integrations/gh'
+import { hasOperationInProgress } from 'src/integrations/git'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
 import { defaultIsListening } from 'src/integrations/portless'
 import type { IsListening } from 'src/integrations/portless'

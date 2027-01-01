@@ -25,24 +25,14 @@ const dispatched = vi.hoisted(() => {
 // importantly, assert that NO line was run when the env should have been refused. Asserting only that
 // the call rejected would stay green if it rejected for some unrelated reason after dispatching.
 vi.mock('zx', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('zx')>()
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
-    ...actual,
-    $: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
-      const render = (value: unknown): string => {
-        if (value === undefined) return ''
+    ...(await importOriginal<typeof import('zx')>()),
+    $: zxCommandMock((command) => {
+      dispatched.commands.push(command)
 
-        return Array.isArray(value) ? value.join(' ') : String(value)
-      }
-
-      dispatched.commands.push(
-        strings.reduce((acc, part, index) => {
-          return acc + part + render(values[index])
-        }, ''),
-      )
-
-      return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
+      return {}
     }),
   }
 })

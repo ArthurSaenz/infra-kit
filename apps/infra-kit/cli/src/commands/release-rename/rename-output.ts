@@ -1,4 +1,4 @@
-import type { PRReviewState } from 'src/integrations/gh/pr-status'
+import type { PRReviewState } from 'src/integrations/gh'
 
 import { STEP_ORDER, shouldWarnHalfRenamed } from './rename-classifier'
 import type { ChildPr, PlaceResult, RenamePlaces, RenameStep } from './rename-classifier'

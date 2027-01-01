@@ -1,8 +1,9 @@
 import { $ } from 'zx'
 
-import { classifyDopplerAuthFailure, classifyDopplerFailure } from 'src/integrations/doppler/doppler-errors'
 import { extractStderr } from 'src/lib/errors/operation-error'
 import { getInfraKitConfig } from 'src/lib/infra-kit-config'
+
+import { classifyDopplerAuthFailure, classifyDopplerFailure } from './doppler-errors'
 
 /**
  * Hard upper bound for the Doppler probe. It runs only on the diagnostic path (`doctor`), but a hung

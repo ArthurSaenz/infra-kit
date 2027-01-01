@@ -214,6 +214,11 @@ const TRACKER_PATTERN = {
   message: 'Use getReleaseTracker() from src/integrations/release-tracker, so that the tracker stays replaceable.',
 }
 
+const DEEP_IMPORT_PATTERN = {
+  group: ['**/integrations/*/*'],
+  message: "Import an adapter through its index: 'src/integrations/<service>'.",
+}
+
 const EXEMPT_FROM_SPAWN_BAN = [...Object.keys(LOCAL_PROCESS_FILES), ...PENDING_ADAPTER_FILES]
 
 /**
@@ -237,17 +242,26 @@ const serviceBoundary = {
             return { name, message: SPAWN_MESSAGE, allowTypeImports: true }
           }),
         ],
-        patterns: [TRACKER_PATTERN],
+        patterns: [TRACKER_PATTERN, DEEP_IMPORT_PATTERN],
       },
     ],
   },
 }
 
-/** The files `serviceBoundary` skips may spawn, and nothing more. The two file sets must stay disjoint. */
+/** The files `serviceBoundary` skips may spawn, and nothing more. The three file sets must stay disjoint. */
 const serviceBoundaryOfExemptFiles = {
   files: EXEMPT_FROM_SPAWN_BAN,
   rules: {
-    'ts/no-restricted-imports': ['error', { patterns: [TRACKER_PATTERN] }],
+    'ts/no-restricted-imports': ['error', { patterns: [TRACKER_PATTERN, DEEP_IMPORT_PATTERN] }],
+  },
+}
+
+/** An adapter may spawn and use another adapter, through that one's index. */
+const adapterBoundary = {
+  files: ['src/integrations/**/*.ts'],
+  ignores: ['**/__tests__/**'],
+  rules: {
+    'ts/no-restricted-imports': ['error', { patterns: [DEEP_IMPORT_PATTERN] }],
   },
 }
 
@@ -303,6 +317,7 @@ export default config().then((base) => {
     noImportCycles,
     serviceBoundary,
     serviceBoundaryOfExemptFiles,
+    adapterBoundary,
     noFastRefreshInTui,
     noStoriesInAtlasPage,
     nodeOwnedIsNames,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { $ } from 'zx'
 
+import { dispatchWorkflow } from 'src/integrations/gh'
 import { commandEcho } from 'src/lib/command-echo'
 import { createDeployFormProvider } from 'src/lib/deploy-form'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -120,13 +120,15 @@ export const ghReleaseDeployAll = async (args: GhReleaseDeployAllArgs) => {
   }
 
   try {
-    $.quiet = true
-
-    const skipTerraformFlag = shouldSkipTerraform ? ['-f', 'skip_terraform_deploy=true'] : []
-
-    await $`gh workflow run deploy-all.yml --ref ${selectedReleaseBranch} -f environment=${selectedEnv} ${skipTerraformFlag}`
-
-    $.quiet = false
+    await dispatchWorkflow({
+      workflow: 'deploy-all.yml',
+      ref: selectedReleaseBranch,
+      inputs: [
+        ['environment', selectedEnv],
+        ...(shouldSkipTerraform ? [['skip_terraform_deploy', 'true'] as [string, string]] : []),
+      ],
+      quiet: true,
+    })
 
     logger.info(
       `Successfully launched deploy-all workflow_dispatch for release branch: ${selectedReleaseBranch} and environment: ${selectedEnv}`,

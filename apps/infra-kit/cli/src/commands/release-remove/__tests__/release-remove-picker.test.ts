@@ -83,12 +83,12 @@ vi.mock('src/integrations/orca', () => {
   return { listOrcaTerminals: vi.fn(), orcaCallerInsideTargets: vi.fn() }
 })
 
-vi.mock('src/integrations/gh', () => {
-  return { getReleasePRsWithInfo: vi.fn() }
+vi.mock('src/integrations/gh', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/gh')>()), getReleasePRsWithInfo: vi.fn() }
 })
 
-vi.mock('src/integrations/gh/pr-status', () => {
-  return { fetchPRByHead: vi.fn() }
+vi.mock('src/integrations/gh/pr-status', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/gh/pr-status')>()), fetchPRByHead: vi.fn() }
 })
 
 vi.mock('src/integrations/jira', async (importOriginal) => {

@@ -2,15 +2,8 @@ import { z } from 'zod'
 import { $ } from 'zx'
 
 import { createReleaseRemoveFormProvider } from 'src/commands/release-remove/release-remove-form'
-import { getReleasePRsWithInfo } from 'src/integrations/gh'
-// Leaf module, not the `src/integrations/gh` barrel — and the same rule for the two freshly hoisted
-// collaborators below. A hoisted helper's barrel now re-exports a module that imports ITS siblings
-// from their leaves, so a partial `vi.mock` of the barrel intercepts nothing: the real
-// `gh`/`git`/Jira call runs inside what is supposed to be a mocked test. Precedent and the fuller
-// reasoning: `gh-release-deliver.ts:8-12`.
-import { closePrWithComment } from 'src/integrations/gh/pr-lifecycle'
-import { fetchPRByHead } from 'src/integrations/gh/pr-status'
-import type { PRStatus } from 'src/integrations/gh/pr-status'
+import { closePrWithComment, fetchPRByHead, getReleasePRsWithInfo } from 'src/integrations/gh'
+import type { PRStatus } from 'src/integrations/gh'
 import {
   branchExists,
   deleteLocalBranch,

@@ -1,3 +1,5 @@
+import { posix } from 'node:path'
+
 /**
  * Finds calls to external services by reading source text. ESLint (`serviceBoundary` in `eslint.config.js`)
  * decides who may import a spawn primitive; this scan covers what an import ban cannot see: which binary a
@@ -195,6 +197,27 @@ export const forbiddenDynamicImports = (files: SourceFile[]): string[] => {
         return `${path} ${specifier}`
       })
   })
+}
+
+/** `<path> <specifier>` for a relative import that leaves one adapter's folder for another's. */
+export const importsIntoOtherAdapters = (files: SourceFile[]): string[] => {
+  return files
+    .filter(({ path }) => {
+      return path.startsWith('integrations/')
+    })
+    .flatMap(({ path, text }) => {
+      const home = path.split('/').slice(0, 2).join('/')
+
+      return staticImports(text)
+        .filter(({ from }) => {
+          const target = posix.join(posix.dirname(path), from)
+
+          return from.startsWith('.') && target.startsWith('integrations/') && !target.startsWith(`${home}/`)
+        })
+        .map(({ from }) => {
+          return `${path} ${from}`
+        })
+    })
 }
 
 export const fetchCallers = (files: SourceFile[]): string[] => {

@@ -5,13 +5,12 @@ import select from '@inquirer/select'
 import fs from 'node:fs/promises'
 import process from 'node:process'
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import {
   assertTokenScope,
-  buildDopplerChildEnv,
   classifyDopplerAuthFailure,
   classifyDopplerFailure,
+  downloadWithToken,
   getDopplerProject,
   getIndependentConfigs,
   parseDopplerSecretsJson,
@@ -126,36 +125,19 @@ const readStdin = async (): Promise<string> => {
 /** The payload key carrying the token's scope (SPIKE-0 Q2 — the CONFIG, never DOPPLER_ENVIRONMENT). */
 const DOPPLER_CONFIG_KEY = 'DOPPLER_CONFIG'
 
-/** Same bound as the env-load download: a hung probe must not hold an interactive prompt hostage. */
-const PROBE_TIMEOUT_MS = 30_000
-
 /**
  * Exercise the candidate token against the real config, exactly as `env-load` will: same
- * `secrets download`, same child env (token by ENV, never argv — {@link buildDopplerChildEnv}).
+ * {@link downloadWithToken}, so the token travels by ENV, never argv.
  *
  * It asks for the config the token itself names, so it proves the token is alive. The likeliest real-world
  * mistake — the `arthur` token pasted into `env-token-set dev` — is {@link assertTokenScope}'s to catch.
  */
 const probeToken = async (token: string, project: string, env: string): Promise<Array<[string, string]>> => {
-  const prevQuiet = $.quiet
-
-  $.quiet = true
-
-  let stdout: string
-
-  try {
-    const result = await $({
-      env: buildDopplerChildEnv(token),
-    })`doppler secrets download --no-file --format json --project ${project} --config ${resolveDopplerConfig(env, token)}`.timeout(
-      PROBE_TIMEOUT_MS,
-    )
-
-    stdout = result.stdout
-  } catch (error: unknown) {
-    throw translateProbeFailure(error, env)
-  } finally {
-    $.quiet = prevQuiet
-  }
+  const stdout = await downloadWithToken({ token, project, config: resolveDopplerConfig(env, token) }).catch(
+    (error: unknown) => {
+      throw translateProbeFailure(error, env)
+    },
+  )
 
   return parseDopplerSecretsJson(stdout)
 }

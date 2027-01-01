@@ -1,8 +1,7 @@
 import process from 'node:process'
 import { z } from 'zod'
 
-import { getDopplerProject } from 'src/integrations/doppler/doppler-project'
-import { INFRA_KIT_ENV_TOKEN_VAR } from 'src/integrations/doppler/token-resolver'
+import { INFRA_KIT_ENV_TOKEN_VAR, getDopplerProject } from 'src/integrations/doppler'
 import { readTokenStore } from 'src/lib/env-tokens'
 import { logger } from 'src/lib/logger'
 import { buildEnvTokenStatus, listProjectEnvs, readDefaultEnv } from 'src/lib/project-envs'

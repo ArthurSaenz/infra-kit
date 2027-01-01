@@ -59,7 +59,6 @@ export const LOCAL_PROCESS_FILES = {
 /** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
 export const PENDING_ADAPTER_FILES = [
   'src/commands/change-stats/change-stats.ts',
-  'src/commands/env-token-set/env-token-set.ts',
   'src/commands/feature-create/feature-create.ts',
   'src/commands/gh-merge-dev/gh-merge-dev.ts',
   'src/commands/gh-merge-dev/lockfile-merge.ts',
@@ -77,8 +76,6 @@ export const PENDING_ADAPTER_FILES = [
   'src/commands/local-deploy/local-deploy.ts',
   'src/commands/local-deploy/preflight.ts',
   'src/commands/release-create/cut-release.ts',
-  'src/commands/release-deploy/gh-release-deploy-all/gh-release-deploy-all.ts',
-  'src/commands/release-deploy/gh-release-deploy-selected/gh-release-deploy-selected.ts',
   'src/commands/release-remove/release-remove.ts',
   'src/commands/release-rename/release-rename.ts',
   'src/commands/release-rename/rename-preflight.ts',

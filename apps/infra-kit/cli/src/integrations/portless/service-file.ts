@@ -11,16 +11,7 @@
  * grammar could only disagree with both. A path containing `&`, `"` or a space must round-trip through
  * `xmlEscape` / `systemdEscape` untouched — the fixture tests assert that.
  */
-
-/** The inverse of portless's `xmlEscape`, in the same order it applies (`&amp;` last so it is never re-expanded). */
-export const xmlUnescape = (value: string): string => {
-  return value
-    .replace(/&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&gt;/g, '>')
-    .replace(/&lt;/g, '<')
-    .replace(/&amp;/g, '&')
-}
+import { xmlUnescape } from 'src/lib/xml-unescape'
 
 /** Every `<string>` in a plist block, unescaped, in document order. */
 const parsePlistStrings = (block: string): string[] => {

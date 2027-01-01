@@ -2,15 +2,8 @@ import fs from 'node:fs/promises'
 import process from 'node:process'
 import { z } from 'zod'
 
-import {
-  SHADOW_WATCH_KEYS,
-  compareShadow,
-  dopplerOidcToken,
-  fetchDopplerConfig,
-  githubIdToken,
-  renderShadowReport,
-  shadowMaskLines,
-} from 'src/lib/deploy-shadow'
+import { dopplerOidcToken, fetchDopplerConfig, githubIdToken } from 'src/integrations/doppler'
+import { SHADOW_WATCH_KEYS, compareShadow, renderShadowReport, shadowMaskLines } from 'src/lib/deploy-shadow'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { jsonOutput } from 'src/lib/json-output'
 import { textContent } from 'src/types'

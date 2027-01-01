@@ -37,22 +37,14 @@ const fixture = vi.hoisted(() => {
 })
 
 vi.mock('zx', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('zx')>()
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
-    ...actual,
-    $: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
-      dispatched.argv.push(
-        strings
-          .map((part, index) => {
-            const value = values[index]
+    ...(await importOriginal<typeof import('zx')>()),
+    $: zxCommandMock((command) => {
+      dispatched.argv.push(command)
 
-            return part + (value === undefined ? '' : JSON.stringify(value))
-          })
-          .join(''),
-      )
-
-      return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
+      return {}
     }),
   }
 })

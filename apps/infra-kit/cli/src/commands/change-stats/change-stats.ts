@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { $ } from 'zx'
 
-import { getProjectRoot } from 'src/integrations/git'
-import { revParseVerify } from 'src/integrations/git/merge-refs'
+import { getProjectRoot, revParseVerify } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 import { defineMcpTool, textContent } from 'src/types'
 

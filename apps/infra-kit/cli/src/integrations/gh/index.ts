@@ -7,7 +7,28 @@ export {
   updateReleasePRBody,
 } from './gh-release-prs'
 export type { ReleasePRInfo } from './gh-release-prs'
-export { fetchOpenPRsByHead, fetchPRByHead, fetchPRByNumber, fetchPRMergeInfo } from './pr-status'
-export type { PRMergeInfo, PRStatus } from './pr-status'
-export { listDispatchRuns } from './workflow-runs'
+export {
+  closePrWithComment,
+  compareContains,
+  fetchActiveRuns,
+  fetchCompareStatus,
+  fetchPRMetadata,
+  fetchRenamePermissions,
+  listOpenPRBodies,
+  listOpenPRsByBase,
+  openReleasePr,
+  retargetPrBase,
+} from './pr-lifecycle'
+export type { PRMetadata } from './pr-lifecycle'
+export {
+  fetchOpenPRsByHead,
+  fetchPRByHead,
+  fetchPRByNumber,
+  fetchPRComments,
+  fetchPRMergeInfo,
+  fetchPRReviewState,
+  fetchPRsByHeadAllStates,
+} from './pr-status'
+export type { PRMergeInfo, PRReviewState, PRStatus } from './pr-status'
+export { dispatchWorkflow, listDispatchRuns, listRunningDeployEnvs } from './workflow-runs'
 export type { WorkflowRun } from './workflow-runs'

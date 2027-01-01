@@ -6,6 +6,7 @@ import process from 'node:process'
 import { z } from 'zod'
 import { $ } from 'zx'
 
+import { listRunningDeployEnvs } from 'src/integrations/gh'
 import { getCurrentBranch, getProjectRoot, hasCleanWorkingTree } from 'src/integrations/git'
 import { runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, refuseUnconfirmed } from 'src/lib/command-echo'
@@ -57,24 +58,12 @@ interface LocalDeployArgs {
 
 /** Environments with a CI deploy currently in flight, or `[]` when `gh` cannot answer. */
 const runningCiEnvs = async (): Promise<string[]> => {
-  const previousQuiet = $.quiet
-
-  $.quiet = true
-
   try {
-    const result = await $`gh run list --workflow=${DEPLOY_ALL_WORKFLOW} --status=in_progress --json displayTitle`
-    const runs = JSON.parse(result.stdout) as { displayTitle?: string }[]
-
-    // The workflow's `run-name` renders as `01 ⚙️ Deploy all [dev]`, so the env sits in brackets.
-    return runs.flatMap((run) => {
-      return /\[(?<env>[a-z0-9-]+)\]/.exec(run.displayTitle ?? '')?.groups?.env ?? []
-    })
+    return await listRunningDeployEnvs(DEPLOY_ALL_WORKFLOW)
   } catch {
     // `gh` missing, unauthenticated, or no such workflow. This is a race guard, not a security
     // control — refusing to deploy because an optional tool is absent would be worse than the race.
     return []
-  } finally {
-    $.quiet = previousQuiet
   }
 }
 

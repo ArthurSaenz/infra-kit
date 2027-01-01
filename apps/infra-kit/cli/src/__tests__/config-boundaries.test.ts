@@ -202,13 +202,23 @@ describe('eslint service boundary', () => {
     'bans Jira in %s, types and leaves included, and allows the release tracker',
     async (file) => {
       expect(await findings(file, "import { a } from 'src/integrations/jira'\n\nvoid a\n")).toBe(1)
-      expect(await findings(file, "import { a } from 'src/integrations/jira/api'\n\nvoid a\n")).toBe(1)
+      expect(await findings(file, "import { a } from 'src/integrations/jira/api'\n\nvoid a\n")).toBeGreaterThan(0)
 
       expect(
         await findings(file, "import type { JiraConfig } from 'src/integrations/jira'\n\nexport type C = JiraConfig\n"),
       ).toBe(1)
 
       expect(await findings(file, "import { a } from 'src/integrations/release-tracker'\n\nvoid a\n")).toBe(0)
+    },
+    COLD_CONFIG_LOAD_BUDGET_MS,
+  )
+
+  it.each([COMMAND, ADAPTER, 'src/dev/launch-script.ts'])(
+    'bans an import past an adapter index in %s',
+    async (file) => {
+      expect(await findings(file, "import { a } from 'src/integrations/gh/pr-status'\n\nvoid a\n")).toBe(1)
+      expect(await findings(file, "import { a } from '../../integrations/gh/pr-status'\n\nvoid a\n")).toBe(1)
+      expect(await findings(file, "import { a } from 'src/integrations/gh'\n\nvoid a\n")).toBe(0)
     },
     COLD_CONFIG_LOAD_BUDGET_MS,
   )

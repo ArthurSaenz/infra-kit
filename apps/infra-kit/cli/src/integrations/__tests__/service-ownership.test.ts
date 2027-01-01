@@ -12,6 +12,7 @@ import {
   foreignTaggedCalls,
   importersOf,
   importersOfPath,
+  importsIntoOtherAdapters,
   nodeHttpImporters,
   staticImports,
   trackerTermsIn,
@@ -212,9 +213,11 @@ describe('only the release tracker knows Jira', () => {
 
 describe('other ways around an adapter', () => {
   it('has no dynamic import of a spawn primitive or of an adapter leaf', () => {
-    expect(settled(forbiddenDynamicImports(files))).toEqual([
-      'dev/dev-wizard-run.ts src/integrations/doppler/secrets-download',
-    ])
+    expect(settled(forbiddenDynamicImports(files))).toEqual([])
+  })
+
+  it('has no relative import from one adapter into another', () => {
+    expect(importsIntoOtherAdapters(files)).toEqual([])
   })
 
   it('calls fetch in the adapters and the local health probe only', () => {
@@ -222,11 +225,7 @@ describe('other ways around an adapter', () => {
       return !path.startsWith('integrations/')
     })
 
-    expect(outside).toEqual([
-      'dev/health-probe.ts',
-      'lib/deploy-shadow/doppler-request.ts',
-      'lib/update-check/registry.ts',
-    ])
+    expect(outside).toEqual(['dev/health-probe.ts', 'lib/update-check/registry.ts'])
   })
 
   it('opens http and https only for local servers and the machine daemon', () => {
@@ -288,6 +287,18 @@ describe('the scanner reports each forbidden form', () => {
     expect(forbiddenDynamicImports(at('commands/x/x.ts', `await import('${specifier}')`))).toEqual([
       `commands/x/x.ts ${specifier}`,
     ])
+  })
+
+  it('a relative import from one adapter into another', () => {
+    const file = (from: string) => {
+      return at('integrations/gh/gh-release-prs/x.ts', `import { a } from '${from}'`)
+    }
+
+    expect(importsIntoOtherAdapters(file('../../git/merge-refs'))).toEqual([
+      'integrations/gh/gh-release-prs/x.ts ../../git/merge-refs',
+    ])
+
+    expect(importsIntoOtherAdapters(file('../pr-status'))).toEqual([])
   })
 
   it('allows a dynamic import of an adapter index', () => {

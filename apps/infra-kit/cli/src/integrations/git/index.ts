@@ -11,9 +11,13 @@ export {
   hasCleanWorkingTree,
   liesInsideLinkedWorktree,
   listWorktrees,
+  moveWorktree,
+  renameLocalBranch,
+  setUpstream,
 } from './git-utils'
 export type { WorktreeEntry } from './git-utils'
 export {
+  deleteRemoteBranchWithLease,
   fetchOriginBranches,
   hasAncestorCommit,
   lsRemoteHead,
@@ -26,6 +30,7 @@ export {
   assertPristineWorktree,
   branchSlug,
   hasMergeInProgress,
+  hasOperationInProgress,
   resetScratchWorktree,
   resolutionWorktreePath,
   scratchWorktreePath,

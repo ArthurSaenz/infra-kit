@@ -73,39 +73,47 @@ export const downloadEnvSecrets = async (env: string): Promise<Map<string, strin
   return new Map(await downloadDopplerSecrets(await getDopplerProject(), env))
 }
 
+interface DownloadWithTokenOptions {
+  token: string
+  project: string
+  config: string
+}
+
+/** The raw JSON of `doppler secrets download`. A failure passes through: each caller words its own. */
+export const downloadWithToken = async ({ token, project, config }: DownloadWithTokenOptions): Promise<string> => {
+  const prevQuiet = $.quiet
+
+  $.quiet = true
+
+  try {
+    const result = await $({
+      env: buildDopplerChildEnv(token),
+    })`doppler secrets download --no-file --format json --project ${project} --config ${config}`.timeout(
+      DOPPLER_DOWNLOAD_TIMEOUT_MS,
+    )
+
+    return result.stdout
+  } finally {
+    $.quiet = prevQuiet
+  }
+}
+
 export const downloadDopplerSecrets = async (project: string, env: string): Promise<Array<[string, string]>> => {
   const { token } = await resolveEnvToken(env)
   const config = resolveDopplerConfig(env, token)
   const independentConfigs = await getIndependentConfigs(env)
 
-  const childEnv = buildDopplerChildEnv(token)
+  const stdout = await downloadWithToken({ token, project, config }).catch((error: unknown) => {
+    throw translateDopplerDownloadError(error, project, env)
+  })
 
-  const prevQuiet = $.quiet
+  assertDopplerOutputSize(stdout)
 
-  $.quiet = true
-  try {
-    let result
+  const pairs = parseDopplerSecretsJson(stdout)
 
-    try {
-      result = await $({
-        env: childEnv,
-      })`doppler secrets download --no-file --format json --project ${project} --config ${config}`.timeout(
-        DOPPLER_DOWNLOAD_TIMEOUT_MS,
-      )
-    } catch (error: unknown) {
-      throw translateDopplerDownloadError(error, project, env)
-    }
+  assertTokenScope(pairs, { env, config, independentConfigs })
 
-    assertDopplerOutputSize(result.stdout)
-
-    const pairs = parseDopplerSecretsJson(result.stdout)
-
-    assertTokenScope(pairs, { env, config, independentConfigs })
-
-    return pairs
-  } finally {
-    $.quiet = prevQuiet
-  }
+  return pairs
 }
 
 /** One value of a downloaded payload, or `undefined` when Doppler did not send the key. */

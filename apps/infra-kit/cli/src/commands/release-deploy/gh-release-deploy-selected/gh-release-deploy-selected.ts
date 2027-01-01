@@ -1,7 +1,7 @@
 import checkbox from '@inquirer/checkbox'
 import { z } from 'zod'
-import { $ } from 'zx'
 
+import { dispatchWorkflow } from 'src/integrations/gh'
 import { getProjectRoot } from 'src/integrations/git'
 import { commandEcho } from 'src/lib/command-echo'
 import { createDeployFormProvider } from 'src/lib/deploy-form'
@@ -162,18 +162,18 @@ export const ghReleaseDeploySelected = async (args: GhReleaseDeploySelectedArgs)
   }
 
   try {
-    $.quiet = true
-
-    // Build the workflow command with boolean flags for each selected service
-    const serviceFlags = selectedServices.flatMap((svc) => {
-      return ['-f', `${svc}=true`]
+    await dispatchWorkflow({
+      workflow: 'deploy-selected-services.yml',
+      ref: selectedReleaseBranch,
+      inputs: [
+        ['environment', selectedEnv],
+        ...selectedServices.map((service): [string, string] => {
+          return [service, 'true']
+        }),
+        ...(shouldSkipTerraform ? [['skip_terraform_deploy', 'true'] as [string, string]] : []),
+      ],
+      quiet: true,
     })
-
-    const skipTerraformFlag = shouldSkipTerraform ? ['-f', 'skip_terraform_deploy=true'] : []
-
-    await $`gh workflow run deploy-selected-services.yml --ref ${selectedReleaseBranch} -f environment=${selectedEnv} ${serviceFlags} ${skipTerraformFlag}`
-
-    $.quiet = false
 
     logger.info(
       `Successfully launched deploy-selected-services workflow_dispatch for release branch: ${selectedReleaseBranch}, environment: ${selectedEnv}, services: ${selectedServices.join(', ')}`,

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { xmlUnescape } from 'src/integrations/portless/service-file'
+import { xmlUnescape } from 'src/lib/xml-unescape'
 
 export interface LaunchAgentSpec {
   label: string

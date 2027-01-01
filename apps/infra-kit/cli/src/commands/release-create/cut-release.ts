@@ -2,7 +2,7 @@ import process from 'node:process'
 import { $ } from 'zx'
 
 import { createReleaseBranch, fetchOpenPRsByHead } from 'src/integrations/gh'
-import { lsRemoteHead } from 'src/integrations/git/merge-refs'
+import { lsRemoteHead } from 'src/integrations/git'
 import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { integrationBranchOf, resolveGitFlow } from 'src/lib/git-flow'

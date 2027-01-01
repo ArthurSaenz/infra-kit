@@ -4,6 +4,7 @@
 import process from 'node:process'
 
 // The file, not the module's index: the index also loads the service-target check, and that pulls `zod` into this bin.
+// eslint-disable-next-line ts/no-restricted-imports -- the index would pull zod into the ik-mcp bin
 import { bootPortlessLink } from 'src/integrations/portless/portless-link'
 import { parseProxyArgv } from 'src/lib/mcp-proxy/argv'
 import { proxyCacheDir, readBinaryVersion, readProfile, writeProfile } from 'src/lib/mcp-proxy/cache'

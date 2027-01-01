@@ -4,8 +4,8 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dopplerBody, startDopplerTestServer } from 'src/lib/deploy-shadow/__tests__/doppler-test-server'
-import type { DopplerTestServer } from 'src/lib/deploy-shadow/__tests__/doppler-test-server'
+import { dopplerBody, startDopplerTestServer } from 'src/integrations/doppler/http/__tests__/doppler-test-server'
+import type { DopplerTestServer } from 'src/integrations/doppler/http/__tests__/doppler-test-server'
 import { jsonOutput } from 'src/lib/json-output'
 
 import { deployShadowReport } from '../deploy-shadow-report'

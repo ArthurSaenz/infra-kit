@@ -70,8 +70,12 @@ vi.mock('zx', async (importOriginal) => {
   }
 
   const $ = Object.assign(
-    (first: TemplateStringsArray, ...values: unknown[]) => {
-      return run(first, values)
+    (first: TemplateStringsArray | Record<string, unknown>, ...values: unknown[]) => {
+      if (Array.isArray(first)) return run(first as unknown as TemplateStringsArray, values)
+
+      return (strings: TemplateStringsArray, ...inner: unknown[]) => {
+        return run(strings, inner)
+      }
     },
     { quiet: false },
   )

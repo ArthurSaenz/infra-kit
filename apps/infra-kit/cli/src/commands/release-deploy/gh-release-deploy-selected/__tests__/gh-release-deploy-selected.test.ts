@@ -22,14 +22,14 @@ const dispatched = vi.hoisted(() => {
 })
 
 vi.mock('zx', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('zx')>()
+  const { zxCommandMock } = await import('src/integrations/git/__tests__/zx-command-mock')
 
   return {
-    ...actual,
-    $: vi.fn((strings: TemplateStringsArray) => {
-      dispatched.commands.push(strings.join(''))
+    ...(await importOriginal<typeof import('zx')>()),
+    $: zxCommandMock((command) => {
+      dispatched.commands.push(command)
 
-      return Promise.resolve({ stdout: '', stderr: '', exitCode: 0 })
+      return {}
     }),
   }
 })

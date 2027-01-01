@@ -98,14 +98,13 @@ vi.mock('src/integrations/orca', () => {
   return { listOrcaTerminals: vi.fn(), orcaCallerInsideTargets: vi.fn() }
 })
 
-vi.mock('src/integrations/gh', () => {
-  return { getReleasePRsWithInfo: vi.fn() }
+vi.mock('src/integrations/gh', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/gh')>()), getReleasePRsWithInfo: vi.fn() }
 })
 
-// LEAF, for the same reason (`release-remove.ts:11`): mocking only the barrel let the REAL
-// `fetchPRByHead` run `gh pr list` during an earlier draft of this suite.
-vi.mock('src/integrations/gh/pr-status', () => {
-  return { fetchPRByHead: vi.fn() }
+// The leaf, so that the index re-exports the fake: a real `fetchPRByHead` would run `gh pr list`.
+vi.mock('src/integrations/gh/pr-status', async (importOriginal) => {
+  return { ...(await importOriginal<typeof import('src/integrations/gh/pr-status')>()), fetchPRByHead: vi.fn() }
 })
 
 // Spread, so `buildJiraVersionUrl` stays real and the URL in the result is derived exactly as in
