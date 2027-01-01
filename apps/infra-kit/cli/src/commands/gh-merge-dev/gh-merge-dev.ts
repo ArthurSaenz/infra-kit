@@ -27,7 +27,7 @@ import { defineMcpTool } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
 import { outputTail } from './failure-text'
-import { describeUnlistedHolds, holdBranches, releaseHolds, toSkippedEntry } from './holds'
+import { describeUnlistedHolds, holdBranches, holdsOn, releaseHolds, toSkippedEntry } from './holds'
 import { report } from './merge-report'
 import { SUCCESS_STATUSES, emptyResult, toResponse } from './merge-result'
 import type { RunOutcome, SkipReason, SkippedEntry } from './merge-result'
@@ -267,7 +267,14 @@ const applyPush = async (args: {
 }): Promise<
   Pick<
     RunOutcome,
-    'pushed' | 'pushAborted' | 'abortedBy' | 'verifyFailed' | 'droppedUpToDate' | 'originMoved' | 'landedBranches'
+    | 'pushed'
+    | 'pushAborted'
+    | 'abortedBy'
+    | 'verifyFailed'
+    | 'droppedUpToDate'
+    | 'originMoved'
+    | 'heldMeanwhile'
+    | 'landedBranches'
   >
 > => {
   const { cwd, worktreePath, entries, selected, verify, plannedDevRef } = args
@@ -320,9 +327,20 @@ const applyPush = async (args: {
     kept = second.kept
   }
 
-  if (kept.length === 0) {
-    return { pushed: false, pushAborted: false, verifyFailed, droppedUpToDate, originMoved, landedBranches: [] }
-  }
+  const heldMeanwhile = await holdsOn(
+    cwd,
+    chosen.flatMap((entry) => {
+      return entry.status === 'up-to-date' ? [] : [entry.branch]
+    }),
+  )
+
+  kept = kept.filter((ref) => {
+    return !heldMeanwhile.has(ref.branch)
+  })
+
+  const dropped = { verifyFailed, droppedUpToDate, originMoved, heldMeanwhile }
+
+  if (kept.length === 0) return { pushed: false, pushAborted: false, ...dropped, landedBranches: [] }
 
   // Printed BEFORE the push so the transcript names what was in flight: an atomic
   // push that lands server-side but whose response is lost would otherwise leave
@@ -341,9 +359,7 @@ const applyPush = async (args: {
     return {
       pushed: true,
       pushAborted: false,
-      verifyFailed,
-      droppedUpToDate,
-      originMoved,
+      ...dropped,
       landedBranches: kept.map((ref) => {
         return ref.branch
       }),
@@ -379,10 +395,8 @@ const applyPush = async (args: {
   return {
     pushed: false,
     pushAborted: true,
-    verifyFailed,
+    ...dropped,
     abortedBy: outputTail(result.stderr),
-    droppedUpToDate,
-    originMoved,
     landedBranches: landed.map((entry) => {
       return entry.branch
     }),
@@ -471,6 +485,11 @@ const discoverReleases = async (holds: MergeDevHold[]) => {
   return { candidates, skipped }
 }
 
+/** `--verify=` with nothing after it (an unset shell variable) names no check, so it is no `--verify`. */
+const namedVerify = (verify: GhMergeDevArgs['verify']): GhMergeDevArgs['verify'] => {
+  return typeof verify === 'string' && verify.trim() === '' ? undefined : verify
+}
+
 const runHoldMode = async (args: GhMergeDevArgs) => {
   const tokens = assertHoldArgs(args)
   const cwd = await getMainRepoRoot()
@@ -524,7 +543,8 @@ const resolutionResponse = (outcome: ResolutionRunOutcome, skipped: SkippedEntry
 }
 
 const runResolutionMode = async (args: GhMergeDevArgs) => {
-  const { all, versions, verify, confirmedCommand } = args
+  const { all, versions, confirmedCommand } = args
+  const verify = namedVerify(args.verify)
   const cwd = await getMainRepoRoot()
   const holds = await readHolds(cwd)
 
@@ -536,7 +556,7 @@ const runResolutionMode = async (args: GhMergeDevArgs) => {
   }
 
   // Under `--continue` the mandatory install check always runs; `--verify <cmd>` adds to it.
-  const extraVerify = typeof verify === 'string' && verify.length > 0 ? verify : undefined
+  const extraVerify = typeof verify === 'string' ? verify : undefined
 
   return resolutionResponse(
     await continueResolutions({
@@ -553,7 +573,8 @@ const runResolutionMode = async (args: GhMergeDevArgs) => {
 }
 
 export const ghMergeDev = async (args: GhMergeDevArgs) => {
-  const { all, versions, dryRun = false, verify, keepConflicts = false, confirmedCommand } = args
+  const { all, versions, dryRun = false, keepConflicts = false, confirmedCommand } = args
+  const verify = namedVerify(args.verify)
 
   if (args.hold !== undefined) {
     await assertRepoWithOrigin({ operation: 'hold a release branch' })
@@ -688,7 +709,15 @@ const planConfirmAndPush = async (args: {
   // operator approved, even if dev moves before it runs — and the pre-push re-check must ask about
   // the dev these merges CARRY, not wherever `origin/dev` has moved since (see `applyPush`).
   const plannedDevSha = await revParseVerify(cwd, integrationRef)
-  const entries = await planMergeRun({ cwd, worktreePath: worktree.path, branches: toPlan, integrationRef })
+
+  const entries = await planMergeRun({
+    cwd,
+    worktreePath: worktree.path,
+    branches: toPlan,
+    integrationRef,
+    devSha: plannedDevSha,
+  })
+
   const idle = { entries, pushed: false, pushAborted: false, declined: false }
 
   renderPlan(entries, skipped)
@@ -749,7 +778,7 @@ const planConfirmAndPush = async (args: {
   const branchesWhere = (predicate: (entry: MergePlanEntry) => boolean): string[] => {
     return entries
       .filter((entry) => {
-        return selected.includes(entry.branch) && predicate(entry)
+        return selected.includes(entry.branch) && !pushOutcome.heldMeanwhile?.has(entry.branch) && predicate(entry)
       })
       .map((entry) => {
         return entry.branch

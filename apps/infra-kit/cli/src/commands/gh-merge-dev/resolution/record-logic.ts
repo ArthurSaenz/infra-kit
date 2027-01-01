@@ -4,6 +4,7 @@ import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { recordPath } from 'src/lib/merge-dev-records'
 
 import { LOCKFILE } from '../lockfile-merge'
+import { matchesCheckConfig } from './edit-scope'
 import { git } from './git-text'
 import type { Resolution, ResolutionRunOutcome, ResolutionState } from './types'
 
@@ -44,8 +45,16 @@ export const toResolution = (record: ResolutionRecord, state: ResolutionState, s
   }
 }
 
+/** The paths a resolver may edit. */
+// Filtered here too: a `verify-failed` record of 0.70.x lists check configuration as editable.
 export const scopeOf = (record: ResolutionRecord): string[] => {
-  return record.editablePaths ?? record.conflictPaths
+  const { editablePaths, conflictPaths } = record
+
+  if (!editablePaths) return conflictPaths
+
+  return editablePaths.filter((file) => {
+    return conflictPaths.includes(file) || !matchesCheckConfig(file)
+  })
 }
 
 /** The lockfile the index carries is the CLI's own rebuild, not git's merge of it. */

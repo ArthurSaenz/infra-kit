@@ -16,8 +16,8 @@ import { writeRecord } from 'src/lib/merge-dev-records'
 import { rerunArgv } from 'src/lib/parsed-argv'
 
 import { failureText, outputTail } from '../failure-text'
-import { mergeMessage, reclassify } from '../merge-run'
-import type { ReclassifyResult } from '../merge-run'
+import { holdsOn } from '../holds'
+import { classifyRefs, fetchOrigin, mergeMessage } from '../merge-run'
 import { reportProgress } from '../progress'
 import { outsideEditsText } from './edit-scope'
 import { commitParents } from './git-probes'
@@ -164,42 +164,81 @@ const commitApproved = async (
   return { sha }
 }
 
-/** Step 11: drop a branch origin already carries the recorded dev in, and block any other movement. */
-const reclassifyAgainstRecord = async (
+/** A commit to push, with what its report row says about the edits in it. */
+interface ReadyCommit extends Pick<ResolutionResultEntry, 'outsideConflict' | 'flagged'> {
+  sha: string
+}
+
+interface ReadyBranch {
+  record: ResolutionRecord
+  commit: ReadyCommit
+}
+
+/** Why one committed branch may not be pushed now, or `null`. `origin/<branch>` must be fresh. */
+const findPushBlock = async (
   cwd: string,
-  record: ResolutionRecord,
-  sha: string,
-): Promise<'keep' | ResolutionResultEntry> => {
-  const entry = (status: ResolutionResultStatus, reason?: string, blocked?: Blocked): ResolutionResultEntry => {
-    return {
-      branch: record.branch,
-      status,
-      mergeSha: sha,
-      conflictPaths: record.conflictPaths,
-      pushed: false,
-      ...(reason ? { reason } : {}),
-      ...(blocked ? { blocked } : {}),
+  { record, commit }: ReadyBranch,
+  held: Map<string, string>,
+): Promise<ResolutionResultEntry | null> => {
+  const { branch, baseSha, devSha, conflictPaths } = record
+  const entry = { branch, mergeSha: commit.sha, conflictPaths, pushed: false }
+  const reason = held.get(branch)
+
+  if (reason !== undefined) return { ...entry, status: 'held', reason }
+
+  const { nowUpToDate, moved } = await classifyRefs(cwd, [{ branch, sha: commit.sha, baseSha }], devSha)
+
+  if (nowUpToDate.length > 0) {
+    return { ...entry, status: 'up-to-date', reason: `origin/${branch} already carries ${devSha}` }
+  }
+
+  const detail = moved.get(branch)?.reason
+
+  return detail
+    ? {
+        ...entry,
+        status: 'blocked',
+        reason: `parents-mismatch: ${detail}`,
+        blocked: { code: 'parents-mismatch', detail },
+      }
+    : null
+}
+
+/**
+ * Step 11: ask origin and the stored holds about every committed branch, and keep only those that may
+ * still be pushed: not held, not merged by someone else, and not moved since the hand-off.
+ */
+// After all the commits, never branch by branch: committing and verifying the later ones takes
+// minutes, and a branch that was rewound meanwhile would fast-forward and bring the dropped commits back.
+const recheckBeforePush = async (
+  cwd: string,
+  ready: ReadyBranch[],
+): Promise<{ toPush: ReadyBranch[]; settled: ResolutionResultEntry[] }> => {
+  if (ready.length === 0) return { toPush: [], settled: [] }
+
+  await fetchOrigin(cwd)
+
+  const held = await holdsOn(
+    cwd,
+    ready.map((item) => {
+      return item.record.branch
+    }),
+  )
+
+  const toPush: ReadyBranch[] = []
+  const settled: ResolutionResultEntry[] = []
+
+  for (const item of ready) {
+    const block = await findPushBlock(cwd, item, held)
+
+    if (block) {
+      settled.push(block)
+    } else {
+      toPush.push(item)
     }
   }
 
-  let reclassified: ReclassifyResult
-
-  try {
-    reclassified = await reclassify(cwd, [{ branch: record.branch, sha, baseSha: record.baseSha }], record.devSha)
-  } catch (error) {
-    const blocked: Blocked = { code: 'parents-mismatch', detail: `origin/${record.branch}: ${failureText(error)}` }
-
-    return entry('blocked', `parents-mismatch: ${blocked.detail}`, blocked)
-  }
-
-  if (reclassified.nowUpToDate.includes(record.branch))
-    return entry('up-to-date', `origin/${record.branch} already carries ${record.devSha}`)
-
-  const move = reclassified.moved.get(record.branch)
-
-  if (!move) return 'keep'
-
-  return entry('blocked', `parents-mismatch: ${move.reason}`, { code: 'parents-mismatch', detail: move.reason })
+  return { toPush, settled }
 }
 
 const renderRows = (rows: ContinuePlanRow[]): void => {
@@ -378,13 +417,8 @@ const rerunWithTrees = (trees: Map<string, string>): string[] => {
   return [...args, '--versions', [...trees.keys()].join(','), '--tree', treeSpecs.join(','), '--yes']
 }
 
-/** A commit to push, with what its report row says about the edits in it. */
-interface ReadyCommit extends Pick<ResolutionResultEntry, 'outsideConflict' | 'flagged'> {
-  sha: string
-}
-
-/** Steps 10–11 for one branch: the pushable commit, or the branch's terminal result. */
-const commitAndReclassify = async (
+/** Step 10 for one branch: the commit to push, or the branch's terminal result. */
+const commitOne = async (
   cwd: string,
   record: ResolutionRecord,
   verify: string | undefined,
@@ -410,17 +444,13 @@ const commitAndReclassify = async (
 
   if (!('sha' in committed)) return committed
 
-  const reclassified = await reclassifyAgainstRecord(cwd, record, committed.sha)
-
-  return reclassified === 'keep'
-    ? { ...committed, outsideConflict: row.outsideConflict, flagged: row.flagged }
-    : reclassified
+  return { ...committed, outsideConflict: row.outsideConflict, flagged: row.flagged }
 }
 
 /** Step 12: one atomic push, then look at origin rather than trusting a failed push's exit. */
 const pushResolved = async (
   cwd: string,
-  toPush: { record: ResolutionRecord; commit: ReadyCommit }[],
+  toPush: ReadyBranch[],
 ): Promise<Pick<ResolutionRunOutcome, 'results' | 'atomicPush'>> => {
   if (toPush.length === 0) return { results: [], atomicPush: { attempted: false, aborted: false } }
 
@@ -472,11 +502,11 @@ const executeContinue = async (
   trees: Map<string, string>,
 ): Promise<ResolutionRunOutcome> => {
   const settled: ResolutionResultEntry[] = []
-  const toPush: { record: ResolutionRecord; commit: ReadyCommit }[] = []
+  const ready: ReadyBranch[] = []
 
   for (const [index, record] of records.entries()) {
     const startedAt = Date.now()
-    const outcome = await commitAndReclassify(cwd, record, verify, trees.get(record.branch))
+    const outcome = await commitOne(cwd, record, verify, trees.get(record.branch))
 
     reportProgress({
       index: index + 1,
@@ -487,14 +517,15 @@ const executeContinue = async (
     })
 
     if ('sha' in outcome) {
-      toPush.push({ record, commit: outcome })
+      ready.push({ record, commit: outcome })
     } else {
       settled.push(outcome)
     }
   }
 
-  const pushed = await pushResolved(cwd, toPush)
-  const results = [...settled, ...pushed.results]
+  const rechecked = await recheckBeforePush(cwd, ready)
+  const pushed = await pushResolved(cwd, rechecked.toPush)
+  const results = [...settled, ...rechecked.settled, ...pushed.results]
 
   // A resolution is moot once origin carries its dev commit, whoever put it there.
   const finished = records.filter((record) => {

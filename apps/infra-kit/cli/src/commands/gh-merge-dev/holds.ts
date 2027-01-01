@@ -3,7 +3,7 @@ import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { logger } from 'src/lib/logger'
-import { readHolds, writeHolds } from 'src/lib/merge-dev-records'
+import { addHold, readHolds, removeHold } from 'src/lib/merge-dev-records'
 import type { MergeDevHold } from 'src/lib/merge-dev-records'
 import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 
@@ -52,15 +52,33 @@ export const describeUnlistedHolds = async (
   )
 }
 
-/** `--hold "<reason>" --versions <v>`: store the human's refusal. All of the branches, or none. */
-export const holdBranches = async (cwd: string, branches: string[], reason: string): Promise<MergeDevHold[]> => {
-  const holds = await readHolds(cwd)
+/**
+ * Which of `branches` are held now, with the human's reason. Asked again right before a push: a verify
+ * takes minutes, and that is when a human says "not that one".
+ */
+export const holdsOn = async (cwd: string, branches: string[]): Promise<Map<string, string>> => {
+  return new Map(
+    (await readHolds(cwd))
+      .filter((hold) => {
+        return branches.includes(hold.branch)
+      })
+      .map((hold) => {
+        return [hold.branch, hold.reason] as const
+      }),
+  )
+}
 
-  const existing = holds.find((hold) => {
+const assertNoneHeld = async (cwd: string, branches: string[]): Promise<void> => {
+  const existing = (await readHolds(cwd)).find((hold) => {
     return branches.includes(hold.branch)
   })
 
   if (existing) throw heldError(existing, `hold ${existing.branch} again`)
+}
+
+/** `--hold "<reason>" --versions <v>`: store the human's refusal; a branch that is held stays as it is. */
+export const holdBranches = async (cwd: string, branches: string[], reason: string): Promise<MergeDevHold[]> => {
+  await assertNoneHeld(cwd, branches)
 
   const createdAt = new Date().toISOString()
 
@@ -68,9 +86,10 @@ export const holdBranches = async (cwd: string, branches: string[], reason: stri
     return { branch, reason, createdAt }
   })
 
-  await writeHolds(cwd, [...holds, ...added])
-
   for (const hold of added) {
+    // Another process stored one since the check above: report its reason, not ours.
+    if (!(await addHold(cwd, hold))) await assertNoneHeld(cwd, [hold.branch])
+
     logger.info(`⏸ ${hold.branch} is held: ${hold.reason}`)
   }
 
@@ -113,12 +132,9 @@ export const releaseHolds = async (cwd: string, versions: string[]): Promise<voi
     })
   }
 
-  await writeHolds(
-    cwd,
-    holds.filter((hold) => {
-      return !branches.includes(hold.branch)
-    }),
-  )
+  for (const branch of branches) {
+    await removeHold(cwd, branch)
+  }
 
   logger.info(`▶️ Released the hold on ${branches.join(', ')}`)
 }

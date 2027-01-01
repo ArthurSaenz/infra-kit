@@ -13,6 +13,7 @@ import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
 import { jsonOutput } from 'src/lib/json-output'
 import { logger } from 'src/lib/logger'
+import { readHolds } from 'src/lib/merge-dev-records'
 import { setParsedArgv } from 'src/lib/parsed-argv'
 
 import { ghMergeDev } from '../gh-merge-dev'
@@ -385,6 +386,43 @@ describe('--keep-conflicts hand-off (AC 2)', () => {
     expect(second?.reason).toMatch(/^resolution-exists/)
     expect(await fs.readFile(path.join(wt, 'conflict.txt'), 'utf8')).toBe('line1\nwork in progress\nline3\n')
     expect(await git(wt, 'rev-parse', 'MERGE_HEAD')).toBe(devSha)
+  })
+})
+
+describe('a hand-off never removes what another run made', () => {
+  const BRANCH = 'release/v1.0.0'
+
+  const rowOf = (result: Awaited<ReturnType<typeof handOff>>) => {
+    return result.results.find((row) => {
+      return row.branch === BRANCH
+    })
+  }
+
+  it('leaves a worktree that has no state file yet', async () => {
+    const { repo } = await codeConflictFixture()
+    const wt = worktreeOf(repo, BRANCH)
+
+    await git(repo, 'worktree', 'add', '-q', '--detach', wt, `origin/${BRANCH}`)
+    await write(wt, 'conflict.txt', 'work in progress\n')
+
+    const row = rowOf(await handOff())
+
+    expect(row).toMatchObject({ status: 'conflict', reason: expect.stringContaining('left as it is') })
+    expect(row).not.toHaveProperty('resolution')
+    expect(await fs.readFile(path.join(wt, 'conflict.txt'), 'utf8')).toBe('work in progress\n')
+  })
+
+  it('leaves the worktree of a hand-off whose state file is broken, and still pushes the clean branch', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, BRANCH, 'work in progress')
+    await fs.writeFile(statePathOf(repo, BRANCH), '{"branch":')
+
+    const row = rowOf(await handOff())
+
+    expect(row?.reason).toContain(statePathOf(repo, BRANCH))
+    expect(await fs.readFile(path.join(worktreeOf(repo, BRANCH), 'conflict.txt'), 'utf8')).toContain('work in progress')
   })
 })
 
@@ -862,6 +900,30 @@ describe('--continue (AC 3–13)', () => {
       expect(result.results).toMatchObject([{ status: 'blocked', blocked: { code: 'parents-mismatch' } }])
       expect(result.results[0]?.reason).toContain('rewound')
       expect(await originSha(repo, 'release/v1.0.0')).toBe(rewound)
+    })
+
+    it('a rewind while a later branch commits does not bring the dropped commit back', async () => {
+      const { repo, origin } = await codeConflictFixture()
+
+      await handOff()
+      await resolve(repo, 'release/v1.0.0')
+      await resolve(repo, 'release/v1.1.0')
+      await preview('1.0.0,1.1.0')
+
+      const dropped = await git(repo, 'rev-parse', 'origin/release/v1.0.0')
+
+      await installHook(
+        path.join(repo, '.git'),
+        'pre-commit',
+        `case "$PWD" in *release-v1-1-0) env -u GIT_DIR -u GIT_INDEX_FILE git -C ${origin} update-ref refs/heads/release/v1.0.0 ${dropped}~1;; esac`,
+      )
+
+      expect((await confirmContinue('1.0.0,1.1.0')).results).toMatchObject([
+        { branch: 'release/v1.0.0', status: 'blocked', pushed: false, reason: expect.stringContaining('rewound') },
+        { branch: 'release/v1.1.0', status: 'merged', pushed: true },
+      ])
+
+      expect(await originSha(repo, 'release/v1.0.0')).toBe(await git(repo, 'rev-parse', `${dropped}~1`))
     })
 
     it('a new commit on origin/<b> blocks the branch too', async () => {
@@ -1606,6 +1668,16 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
     expect(await git(repo, 'rev-parse', `${result.results[0]?.mergeSha}^{tree}`)).toBe(tree)
   })
 
+  it('an unstaged change to the rebuilt lockfile is put back, not left to block every preview', async () => {
+    const { repo } = await lockfileFixture()
+
+    await handOff()
+    await preview('2.0.0')
+    await fs.appendFile(path.join(worktreeOf(repo, 'release/v2.0.0'), 'pnpm-lock.yaml'), '\n# stray\n')
+
+    expect((await preview('2.0.0')).row.blocked).toBeUndefined()
+  })
+
   it('names a registry move, not a foreign edit, when the rebuild differs from the CLI’s own last rebuild', async () => {
     const { repo } = await lockfileFixture()
 
@@ -1763,6 +1835,47 @@ describe('a clean merge that fails verify is handed off', () => {
     expect(handOffReason).toMatch(/^resolution-exists: /)
     expect(await fs.readFile(path.join(wt, 'release-1-2.txt'), 'utf8')).toBe('work in progress\n')
   })
+
+  it.each(['this CLI', '0.70.x, which listed it as editable'])(
+    'refuses check configuration one side changed, in a record of %s',
+    async (writer) => {
+      const { repo } = await makeFixture({
+        base: {
+          'package.json': '{"name":"fx","private":true}\n',
+          'pnpm-lock.yaml': EMPTY_LOCKFILE,
+          'tsconfig.json': '{}\n',
+        },
+        releases: {
+          'release/v1.2.0': async (dir) => {
+            await write(dir, 'release-1-2.txt', 'broken\n')
+            await write(dir, 'tsconfig.json', '{"strict":true}\n')
+          },
+        },
+        dev: async (dir) => {
+          await write(dir, 'from-dev.txt', 'dev\n')
+        },
+      })
+
+      await handOffWithVerify()
+
+      const stateFile = statePathOf(repo, 'release/v1.2.0')
+      const state = JSON.parse(await fs.readFile(stateFile, 'utf8'))
+
+      expect(state.editablePaths).toEqual(['from-dev.txt', 'release-1-2.txt'])
+
+      if (writer !== 'this CLI') {
+        state.editablePaths.push('tsconfig.json')
+        await fs.writeFile(stateFile, JSON.stringify(state))
+      }
+
+      await write(worktreeOf(repo, 'release/v1.2.0'), 'tsconfig.json', '{}\n')
+
+      expect((await preview('1.2.0')).row.blocked).toMatchObject({
+        code: 'out-of-scope-edit',
+        paths: ['tsconfig.json'],
+      })
+    },
+  )
 
   it('--abort drops the hand-off and pushes nothing', async () => {
     const { repo } = await codeConflictFixture()
@@ -2033,8 +2146,16 @@ describe('--hold', () => {
   const HELD = 'release/v1.2.0'
   const REASON = 'gate 20: routes without a token check'
 
-  const holdsFile = (repo: string): string => {
-    return path.join(repo, '.git', 'infra-kit', 'merge-dev-holds.json')
+  const holdFile = (repo: string, branch = HELD): string => {
+    return path.join(repo, '.git', 'infra-kit', 'merge-dev-holds', `${branch.replace(/[^\w-]+/g, '-')}.json`)
+  }
+
+  /** Shell that stores a hold on `branch`, for a verify or a hook: the human speaks while a run works. */
+  const holdFromShell = (repo: string, branch: string, content?: string): string => {
+    const file = holdFile(repo, branch)
+    const stored = content ?? JSON.stringify({ branch, reason: REASON, createdAt: '2027-01-01T00:00:00Z' })
+
+    return `mkdir -p ${path.dirname(file)} && printf '%s' '${stored}' > ${file}`
   }
 
   const hold = async (versions: string, reason = REASON) => {
@@ -2057,7 +2178,7 @@ describe('--hold', () => {
   }
 
   const heldBranches = async (repo: string): Promise<string[]> => {
-    return JSON.parse(await fs.readFile(holdsFile(repo), 'utf8')).map((entry: { branch: string }) => {
+    return (await readHolds(repo)).map((entry) => {
       return entry.branch
     })
   }
@@ -2138,6 +2259,75 @@ describe('--hold', () => {
     expect(await heldBranches(repo)).toEqual(['release/v1.0.0'])
   })
 
+  it('stored during verify, keeps the branch out of the push and the rest in it', async () => {
+    const { repo } = await threeCleanFixture()
+    const before = await originSha(repo, HELD)
+
+    const { results } = (
+      await ghMergeDev({ all: true, verify: holdFromShell(repo, HELD), keepConflicts: true, confirmedCommand: true })
+    ).structuredContent
+
+    expect(results).toMatchObject([
+      { status: 'merged', pushed: true },
+      { status: 'merged', pushed: true },
+      { branch: HELD, status: 'held', pushed: false, reason: REASON },
+    ])
+
+    expect(await originSha(repo, HELD)).toBe(before)
+  })
+
+  it('stored during verify, stops the hand-off of a conflicted branch', async () => {
+    const { repo } = await codeConflictFixture()
+
+    const { results } = (
+      await ghMergeDev({
+        all: true,
+        verify: holdFromShell(repo, 'release/v1.0.0'),
+        keepConflicts: true,
+        confirmedCommand: true,
+      })
+    ).structuredContent
+
+    expect(results[0]).toMatchObject({ branch: 'release/v1.0.0', status: 'held', reason: REASON })
+    expect(await exists(worktreeOf(repo, 'release/v1.0.0'))).toBe(false)
+    expect(await exists(worktreeOf(repo, 'release/v1.1.0'))).toBe(true)
+  })
+
+  it('that becomes unreadable during verify stops the push', async () => {
+    const { repo } = await threeCleanFixture()
+    const before = await git(repo, 'ls-remote', 'origin')
+
+    await rejection(ghMergeDev({ all: true, verify: holdFromShell(repo, HELD, '{'), confirmedCommand: true }))
+
+    expect(await git(repo, 'ls-remote', 'origin')).toBe(before)
+  })
+
+  it('stored while --continue commits, keeps that branch out of the push', async () => {
+    const { repo } = await codeConflictFixture()
+    const before = await originSha(repo, 'release/v1.0.0')
+
+    await handOff()
+    await resolve(repo, 'release/v1.0.0')
+    await resolve(repo, 'release/v1.1.0')
+    await preview('1.0.0,1.1.0')
+    await installHook(path.join(repo, '.git'), 'pre-commit', holdFromShell(repo, 'release/v1.0.0'))
+
+    expect((await confirmContinue('1.0.0,1.1.0')).results).toMatchObject([
+      { branch: 'release/v1.0.0', status: 'held', pushed: false, reason: REASON },
+      { branch: 'release/v1.1.0', status: 'merged', pushed: true },
+    ])
+
+    expect(await originSha(repo, 'release/v1.0.0')).toBe(before)
+  })
+
+  it('two stored at the same time are both kept', async () => {
+    const { repo } = await threeCleanFixture()
+
+    await Promise.all([hold('1.0.0'), hold('1.1.0'), hold('1.2.0')])
+
+    expect(await heldBranches(repo)).toHaveLength(3)
+  })
+
   it('survives a hand push of the same merge', async () => {
     const { repo } = await threeCleanFixture()
 
@@ -2196,8 +2386,8 @@ describe('--hold', () => {
 
     await hold('1.2.0')
 
-    for (const broken of ['{', '{}', '[{"branch":"release/v1.2.0"}]']) {
-      await fs.writeFile(holdsFile(repo), broken)
+    for (const broken of ['{', '{}', '{"branch":"release/v1.2.0"}']) {
+      await fs.writeFile(holdFile(repo), broken)
 
       for (const run of [
         { all: true },
@@ -2205,14 +2395,12 @@ describe('--hold', () => {
         { abort: true, all: true },
         { hold: 'x', versions: '1.0.0' },
       ]) {
-        expect((await rejection(ghMergeDev({ ...run, confirmedCommand: true }))).message).toContain(
-          'merge-dev-holds.json',
-        )
+        expect((await rejection(ghMergeDev({ ...run, confirmedCommand: true }))).message).toContain(holdFile(repo))
       }
     }
 
     expect(await originSha(repo, HELD)).toBe(before)
-    await fs.rm(holdsFile(repo))
+    await fs.rm(holdFile(repo))
 
     expect((await ghMergeDev({ all: true, confirmedCommand: true })).structuredContent.skipped).toEqual([])
   })
@@ -2228,7 +2416,7 @@ describe('--hold', () => {
 
     await rejection(ghMergeDev({ ...args, confirmedCommand: false }))
 
-    expect(await exists(holdsFile(repo))).toBe(false)
+    expect(await heldBranches(repo)).toEqual([])
   })
 })
 

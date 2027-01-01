@@ -35,6 +35,8 @@ const nextStepLine = (
     return `# ${entry.branch} — ${entry.status}, left to resolve in ${entry.resolution.worktreePath} (then --continue)\n`
   }
 
+  if (entry.status === 'held') return `# ${entry.branch} — held: ${entry.reason}\n`
+
   const move = originMoved?.get(entry.branch)
 
   if (move) {
@@ -48,6 +50,8 @@ const nextStepLine = (
 
 /** What the push step found out about a branch that never reached the push, if it did not. */
 const droppedStatus = (outcome: RunOutcome, branch: string): ResultStatus | undefined => {
+  if (outcome.heldMeanwhile?.has(branch)) return 'held'
+
   // Verification refusal outranks the push outcome: the branch never reached
   // the push, so reporting it as `push-aborted` would name the wrong cause.
   // Keyed on membership, not on the reason: an empty reason is falsy and would
@@ -69,7 +73,8 @@ const joinReasons = (verifyReason: string | undefined, handOffReason: string | u
 
 /** The selected branches' final statuses: what the plan said, corrected by verification and by the push. */
 export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
-  const { entries, selected, pushed, pushAborted, verifyFailed, handOffs, originMoved, landedBranches } = outcome
+  const { entries, selected, pushed, pushAborted, verifyFailed, handOffs, originMoved, heldMeanwhile, landedBranches } =
+    outcome
 
   // What origin carries, when the push step ran: it knows which refs were in the refspec set (a
   // branch a teammate merged meanwhile was dropped from it) and, after an aborted push, which ones
@@ -109,7 +114,11 @@ export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
         mergeSha: entry.mergeSha,
         conflictPaths: entry.conflictPaths,
         pushed: pushedBranches.has(entry.branch),
-        reason: joinReasons(verifyReason, handOff?.reason) ?? originMoved?.get(entry.branch)?.reason ?? entry.reason,
+        reason:
+          heldMeanwhile?.get(entry.branch) ??
+          joinReasons(verifyReason, handOff?.reason) ??
+          originMoved?.get(entry.branch)?.reason ??
+          entry.reason,
         ...(handOff?.resolution ? { resolution: handOff.resolution } : {}),
       }
     })

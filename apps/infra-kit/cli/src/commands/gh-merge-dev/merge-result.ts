@@ -69,6 +69,8 @@ export interface RunOutcome {
   droppedUpToDate?: string[]
   /** branch → how origin left the commit it was merged from: dropped from the push, to be merged again. */
   originMoved?: Map<string, OriginMove>
+  /** branch → the human's reason, for a hold stored while this run worked. */
+  heldMeanwhile?: Map<string, string>
   /**
    * The branches whose merge origin carries after this run, including any it turned out to carry although
    * the push reported failure. Absent when no push was attempted.

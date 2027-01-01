@@ -60,6 +60,7 @@ The skill hands you `$ARGUMENTS` verbatim.
 - `<version,...>` → the CLI's `--versions <list>`. Always pass `--all` or `--versions`: without
   either the CLI exits 2 with `argument_required`.
 - `--verify <cmd>` → overrides the default verify below.
+- A refusal that says a version `is held`: drop that version, go on with the rest, report it as held.
 
 To see which release labels exist (read-only and pre-approved):
 
@@ -189,8 +190,8 @@ exits 2 with a clean preview or a `blocked` row. Act on the code:
 - `verify-failed`: read `reason` (the tail of the failing command's output), fix the cause inside the
   scope and preview again. When the fix needs a file outside the scope, stop this branch and report it
   as blocked with the failing output and the manual fallback (section 9).
-- `out-of-scope-edit`: revert the named paths by hand (edit the file back; no git command), preview
-  again.
+- `out-of-scope-edit`: revert the named paths by hand (edit the file back; no git command), except
+  `pnpm-lock.yaml`, which the CLI already rebuilt. Preview again.
 - `tree-changed` on `pnpm-lock.yaml` saying **the registry moved**: the CLI already rebuilt it —
   preview again.
 - `verify-mutated-tree`, `parents-mismatch`, any other `tree-changed`, `git-too-old`: stop this

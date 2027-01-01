@@ -10,6 +10,8 @@ import { $ } from 'zx'
 
 import { branchSlug } from 'src/integrations/git'
 
+import { listStateFiles, readStateFile, writeStateFile } from './state-file'
+
 export const gitCommonDir = async (cwd: string): Promise<string> => {
   return path.resolve(cwd, (await $({ cwd, quiet: true })`git rev-parse --git-common-dir`).stdout.trim())
 }
@@ -64,37 +66,17 @@ export const recordPath = async (cwd: string, branch: string): Promise<string> =
 }
 
 export const readRecord = async (file: string): Promise<ResolutionRecord | null> => {
-  try {
-    return JSON.parse(await fs.readFile(file, 'utf8')) as ResolutionRecord
-  } catch {
-    return null
-  }
+  return readStateFile(file, (value) => {
+    return value as ResolutionRecord
+  })
 }
 
 export const writeRecord = async (cwd: string, record: ResolutionRecord): Promise<void> => {
-  const file = await recordPath(cwd, record.branch)
-
-  await fs.mkdir(path.dirname(file), { recursive: true })
-  await fs.writeFile(file, `${JSON.stringify(record, null, 2)}\n`)
+  await writeStateFile(await recordPath(cwd, record.branch), record)
 }
 
 export const listRecords = async (cwd: string): Promise<ResolutionRecord[]> => {
-  const dir = await recordsDir(cwd)
-
-  const names = await fs.readdir(dir).catch(() => {
-    return [] as string[]
-  })
-
-  const records = await Promise.all(
-    names
-      .filter((name) => {
-        return name.endsWith('.json')
-      })
-      .sort()
-      .map((name) => {
-        return readRecord(path.join(dir, name))
-      }),
-  )
+  const records = await Promise.all((await listStateFiles(await recordsDir(cwd))).map(readRecord))
 
   return records.filter((record): record is ResolutionRecord => {
     return record !== null

@@ -317,6 +317,7 @@ describe('gh-merge-dev — an agent must check what it pushes', () => {
   it.each([
     ['no --verify', undefined, { qa: 'x' }, "--verify='pnpm install --frozen-lockfile && pnpm run qa'"],
     ['a bare --verify where qa exists', true, { qa: 'x' }, "--verify='pnpm install --frozen-lockfile && pnpm run qa'"],
+    ['a blank --verify=', ' ', { qa: 'x' }, "--verify='pnpm install --frozen-lockfile && pnpm run qa'"],
     ['no --verify where qa does not exist', undefined, {}, '--verify'],
   ])('refuses %s, before the PR listing, the fetch and the worktree', async (_name, verify, scripts, required) => {
     agentMode.source = 'flag'

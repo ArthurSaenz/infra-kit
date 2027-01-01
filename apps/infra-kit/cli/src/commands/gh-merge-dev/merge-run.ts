@@ -7,6 +7,7 @@ import {
   resetScratchWorktree,
   revParseVerify,
 } from 'src/integrations/git'
+import { OperationError } from 'src/lib/errors/operation-error'
 
 import { failureText, outputTail } from './failure-text'
 import { reportProgress } from './progress'
@@ -155,6 +156,8 @@ export interface PlanMergeRunArgs {
   branches: string[]
   /** `origin/<integration branch>` of the repo's git flow — `origin/dev`, or `origin/main`. */
   integrationRef: string
+  /** The commit of `integrationRef` to merge; read from the ref when absent. */
+  devSha?: string | null
 }
 
 /**
@@ -176,7 +179,7 @@ export const planMergeRun = async (args: PlanMergeRunArgs): Promise<MergePlanEnt
   const { cwd, worktreePath, branches, integrationRef } = args
   const entries: MergePlanEntry[] = []
 
-  const devSha = await revParseVerify(cwd, integrationRef)
+  const devSha = args.devSha ?? (await revParseVerify(cwd, integrationRef))
 
   if (!devSha) {
     return branches.map((branch) => {
@@ -211,7 +214,7 @@ const planOne = async (args: {
     return { branch, status: 'error', reason: `${remoteRef} does not exist on origin` }
   }
 
-  if (await hasAncestorCommit(cwd, integrationRef, baseSha)) {
+  if (await hasAncestorCommit(cwd, devSha, baseSha)) {
     return { branch, status: 'up-to-date', baseSha }
   }
 
@@ -226,7 +229,8 @@ const planOne = async (args: {
     // they already know is the reason this engine was chosen.
     const message = mergeMessage(integrationRef, branch)
 
-    await $({ cwd: worktreePath, quiet: true })`git merge ${integrationRef} --no-edit -m ${message}`
+    // The sha, not the ref: another run's fetch can move `origin/dev` between two branches of this one.
+    await $({ cwd: worktreePath, quiet: true })`git merge ${devSha} --no-edit -m ${message}`
 
     const mergeSha = (await $({ cwd: worktreePath, quiet: true })`git rev-parse HEAD`).stdout.trim()
 
@@ -375,8 +379,24 @@ const describeMove = async (cwd: string, ref: PushableRef, remote: string | null
 //    push for *every* branch in the run. `--atomic` without this step is a downgrade, not an
 //    upgrade.
 export const reclassify = async (cwd: string, refs: PushableRef[], devRef: string): Promise<ReclassifyResult> => {
-  await $({ cwd, quiet: true })`git fetch origin --prune`
+  await fetchOrigin(cwd)
 
+  return classifyRefs(cwd, refs, devRef)
+}
+
+export const fetchOrigin = async (cwd: string): Promise<void> => {
+  try {
+    await $({ cwd, quiet: true })`git fetch origin --prune`
+  } catch (error) {
+    throw new OperationError(error, {
+      operation: 'ask origin where the release branches are, right before the push',
+      remediation: 'nothing was pushed: check network access, then run the same command again',
+    })
+  }
+}
+
+/** {@link reclassify} without the fetch, for a caller whose refs carry different dev commits. */
+export const classifyRefs = async (cwd: string, refs: PushableRef[], devRef: string): Promise<ReclassifyResult> => {
   const kept: PushableRef[] = []
   const nowUpToDate: string[] = []
   const moved = new Map<string, OriginMove>()

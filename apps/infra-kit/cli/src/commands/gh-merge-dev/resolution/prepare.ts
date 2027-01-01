@@ -21,7 +21,7 @@ import {
   writeTree,
 } from './git-probes'
 import { git, lines, revParseQuiet } from './git-text'
-import { lockfileRebuilt, markerBase, outOfScopeDetail } from './record-logic'
+import { lockfileRebuilt, markerBase, outOfScopeDetail, scopeOf } from './record-logic'
 import type { Blocked, BlockedCode, ContinuePlanRow, VerifyResult } from './types'
 import { runVerify, verifyCommand, withoutInstall } from './verify'
 
@@ -208,6 +208,8 @@ const rebuildLockfile = async (cwd: string, record: ResolutionRecord): Promise<B
 const hasVerifiedRebuild = async (wt: string, record: ResolutionRecord): Promise<boolean> => {
   if (record.lockfileBlob === undefined || !record.verified) return false
   if ((await stagedBlob(wt, LOCKFILE)) !== record.lockfileBlob) return false
+  // Changed on disk since: the rebuild is what puts it back.
+  if ((await worktreeSideChanges(wt)).includes(LOCKFILE)) return false
 
   return (await writeTree(wt)) === record.verified.treeSha
 }
@@ -217,7 +219,7 @@ const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Bloc
   const wt = record.worktreePath
 
   // The scope can span hundreds of paths; staging only the ones touched keeps `git add` short.
-  const editable = new Set(record.editablePaths)
+  const editable = new Set(scopeOf(record))
 
   const touched = (await worktreeSideChanges(wt)).filter((file) => {
     return editable.has(file)

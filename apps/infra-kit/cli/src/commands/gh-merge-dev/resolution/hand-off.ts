@@ -155,7 +155,14 @@ const handOffOne = async (
   verify?: string,
 ): Promise<HandOffOutcome> => {
   const statePath = await recordPath(cwd, branch)
-  const existing = await readRecord(statePath)
+  let existing: ResolutionRecord | null
+
+  try {
+    existing = await readRecord(statePath)
+  } catch (error) {
+    // This branch's row only: the clean branches are already pushed, and the report must say so.
+    return { reason: (error as Error).message }
+  }
 
   if (existing) {
     return {
@@ -170,8 +177,12 @@ const handOffOne = async (
 
   const worktreePath = resolutionWorktreePath(cwd, branch)
 
-  const discard = (): Promise<void> => {
-    return discardResolution(cwd, branch, worktreePath)
+  let hasOwnWorktree = false
+
+  // Only what this run created. A path that already exists is another run's hand-off in the making, or
+  // one whose state is lost: both can hold someone's edits.
+  const discard = async (): Promise<void> => {
+    if (hasOwnWorktree) await discardResolution(cwd, branch, worktreePath)
   }
 
   // Covers only the window in which the hand-off is half-built; a finished one is meant to outlive the run.
@@ -181,6 +192,7 @@ const handOffOne = async (
     await git(cwd, ['worktree', 'prune'])
     await fs.mkdir(path.dirname(worktreePath), { recursive: true })
     await git(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
+    hasOwnWorktree = true
 
     const message = mergeMessage(integrationRef, branch)
 
@@ -218,7 +230,11 @@ const handOffOne = async (
   } catch (error) {
     await discard()
 
-    return { reason: failureText(error) }
+    return {
+      reason: hasOwnWorktree
+        ? failureText(error)
+        : `${failureText(error)} — left as it is: another run may be creating this hand-off; if none is, look into ${worktreePath} before removing it`,
+    }
   } finally {
     unregister()
   }

@@ -69,7 +69,15 @@ export interface VerifyResult {
 }
 
 export type ResolutionResultStatus =
-  'merged' | 'up-to-date' | 'push-aborted' | 'verify-failed' | 'hook-failed' | 'tree-changed' | 'blocked' | 'aborted'
+  | 'merged'
+  | 'up-to-date'
+  | 'push-aborted'
+  | 'verify-failed'
+  | 'hook-failed'
+  | 'tree-changed'
+  | 'blocked'
+  | 'held'
+  | 'aborted'
 
 export interface ResolutionResultEntry {
   branch: string
