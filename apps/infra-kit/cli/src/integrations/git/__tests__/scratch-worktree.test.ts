@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -135,16 +137,12 @@ describe('scratchWorktreePath', () => {
     expect(await scratchWorktreePath(linked)).toBe(await scratchWorktreePath(mainRepo))
   })
 
-  it('is unique per run, so two concurrent runs cannot collide', async () => {
+  it('is named by the process, not by the terminal, so two runs from one terminal cannot collide', async () => {
     const { repo } = await makeFixture()
 
     process.env.INFRA_KIT_SESSION = 'aaaa1111'
-    const first = await scratchWorktreePath(repo)
 
-    process.env.INFRA_KIT_SESSION = 'bbbb2222'
-    const second = await scratchWorktreePath(repo)
-
-    expect(first).not.toBe(second)
+    expect(path.basename(await scratchWorktreePath(repo))).toBe(`.scratch-${process.pid}`)
   })
 })
 
@@ -190,6 +188,78 @@ describe('withScratchWorktree', () => {
     ).rejects.toThrow('boom')
 
     expect(await worktreePaths(repo)).toEqual(before)
+  })
+
+  describe('checkouts left by other runs', () => {
+    const scratchNamed = async (repo: string, name: string): Promise<string> => {
+      const dir = path.join(path.dirname(await scratchWorktreePath(repo)), name)
+
+      await git(repo, 'worktree', 'add', '--detach', '-q', dir, 'origin/dev')
+
+      return dir
+    }
+
+    const run = (repo: string): Promise<string> => {
+      return withScratchWorktree({ cwd: repo, anchor: 'origin/dev' }, async (worktree) => {
+        return worktree.path
+      })
+    }
+
+    const pathExists = async (dir: string): Promise<boolean> => {
+      return fs.stat(dir).then(
+        () => {
+          return true
+        },
+        () => {
+          return false
+        },
+      )
+    }
+
+    it('removes the one of a dead process, and keeps a live one and any other name', async () => {
+      const { repo } = await makeFixture()
+      const dead = spawn(process.execPath, ['-e', ''])
+      const live = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'])
+
+      await once(dead, 'exit')
+
+      try {
+        const ofDead = await scratchNamed(repo, `.scratch-${dead.pid}`)
+        const ofLive = await scratchNamed(repo, `.scratch-${live.pid}`)
+        const ofSession = await scratchNamed(repo, '.scratch-5e494e62')
+        const handOff = await scratchNamed(repo, 'release-v1-0-0')
+
+        await run(repo)
+
+        expect(await pathExists(ofDead)).toBe(false)
+        expect((await worktreePaths(repo)).join()).not.toContain(`.scratch-${dead.pid}`)
+        expect(await Promise.all([ofLive, ofSession, handOff].map(pathExists))).toEqual([true, true, true])
+      } finally {
+        live.kill()
+      }
+    })
+
+    it('reuses the name of an earlier process that had the same pid', async () => {
+      const { repo } = await makeFixture()
+      const leftover = await scratchNamed(repo, `.scratch-${process.pid}`)
+
+      await fs.writeFile(path.join(leftover, 'left.txt'), 'left\n')
+
+      expect(path.basename(await run(repo))).toBe(`.scratch-${process.pid}`)
+    })
+
+    it('does not tell the operator to delete a checkout when the worktree cannot be created', async () => {
+      const { repo } = await makeFixture()
+
+      const error = await withScratchWorktree({ cwd: repo, anchor: 'no-such-ref' }, async () => {
+        return undefined
+      }).catch((e: unknown) => {
+        return e as Error
+      })
+
+      expect(error?.message).toContain('no-such-ref')
+      expect(error?.message).not.toMatch(/remove|delete/)
+    })
   })
 
   it('recovers from a stale registration left by a hard kill', async () => {

@@ -150,8 +150,8 @@ const stagedBlob = async (cwd: string, file: string): Promise<string | null> => 
 }
 
 /**
- * Step 5: rebuild the lockfile from dev on EVERY run, whatever the index holds, so only the CLI's
- * own deterministic merge can ever be committed.
+ * Step 5: rebuild the lockfile from dev, whatever the index holds, so only the CLI's own
+ * deterministic merge can ever be committed. Skipped only for a tree that already passed verify.
  */
 // A lockfile staged by anything else (an agent's `git add`, a hand edit) is replaced, and the run is
 // blocked once so the replacement is previewed before anyone approves it. A rebuild identical to
@@ -202,6 +202,16 @@ const rebuildLockfile = async (cwd: string, record: ResolutionRecord): Promise<B
     : null
 }
 
+/** The index is the tree that passed verify, and its lockfile is the CLI's own last rebuild. */
+// A registry publish between the preview and `--yes` makes a new rebuild differ, although nothing in
+// the approved tree changed: rebuilding here refused that tree and cost another preview each time.
+const hasVerifiedRebuild = async (wt: string, record: ResolutionRecord): Promise<boolean> => {
+  if (record.lockfileBlob === undefined || !record.verified) return false
+  if ((await stagedBlob(wt, LOCKFILE)) !== record.lockfileBlob) return false
+
+  return (await writeTree(wt)) === record.verified.treeSha
+}
+
 /** Steps 2–5: stage the resolver's edits and prove the index is resolved, in scope and marker-free. */
 const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Blocked | null> => {
   const wt = record.worktreePath
@@ -249,7 +259,9 @@ const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Bloc
     return { code: 'markers-remaining', detail: 'conflict markers are still staged', paths: markers }
   }
 
-  return (await lockfileIsCliOwned(wt, record)) ? rebuildLockfile(cwd, record) : null
+  if (!(await lockfileIsCliOwned(wt, record)) || (await hasVerifiedRebuild(wt, record))) return null
+
+  return rebuildLockfile(cwd, record)
 }
 
 /**

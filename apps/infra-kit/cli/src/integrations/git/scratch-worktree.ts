@@ -22,8 +22,7 @@ export interface ScratchWorktree {
 }
 
 /**
- * Where the scratch worktree lives: `<projectRoot>-worktrees/merge-dev/.scratch-<runId>`, with
- * `runId` taken from `INFRA_KIT_SESSION` (this repo's per-terminal id) and falling back to the pid.
+ * Where the scratch worktree lives: `<projectRoot>-worktrees/merge-dev/.scratch-<pid>`.
  *
  * Three properties are load-bearing: the path is outside every working tree, it is unique per run,
  * and no segment of it is `.git`.
@@ -32,8 +31,9 @@ export interface ScratchWorktree {
 //    `hasCleanWorkingTree` false, and therefore `assertManagementContext` throw, for every OTHER
 //    release and worktree command in this CLI — so a crashed `gh-merge-dev` would break
 //    `worktrees add` and `release create` with a message naming neither of them.
-// 2. Unique per run. A colliding path is a hard `fatal: … already exists`, so two concurrent runs
-//    would fight.
+// 2. Unique per run. A colliding path is a hard `fatal: … already exists`, and the per-terminal
+//    `INFRA_KIT_SESSION` did collide: an agent starts two runs from one terminal. The pid also says
+//    whether the run is still alive, which is how a killed run's checkout is found.
 // 3. Not under `.git/`, where this used to live. `--verify` runs the repo's own suite here, and
 //    Vite's default `server.fs.deny` includes `**/.git/**`: every browser-mode Vitest file failed
 //    with `Access denied`, so every clean merge was reported `verify-failed`.
@@ -46,9 +46,42 @@ export const scratchWorktreePath = async (cwd?: string): Promise<string> => {
   const root = cwd ?? process.cwd()
   const commonDir = (await $({ cwd: root, quiet: true })`git rev-parse --git-common-dir`).stdout.trim()
   const projectRoot = path.dirname(path.resolve(root, commonDir))
-  const runId = process.env.INFRA_KIT_SESSION || String(process.pid)
 
-  return path.join(`${projectRoot}${WORKTREES_DIR_SUFFIX}`, WORKTREE_SUBDIRS.mergeDev, `.scratch-${runId}`)
+  return path.join(`${projectRoot}${WORKTREES_DIR_SUFFIX}`, WORKTREE_SUBDIRS.mergeDev, `.scratch-${process.pid}`)
+}
+
+const processExists = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+
+    return true
+  } catch (error) {
+    // EPERM is a live process of another user; only ESRCH means the pid is free.
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH'
+  }
+}
+
+/** Remove the scratch checkouts of runs that were killed. Never throws. */
+// Our own pid counts as dead: this run has not created its checkout yet, so one under that name was
+// left by an earlier process with the same pid. Any other name is not ours to judge.
+const removeDeadScratches = async (cwd: string, scratchPath: string): Promise<void> => {
+  const dir = path.dirname(scratchPath)
+
+  const names = await fs.readdir(dir).catch(() => {
+    return [] as string[]
+  })
+
+  for (const name of names) {
+    const pid = Number(/^\.scratch-(\d{1,7})$/.exec(name)?.[1])
+
+    if (!pid || (pid !== process.pid && processExists(pid))) continue
+
+    const leftover = path.join(dir, name)
+
+    await $({ cwd, quiet: true })`git worktree remove --force ${leftover}`.catch(() => {
+      return undefined
+    })
+  }
 }
 
 /** `release/v1.2.3` → `release-v1-2-3`: one flat directory name per branch. */
@@ -196,6 +229,8 @@ export const withScratchWorktree = async <T>(
   const { cwd, anchor } = args
   const worktreePath = await scratchWorktreePath(cwd)
 
+  await removeDeadScratches(cwd, worktreePath)
+
   const add = async (): Promise<void> => {
     await $({ cwd, quiet: true })`git worktree add --detach ${worktreePath} ${anchor}`
   }
@@ -209,7 +244,7 @@ export const withScratchWorktree = async <T>(
     } catch {
       throw new OperationError(firstError, {
         operation: 'create the scratch worktree for the merge',
-        remediation: `remove any stale checkout at ${worktreePath}, then retry`,
+        remediation: `check the cause above and that ${path.dirname(worktreePath)} is writable, then retry`,
       })
     }
   }

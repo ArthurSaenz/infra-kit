@@ -565,6 +565,17 @@ describe('--continue (AC 3–13)', () => {
     expect(row.blocked.paths).toContain('base.txt')
   })
 
+  it('ignored agent state under .omc/ is not an out-of-scope edit', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, 'release/v1.0.0')
+    await write(worktreeOf(repo, 'release/v1.0.0'), '.omc/state/session.log', 'state\n')
+    await write(worktreeOf(repo, 'release/v1.0.0'), 'packages/a/.omc/notes.log', 'state\n')
+
+    expect((await preview('1.0.0')).row.blocked).toBeUndefined()
+  })
+
   it('ignored build output a --verify creates is not an out-of-scope edit, now or at the next preview', async () => {
     const { repo } = await codeConflictFixture()
 
@@ -1242,6 +1253,35 @@ describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
     expect(await git(repo, 'show', `${await originSha(repo, 'release/v2.0.0')}:pnpm-lock.yaml`)).not.toContain(
       'hand-made',
     )
+  })
+
+  it('a registry move after the preview does not refuse the previewed tree', async () => {
+    const { repo } = await lockfileFixture()
+
+    await handOff()
+
+    const wt = worktreeOf(repo, 'release/v2.0.0')
+    const stateFile = statePathOf(repo, 'release/v2.0.0')
+
+    await preview('2.0.0')
+
+    // Stand in for "the registry resolved this at the preview": every record of that preview names a
+    // lockfile that a rebuild would not reproduce now.
+    await fs.appendFile(path.join(wt, 'pnpm-lock.yaml'), '\n# resolved at the preview\n')
+    await git(wt, 'add', 'pnpm-lock.yaml')
+
+    const state = JSON.parse(await fs.readFile(stateFile, 'utf8'))
+    const tree = await git(wt, 'write-tree')
+
+    state.lockfileBlob = await git(wt, 'rev-parse', ':pnpm-lock.yaml')
+    state.previewedTree = tree
+    state.verified.treeSha = tree
+    await fs.writeFile(stateFile, JSON.stringify(state))
+
+    const result = await confirmContinue('2.0.0', { tree: `release/v2.0.0=${tree}` })
+
+    expect(result.results).toMatchObject([{ status: 'merged', pushed: true }])
+    expect(await git(repo, 'rev-parse', `${result.results[0]?.mergeSha}^{tree}`)).toBe(tree)
   })
 
   it('names a registry move, not a foreign edit, when the rebuild differs from the CLI’s own last rebuild', async () => {

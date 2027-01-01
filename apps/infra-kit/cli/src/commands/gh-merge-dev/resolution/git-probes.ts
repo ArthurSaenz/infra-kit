@@ -82,6 +82,11 @@ export const liesUnderNodeModules = (file: string): boolean => {
   return file.split('/').includes('node_modules')
 }
 
+/** `.omc/`: an agent's tooling writes its session state into whatever checkout it works in. */
+const liesUnderAgentState = (file: string): boolean => {
+  return file.split('/').includes('.omc')
+}
+
 /**
  * Every path the resolver touched outside the conflicted set, or hid from `git status`. Empty
  * means the scope check passed.
@@ -91,7 +96,8 @@ export const liesUnderNodeModules = (file: string): boolean => {
 //   is skipped because it legitimately carries git's auto-merged dev changes;
 // - the index diff against AUTO_MERGE catches an out-of-scope edit that was STAGED;
 // - the ignored set, diffed against the hand-off snapshot, catches files `.gitignore` hides —
-//   including a self-hiding untracked `sub/.gitignore` of `*`; only `node_modules/` may appear;
+//   including a self-hiding untracked `sub/.gitignore` of `*`; only `node_modules/` and `.omc/` may
+//   appear;
 // - `ls-files -v` catches assume-unchanged (lowercase tag) and skip-worktree (`S`), both of which
 //   make `git status` blind to an edit of that path.
 export const scopeViolations = async (cwd: string, record: ResolutionRecord): Promise<string[]> => {
@@ -110,7 +116,7 @@ export const scopeViolations = async (cwd: string, record: ResolutionRecord): Pr
   })
 
   const newlyIgnored = (await ignoredPaths(cwd)).filter((file) => {
-    return !knownIgnored.has(file) && !liesUnderNodeModules(file)
+    return !knownIgnored.has(file) && !liesUnderNodeModules(file) && !liesUnderAgentState(file)
   })
 
   return [...new Set([...touched, ...newlyIgnored, ...(await hiddenByIndexFlags(cwd))])].sort()
