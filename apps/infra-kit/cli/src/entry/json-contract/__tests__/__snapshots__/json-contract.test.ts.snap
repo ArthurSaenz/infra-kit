@@ -3207,11 +3207,16 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
               "branch": {
                 "type": "string",
               },
+              "detail": {
+                "description": "For \`held\`: why the human refused the branch",
+                "type": "string",
+              },
               "reason": {
                 "enum": [
                   "hotfix (targets main)",
                   "title/base mismatch",
                   "open PRs to both dev and main",
+                  "held",
                 ],
                 "type": "string",
               },

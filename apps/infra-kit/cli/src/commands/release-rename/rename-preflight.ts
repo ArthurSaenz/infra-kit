@@ -16,7 +16,7 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import type { OperationErrorContext } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { logger } from 'src/lib/logger'
-import { readRecord, recordPath } from 'src/lib/merge-dev-records/merge-dev-records'
+import { readHolds, readRecord, recordPath } from 'src/lib/merge-dev-records'
 import { parseBranchName, parseReleaseRef } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
 
@@ -201,8 +201,23 @@ export const assertNoActiveRuns = async (target: RenameTarget, places: RenamePla
   })
 }
 
-/** The resolution worktree is keyed by the branch name, so a pending hand-off must finish first. */
+/**
+ * The resolution worktree and the hold are keyed by the branch name: a pending hand-off must finish
+ * first, and a rename would lose the human's refusal.
+ */
 export const assertNoMergeDevRecord = async (target: RenameTarget): Promise<void> => {
+  const hold = (await readHolds(target.projectRoot)).find((candidate) => {
+    return candidate.branch === target.oldBranch
+  })
+
+  if (hold) {
+    refuse({
+      operation: `rename release ${target.oldLabel}`,
+      remediation: `a human must release it first: \`infra-kit release merge-dev --no-hold --versions ${hold.branch}\``,
+      stderrExcerpt: `${hold.branch} is held: ${hold.reason}`,
+    })
+  }
+
   const record = await readRecord(await recordPath(target.projectRoot, target.oldBranch))
 
   if (record === null) return

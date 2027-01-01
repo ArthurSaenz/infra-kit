@@ -2029,6 +2029,209 @@ const threeCleanFixture = (): Promise<Fixture> => {
   })
 }
 
+describe('--hold', () => {
+  const HELD = 'release/v1.2.0'
+  const REASON = 'gate 20: routes without a token check'
+
+  const holdsFile = (repo: string): string => {
+    return path.join(repo, '.git', 'infra-kit', 'merge-dev-holds.json')
+  }
+
+  const hold = async (versions: string, reason = REASON) => {
+    return (await ghMergeDev({ hold: reason, versions, confirmedCommand: false })).structuredContent
+  }
+
+  const release = (versions: string) => {
+    return ghMergeDev({ hold: false, versions, confirmedCommand: false })
+  }
+
+  const rejection = async (run: Promise<unknown>): Promise<Error> => {
+    return run.then(
+      () => {
+        throw new Error('expected a refusal')
+      },
+      (error: unknown) => {
+        return error as Error
+      },
+    )
+  }
+
+  const heldBranches = async (repo: string): Promise<string[]> => {
+    return JSON.parse(await fs.readFile(holdsFile(repo), 'utf8')).map((entry: { branch: string }) => {
+      return entry.branch
+    })
+  }
+
+  it.each([['flag' as const], [null]])(
+    'keeps a clean branch out of --all, unverified (agent mode: %s)',
+    async (source) => {
+      const { repo, root } = await threeCleanFixture()
+      const before = await originSha(repo, HELD)
+      const calls = path.join(root, 'calls')
+
+      agentMode.source = source
+
+      expect((await hold('1.2.0')).skipped).toEqual([{ branch: HELD, reason: 'held', detail: REASON }])
+
+      const { results, skipped } = (
+        await ghMergeDev({ all: true, verify: `echo run >> ${calls}`, confirmedCommand: true })
+      ).structuredContent
+
+      expect(
+        results.map((row) => {
+          return [row.branch, row.status]
+        }),
+      ).toEqual([
+        ['release/v1.0.0', 'merged'],
+        ['release/v1.1.0', 'merged'],
+      ])
+
+      expect(skipped).toEqual([{ branch: HELD, reason: 'held', detail: REASON }])
+      expect((await fs.readFile(calls, 'utf8')).trim().split('\n')).toHaveLength(2)
+      expect(await originSha(repo, HELD)).toBe(before)
+    },
+  )
+
+  it('refuses --versions and a second --hold with the first reason', async () => {
+    await threeCleanFixture()
+    await hold('1.2.0')
+
+    const named = await rejection(ghMergeDev({ versions: '1.0.0,1.2.0', confirmedCommand: true }))
+
+    expect(named.message).toContain(REASON)
+
+    const again = await rejection(hold('1.1.0,1.2.0', 'another reason'))
+
+    expect(again.message).toContain(REASON)
+
+    expect((await ghMergeDev({ all: true, dryRun: true, confirmedCommand: false })).structuredContent.skipped).toEqual([
+      { branch: HELD, reason: 'held', detail: REASON },
+    ])
+  })
+
+  it('a named --continue is refused, --continue --all leaves it out, and no --abort loses the hold', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, 'release/v1.0.0')
+    await resolve(repo, 'release/v1.1.0')
+    await hold('1.0.0')
+
+    expect(
+      (await rejection(ghMergeDev({ continue: true, versions: '1.0.0', confirmedCommand: false }))).message,
+    ).toContain(REASON)
+
+    expect(
+      (await preview(undefined, { all: true })).plan.branches.map((row) => {
+        return row.branch
+      }),
+    ).toEqual(['release/v1.1.0'])
+
+    await ghMergeDev({ abort: true, all: true, confirmedCommand: true })
+
+    expect(await exists(worktreeOf(repo, 'release/v1.0.0'))).toBe(true)
+    expect(await exists(worktreeOf(repo, 'release/v1.1.0'))).toBe(false)
+
+    await ghMergeDev({ abort: true, versions: '1.0.0', confirmedCommand: true })
+
+    expect(await exists(worktreeOf(repo, 'release/v1.0.0'))).toBe(false)
+    expect(await heldBranches(repo)).toEqual(['release/v1.0.0'])
+  })
+
+  it('survives a hand push of the same merge', async () => {
+    const { repo } = await threeCleanFixture()
+
+    await hold('1.2.0')
+    await git(repo, 'switch', '-q', HELD)
+    await git(repo, 'merge', '-q', '--no-edit', 'origin/dev')
+    await git(repo, 'push', '-q', 'origin', HELD)
+    await git(repo, 'switch', '-q', 'dev')
+    await ghMergeDev({ all: true, confirmedCommand: true })
+
+    expect(await heldBranches(repo)).toEqual([HELD])
+  })
+
+  it('is released by a human only', async () => {
+    const { repo } = await threeCleanFixture()
+
+    await hold('1.2.0')
+    agentMode.source = 'flag'
+
+    expect(await rejection(release('1.2.0'))).toMatchObject({ exitCode: 2, structuredContent: { status: 'refused' } })
+    expect(await heldBranches(repo)).toEqual([HELD])
+
+    agentMode.source = null
+    await release('1.2.0')
+
+    expect(await heldBranches(repo)).toEqual([])
+    expect((await rejection(release('1.2.0'))).message).toContain('not held')
+  })
+
+  it('whose branch is gone is listed with the remedy, which works', async () => {
+    const { repo, releases } = await threeCleanFixture()
+
+    await hold('1.2.0')
+    await git(repo, 'push', '-q', 'origin', '--delete', HELD)
+
+    wireMocks(
+      repo,
+      releases.filter((branch) => {
+        return branch !== HELD
+      }),
+    )
+
+    const { skipped } = (await ghMergeDev({ all: true, dryRun: true, confirmedCommand: false })).structuredContent
+
+    expect(skipped).toEqual([{ branch: HELD, reason: 'held', detail: expect.stringContaining(REASON) }])
+    expect(skipped[0]?.detail).toContain(`--no-hold --versions ${HELD}`)
+
+    await release(HELD)
+
+    expect(await heldBranches(repo)).toEqual([])
+  })
+
+  it('a broken file stops every run; a missing one means no holds', async () => {
+    const { repo } = await threeCleanFixture()
+    const before = await originSha(repo, HELD)
+
+    await hold('1.2.0')
+
+    for (const broken of ['{', '{}', '[{"branch":"release/v1.2.0"}]']) {
+      await fs.writeFile(holdsFile(repo), broken)
+
+      for (const run of [
+        { all: true },
+        { continue: true, all: true },
+        { abort: true, all: true },
+        { hold: 'x', versions: '1.0.0' },
+      ]) {
+        expect((await rejection(ghMergeDev({ ...run, confirmedCommand: true }))).message).toContain(
+          'merge-dev-holds.json',
+        )
+      }
+    }
+
+    expect(await originSha(repo, HELD)).toBe(before)
+    await fs.rm(holdsFile(repo))
+
+    expect((await ghMergeDev({ all: true, confirmedCommand: true })).structuredContent.skipped).toEqual([])
+  })
+
+  it.each([
+    ['no branch', { hold: REASON }],
+    ['--all', { hold: REASON, all: true, versions: '1.0.0' }],
+    ['another mode', { hold: REASON, versions: '1.0.0', continue: true }],
+    ['an empty reason', { hold: ' ', versions: '1.0.0' }],
+    ['a branch that is not an open release', { hold: REASON, versions: '9.9.9' }],
+  ])('refuses %s and stores nothing', async (_name, args) => {
+    const { repo } = await threeCleanFixture()
+
+    await rejection(ghMergeDev({ ...args, confirmedCommand: false }))
+
+    expect(await exists(holdsFile(repo))).toBe(false)
+  })
+})
+
 describe('a branch that moves on origin during verify', () => {
   const MOVED = 'release/v1.0.0'
   const OTHERS = ['release/v1.1.0', 'release/v1.2.0']

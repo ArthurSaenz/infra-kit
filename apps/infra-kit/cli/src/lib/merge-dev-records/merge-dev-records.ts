@@ -10,7 +10,7 @@ import { $ } from 'zx'
 
 import { branchSlug } from 'src/integrations/git'
 
-const gitCommonDir = async (cwd: string): Promise<string> => {
+export const gitCommonDir = async (cwd: string): Promise<string> => {
   return path.resolve(cwd, (await $({ cwd, quiet: true })`git rev-parse --git-common-dir`).stdout.trim())
 }
 

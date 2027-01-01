@@ -11,7 +11,7 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { logger } from 'src/lib/logger'
-import type { ResolutionRecord } from 'src/lib/merge-dev-records'
+import type { MergeDevHold, ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 import { rerunArgv } from 'src/lib/parsed-argv'
 
@@ -229,10 +229,11 @@ export const continueResolutions = async (args: {
   verify?: string
   /** branch → the tree the human approved, from the confirming argv's `--tree`. */
   trees?: Map<string, string>
+  holds: MergeDevHold[]
   confirmedCommand: boolean | undefined
 }): Promise<ResolutionRunOutcome> => {
-  const { cwd, versions, all, verify, trees = new Map<string, string>(), confirmedCommand } = args
-  const records = await selectRecords({ cwd, versions, all })
+  const { cwd, versions, all, verify, trees = new Map<string, string>(), holds, confirmedCommand } = args
+  const records = await selectRecords({ cwd, versions, all, holds })
 
   if (records.length === 0) {
     logger.info('ℹ️ No merge-dev resolutions in progress')

@@ -18,6 +18,8 @@ import { OperationError } from 'src/lib/errors/operation-error'
 import { resolveIntegrationBranch } from 'src/lib/git-flow'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
 import { logger } from 'src/lib/logger'
+import { readHolds } from 'src/lib/merge-dev-records'
+import type { MergeDevHold } from 'src/lib/merge-dev-records'
 import { pickReleaseBranches } from 'src/lib/prompts/release-picker'
 import { formatBranchName, formatJiraName, parseBranchName, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems } from 'src/lib/release-utils'
@@ -25,6 +27,7 @@ import { defineMcpTool } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
 import { outputTail } from './failure-text'
+import { describeUnlistedHolds, holdBranches, releaseHolds, toSkippedEntry } from './holds'
 import { report } from './merge-report'
 import { SUCCESS_STATUSES, emptyResult, toResponse } from './merge-result'
 import type { RunOutcome, SkipReason, SkippedEntry } from './merge-result'
@@ -60,6 +63,8 @@ interface GhMergeDevArgs extends RequiredConfirmedOptionArg {
    * approved. A `--continue` preview's `rerun` carries it; a branch whose tree differs is not committed.
    */
   tree?: string | string[]
+  /** A reason stores a human's refusal to merge the named branches; `false` releases it. */
+  hold?: string | false
 }
 
 /**
@@ -77,6 +82,10 @@ const skipReason = (pr: ReleasePRInfo): SkipReason | null => {
   return null
 }
 
+const describeSkip = ({ reason, detail }: SkippedEntry): string => {
+  return detail ? `${reason} — ${detail}` : reason
+}
+
 /** `hotfix (targets main) ×2, title/base mismatch ×1` — for the one-line no-candidates report. */
 const summariseSkipped = (skipped: SkippedEntry[]): string => {
   const counts = new Map<SkipReason, number>()
@@ -90,6 +99,16 @@ const summariseSkipped = (skipped: SkippedEntry[]): string => {
       return `${reason} ×${count}`
     })
     .join(', ')
+}
+
+const selectorTokens = (versions: string | string[]): string[] => {
+  return (Array.isArray(versions) ? versions : versions.split(','))
+    .map((token) => {
+      return token.trim()
+    })
+    .filter((token) => {
+      return token.length > 0
+    })
 }
 
 /**
@@ -114,19 +133,13 @@ const resolveRequestedBranches = (
   available: string[],
   skipped: SkippedEntry[],
 ): string[] => {
-  const tokens = (Array.isArray(versions) ? versions : versions.split(','))
-    .map((token) => {
-      return token.trim()
-    })
-    .filter((token) => {
-      return token.length > 0
-    })
+  const tokens = selectorTokens(versions)
 
   const availableSet = new Set(available)
 
   const skippedReasons = new Map(
     skipped.map((entry) => {
-      return [entry.branch, entry.reason] as const
+      return [entry.branch, describeSkip(entry)] as const
     }),
   )
 
@@ -201,7 +214,7 @@ const renderPlan = (entries: MergePlanEntry[], skipped: SkippedEntry[]): void =>
   }
 
   for (const entry of skipped) {
-    logger.info(`  ${entry.branch} — skipped: ${entry.reason}`)
+    logger.info(`  ${entry.branch} — skipped: ${describeSkip(entry)}`)
   }
 }
 
@@ -412,8 +425,72 @@ const assertModes = (args: GhMergeDevArgs): void => {
   }
 }
 
+/** `--hold`/`--no-hold` stand alone, and always name their branches. */
+const assertHoldArgs = (args: GhMergeDevArgs): string[] => {
+  const flag = args.hold === false ? '--no-hold' : '--hold'
+  const others = [args.all, args.dryRun, args.verify, args.keepConflicts, args.continue, args.abort, args.tree]
+  const tokens = selectorTokens(args.versions ?? '')
+
+  if (others.some(Boolean) || tokens.length === 0 || (typeof args.hold === 'string' && args.hold.trim() === '')) {
+    throw new OperationError(undefined, {
+      operation: 'choose the merge-dev mode',
+      stderrExcerpt: `${flag} takes only ${flag === '--hold' ? 'a reason and ' : ''}--versions`,
+      remediation:
+        flag === '--hold'
+          ? 'pass --hold "<why the human refused>" --versions <version,...>'
+          : 'pass --no-hold --versions <version,...>',
+    })
+  }
+
+  return tokens
+}
+
+/** Every discovered release PR as a candidate, or as a skipped row with its reason. */
+const discoverReleases = async (holds: MergeDevHold[]) => {
+  const candidates: string[] = []
+  const skipped: SkippedEntry[] = []
+
+  // Per-row exclusion, never a run-level throw: one retitled or dual-base PR must not block
+  // merging dev into every other release.
+  for (const pr of await getReleasePRsWithInfo()) {
+    const reason = skipReason(pr)
+
+    const hold = holds.find((candidate) => {
+      return candidate.branch === pr.branch
+    })
+
+    if (reason) {
+      skipped.push({ branch: pr.branch, reason })
+    } else if (hold) {
+      skipped.push(toSkippedEntry(hold))
+    } else {
+      candidates.push(pr.branch)
+    }
+  }
+
+  return { candidates, skipped }
+}
+
+const runHoldMode = async (args: GhMergeDevArgs) => {
+  const tokens = assertHoldArgs(args)
+  const cwd = await getMainRepoRoot()
+
+  if (typeof args.hold !== 'string') {
+    await releaseHolds(cwd, tokens)
+
+    return toResponse(emptyResult(false, []))
+  }
+
+  // Resolved against the open releases, ignoring the holds: a mistyped version must not store a hold
+  // that protects nothing, and a second --hold must say what the first one said.
+  const { candidates, skipped } = await discoverReleases([])
+  const held = await holdBranches(cwd, resolveRequestedBranches(tokens, candidates, skipped), args.hold.trim())
+
+  return toResponse(emptyResult(false, held.map(toSkippedEntry)))
+}
+
 /** A `--continue`/`--abort` outcome in the same result shape as a plain run. */
-const resolutionResponse = (outcome: ResolutionRunOutcome) => {
+const resolutionResponse = (outcome: ResolutionRunOutcome, skipped: SkippedEntry[] = []) => {
   const { results, atomicPush, declined } = outcome
 
   for (const entry of results) {
@@ -442,15 +519,21 @@ const resolutionResponse = (outcome: ResolutionRunOutcome) => {
     dryRun: false,
     atomicPush,
     results,
-    skipped: [],
+    skipped,
   })
 }
 
 const runResolutionMode = async (args: GhMergeDevArgs) => {
   const { all, versions, verify, confirmedCommand } = args
   const cwd = await getMainRepoRoot()
+  const holds = await readHolds(cwd)
 
-  if (args.abort) return resolutionResponse(await abortResolutions({ cwd, versions, all, confirmedCommand }))
+  // Named ones are refused, or under --abort obeyed: dropping the worktree keeps the hold.
+  const skipped = versions === undefined ? holds.map(toSkippedEntry) : []
+
+  if (args.abort) {
+    return resolutionResponse(await abortResolutions({ cwd, versions, all, holds, confirmedCommand }), skipped)
+  }
 
   // Under `--continue` the mandatory install check always runs; `--verify <cmd>` adds to it.
   const extraVerify = typeof verify === 'string' && verify.length > 0 ? verify : undefined
@@ -462,13 +545,21 @@ const runResolutionMode = async (args: GhMergeDevArgs) => {
       all,
       verify: extraVerify,
       trees: parseTrees(args.tree),
+      holds,
       confirmedCommand,
     }),
+    skipped,
   )
 }
 
 export const ghMergeDev = async (args: GhMergeDevArgs) => {
   const { all, versions, dryRun = false, verify, keepConflicts = false, confirmedCommand } = args
+
+  if (args.hold !== undefined) {
+    await assertRepoWithOrigin({ operation: 'hold a release branch' })
+
+    return runHoldMode(args)
+  }
 
   assertModes(args)
 
@@ -487,20 +578,18 @@ export const ghMergeDev = async (args: GhMergeDevArgs) => {
 
   if (!dryRun) await assertAgentVerify(verify)
 
-  // Per-row exclusion, never a run-level throw: one retitled or dual-base PR must not block
-  // merging dev into every other release.
-  const candidates: string[] = []
-  const skipped: SkippedEntry[] = []
+  const cwd = await getMainRepoRoot()
+  const holds = await readHolds(cwd)
+  const { candidates, skipped } = await discoverReleases(holds)
 
-  for (const pr of await getReleasePRsWithInfo()) {
-    const reason = skipReason(pr)
+  const discovered = [
+    ...candidates,
+    ...skipped.map((entry) => {
+      return entry.branch
+    }),
+  ]
 
-    if (reason) {
-      skipped.push({ branch: pr.branch, reason })
-    } else {
-      candidates.push(pr.branch)
-    }
-  }
+  skipped.push(...(await describeUnlistedHolds(cwd, holds, discovered)))
 
   if (candidates.length === 0) {
     logger.info(
@@ -513,8 +602,6 @@ export const ghMergeDev = async (args: GhMergeDevArgs) => {
 
     return toResponse(emptyResult(dryRun, skipped))
   }
-
-  const cwd = await getMainRepoRoot()
 
   try {
     await $({ cwd, quiet: true })`git fetch origin --prune`
@@ -764,6 +851,12 @@ export const ghMergeDevMcpTool = defineMcpTool({
       .describe(
         'With `continue` and confirmation: `<branch>=<treeSha>`, comma-separated or repeated — the trees the human approved in the `continue` preview. Pass the preview `rerun` unchanged; a branch whose resolved tree differs is reported `tree-changed` and not committed.',
       ),
+    hold: z
+      .union([z.string(), z.literal(false)])
+      .optional()
+      .describe(
+        "A reason stores the human's refusal to merge the branches named in `versions`: no run merges, continues or pushes them until a human releases the hold. `false` releases it, and is refused in agent mode. Takes only `versions` beside it.",
+      ),
     confirm: z
       .boolean()
       .optional()
@@ -842,7 +935,8 @@ export const ghMergeDevMcpTool = defineMcpTool({
       .array(
         z.object({
           branch: z.string(),
-          reason: z.enum(['hotfix (targets main)', 'title/base mismatch', 'open PRs to both dev and main']),
+          reason: z.enum(['hotfix (targets main)', 'title/base mismatch', 'open PRs to both dev and main', 'held']),
+          detail: z.string().optional().describe('For `held`: why the human refused the branch'),
         }),
       )
       .describe(

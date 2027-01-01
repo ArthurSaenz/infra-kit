@@ -160,6 +160,13 @@ const PERMISSION_CASES: RefusalCase[] = [
   },
 ]
 
+const writeHolds = (fixture: Parameters<NonNullable<RefusalCase['arrange']>>[0], content: string): void => {
+  const dir = join(fixture.repoDir, '.git', 'infra-kit')
+
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'merge-dev-holds.json'), content)
+}
+
 const GITHUB_STATE_CASES: RefusalCase[] = [
   {
     name: '<old> has no commits ahead of its base',
@@ -185,6 +192,20 @@ const GITHUB_STATE_CASES: RefusalCase[] = [
       writeFileSync(join(dir, `${branchSlug(fixture.branch)}.json`), JSON.stringify({ branch: fixture.branch }))
     },
     cause: /merge-dev resolution for release\/v1\.2\.0 is pending/u,
+  },
+  {
+    name: '<old> is held by a human',
+    arrange: (fixture) => {
+      writeHolds(fixture, JSON.stringify([{ branch: fixture.branch, reason: 'gate 20', createdAt: '2026-12-29' }]))
+    },
+    cause: /release\/v1\.2\.0 is held: gate 20.*--no-hold --versions release\/v1\.2\.0/u,
+  },
+  {
+    name: 'the holds file cannot be read',
+    arrange: (fixture) => {
+      writeHolds(fixture, '{')
+    },
+    cause: /merge-dev-holds\.json is not readable/u,
   },
   {
     name: 'dual base: two open PRs on head <old>',

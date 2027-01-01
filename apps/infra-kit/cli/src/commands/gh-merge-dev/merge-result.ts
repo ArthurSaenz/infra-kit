@@ -15,12 +15,14 @@ export interface MergeDevResultEntry extends Pick<ResolutionResultEntry, 'blocke
   resolution?: Resolution
 }
 
-export type SkipReason = 'hotfix (targets main)' | 'title/base mismatch' | 'open PRs to both dev and main'
+export type SkipReason = 'hotfix (targets main)' | 'title/base mismatch' | 'open PRs to both dev and main' | 'held'
 
 /** A discovered release PR that is not a merge-dev candidate, and why. */
 export interface SkippedEntry {
   branch: string
   reason: SkipReason
+  /** For `held`: the human's own words. */
+  detail?: string
 }
 
 export interface MergeDevResult {

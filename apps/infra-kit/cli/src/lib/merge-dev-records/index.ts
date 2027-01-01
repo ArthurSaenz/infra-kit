@@ -1,3 +1,5 @@
+export { holdsPath, readHolds, writeHolds } from './merge-dev-holds'
+export type { MergeDevHold } from './merge-dev-holds'
 export {
   listPendingResolutions,
   listRecords,

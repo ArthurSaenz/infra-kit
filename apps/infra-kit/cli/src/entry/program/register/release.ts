@@ -50,6 +50,11 @@ const configureMergeDev = (cmd: Command): Command => {
         return [...(prev ?? []), value]
       },
     )
+    .option(
+      '--hold <reason>',
+      'Store why a human refused the branches in --versions: no run merges them until released',
+    )
+    .option('--no-hold', 'Release the hold on the branches in --versions (a human only, refused in agent mode)')
     .action(async (options) => {
       // The signal guard is installed HERE, on the CLI path, and nowhere else:
       // `ghMergeDev` is a pure handler that returns a structured result, so a
@@ -64,6 +69,7 @@ const configureMergeDev = (cmd: Command): Command => {
           continue: options.continue,
           abort: options.abort,
           tree: options.tree,
+          hold: options.hold,
           confirmedCommand: options.yes,
         })
       })
