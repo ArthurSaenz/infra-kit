@@ -21,6 +21,8 @@ export type MergeStatus =
 export interface MergePlanEntry {
   branch: string
   status: MergeStatus
+  /** `origin/<branch>` when the merge was made; absent when the branch did not resolve. */
+  baseSha?: string
   /** The merge commit to push. Absent for every non-success status. */
   mergeSha?: string
   /** Conflicted paths, for the report — never a diff, just names. */
@@ -188,21 +190,22 @@ const planOne = async (args: {
 }): Promise<MergePlanEntry> => {
   const { cwd, worktreePath, branch, devSha, integrationRef } = args
   const remoteRef = `origin/${branch}`
+  const baseSha = await revParseVerify(cwd, remoteRef)
 
   // Must precede is-ancestor: `merge-base --is-ancestor` exits 128 on an unknown
   // ref, which would abort the whole run rather than failing this one branch.
-  if (!(await revParseVerify(cwd, remoteRef))) {
+  if (!baseSha) {
     return { branch, status: 'error', reason: `${remoteRef} does not exist on origin` }
   }
 
-  if (await hasAncestorCommit(cwd, integrationRef, remoteRef)) {
-    return { branch, status: 'up-to-date' }
+  if (await hasAncestorCommit(cwd, integrationRef, baseSha)) {
+    return { branch, status: 'up-to-date', baseSha }
   }
 
   try {
     await assertPristineWorktree(worktreePath)
 
-    await $({ cwd: worktreePath, quiet: true })`git checkout --detach ${remoteRef}`
+    await $({ cwd: worktreePath, quiet: true })`git checkout --detach ${baseSha}`
 
     // `-m` rather than bare `--no-edit`: a merge on a detached HEAD writes
     // "… into HEAD", which would differ from the operator's own
@@ -217,18 +220,25 @@ const planOne = async (args: {
     // A branch strictly behind dev fast-forwards: no merge commit is created, and
     // HEAD lands exactly on dev. Reported distinctly because the operator sees a
     // different history shape, not because it is handled differently.
-    return { branch, status: mergeSha === devSha ? 'fast-forward' : 'merged', mergeSha }
+    return { branch, status: mergeSha === devSha ? 'fast-forward' : 'merged', baseSha, mergeSha }
   } catch (error) {
-    return { branch, ...(await classifyMergeFailure(worktreePath, error)) }
+    return { branch, baseSha, ...(await classifyMergeFailure(worktreePath, error)) }
   } finally {
     await resetScratchWorktree(worktreePath)
   }
 }
 
+export interface PushableRef {
+  branch: string
+  sha: string
+  /** Where `origin/<branch>` must still be for the push to be the one that was planned. */
+  baseSha: string
+}
+
 /** The branches a plan would actually push, in plan order. */
-export const pushableRefs = (entries: MergePlanEntry[]): { branch: string; sha: string }[] => {
-  return entries.flatMap((entry) => {
-    return entry.mergeSha ? [{ branch: entry.branch, sha: entry.mergeSha }] : []
+export const pushableRefs = (entries: MergePlanEntry[]): PushableRef[] => {
+  return entries.flatMap(({ branch, mergeSha, baseSha }) => {
+    return mergeSha && baseSha ? [{ branch, sha: mergeSha, baseSha }] : []
   })
 }
 
@@ -237,7 +247,7 @@ export const DEFAULT_VERIFY_COMMAND = 'pnpm install --frozen-lockfile'
 
 export interface VerifyOutcome {
   /** Refs that passed and may still be pushed, in plan order. */
-  kept: { branch: string; sha: string }[]
+  kept: PushableRef[]
   /** branch → the verification failure, for the report. */
   failed: Map<string, string>
 }
@@ -264,11 +274,11 @@ export interface VerifyOutcome {
 // matter of what the operator types.
 export const verifyMerges = async (args: {
   worktreePath: string
-  refs: { branch: string; sha: string }[]
+  refs: PushableRef[]
   command: string
 }): Promise<VerifyOutcome> => {
   const { worktreePath, refs, command } = args
-  const kept: { branch: string; sha: string }[] = []
+  const kept: PushableRef[] = []
   const failed = new Map<string, string>()
 
   for (const ref of refs) {
@@ -292,16 +302,31 @@ export const verifyMerges = async (args: {
 
 export interface ReclassifyResult {
   /** Still genuinely needing a push, in plan order. */
-  kept: { branch: string; sha: string }[]
+  kept: PushableRef[]
   /** Branches someone else merged while we were planning. */
   nowUpToDate: string[]
+  /** branch → how `origin/<branch>` left its `baseSha`, for the report. */
+  moved: Map<string, string>
+}
+
+/** Why a ref may not be pushed any more, or `null` while `origin/<branch>` is still at its `baseSha`. */
+// A plain advance would make the push non-fast-forward, and `--atomic` would abort every other branch
+// with it. A rewind is the opposite danger: the push WOULD fast-forward, and bring back the commits a
+// teammate dropped.
+const describeMove = async (cwd: string, ref: PushableRef, remote: string | null): Promise<string | null> => {
+  if (remote === ref.baseSha) return null
+  if (!remote) return `origin/${ref.branch} was deleted since the merge at ${ref.baseSha}`
+
+  const rewound = await hasAncestorCommit(cwd, remote, ref.baseSha)
+
+  return `origin/${ref.branch} ${rewound ? 'was rewound' : 'moved'} to ${remote} since the merge at ${ref.baseSha}`
 }
 
 /**
  * Re-check the plan against origin immediately before pushing, dropping branches
- * that no longer need it.
+ * that no longer need it or that left the commit they were merged from.
  *
- * Mandatory rather than defensive. Cheap by construction — one fetch plus one `is-ancestor` per
+ * Mandatory rather than defensive. Cheap by construction — one fetch plus a few ref reads per
  * branch, no checkout — so it is safe to run twice when a long `--verify` pass sits between the
  * plan and the push.
  *
@@ -317,23 +342,30 @@ export interface ReclassifyResult {
 // 2. Under `--atomic` it is worse than a false alarm: one teammate's hand-merge would abort the
 //    push for *every* branch in the run. `--atomic` without this step is a downgrade, not an
 //    upgrade.
-export const reclassify = async (
-  cwd: string,
-  refs: { branch: string; sha: string }[],
-  devRef: string,
-): Promise<ReclassifyResult> => {
+export const reclassify = async (cwd: string, refs: PushableRef[], devRef: string): Promise<ReclassifyResult> => {
   await $({ cwd, quiet: true })`git fetch origin --prune`
 
-  const kept: { branch: string; sha: string }[] = []
+  const kept: PushableRef[] = []
   const nowUpToDate: string[] = []
+  const moved = new Map<string, string>()
 
   for (const ref of refs) {
-    if (await hasAncestorCommit(cwd, devRef, `origin/${ref.branch}`)) {
+    // Resolved first: `is-ancestor` on a deleted branch is a fatal, and would end the run for every other one.
+    const remote = await revParseVerify(cwd, `origin/${ref.branch}`)
+
+    if (remote && (await hasAncestorCommit(cwd, devRef, remote))) {
       nowUpToDate.push(ref.branch)
+      continue
+    }
+
+    const move = await describeMove(cwd, ref, remote)
+
+    if (move) {
+      moved.set(ref.branch, move)
     } else {
       kept.push(ref)
     }
   }
 
-  return { kept, nowUpToDate }
+  return { kept, nowUpToDate, moved }
 }

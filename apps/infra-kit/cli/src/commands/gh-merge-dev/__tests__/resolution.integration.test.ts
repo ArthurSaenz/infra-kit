@@ -1541,6 +1541,102 @@ describe('a clean merge that fails verify is handed off', () => {
   }, 30_000)
 })
 
+/** Three releases that all merge clean, for a run in which one of them moves on origin. */
+const threeCleanFixture = (): Promise<Fixture> => {
+  const addFile = (name: string): Edit => {
+    return async (repo) => {
+      await write(repo, name, 'clean\n')
+    }
+  }
+
+  return makeFixture({
+    base: { 'base.txt': 'base\n' },
+    releases: {
+      'release/v1.0.0': async (repo) => {
+        // Two commits, so a rewind by one still leaves the branch ahead of dev's base.
+        await write(repo, 'first.txt', 'first\n')
+        await git(repo, 'add', '-A')
+        await git(repo, 'commit', '-qm', 'first')
+        await write(repo, 'second.txt', 'second\n')
+      },
+      'release/v1.1.0': addFile('one.txt'),
+      'release/v1.2.0': addFile('two.txt'),
+    },
+    dev: addFile('from-dev.txt'),
+  })
+}
+
+describe('a branch that moves on origin during verify', () => {
+  const MOVED = 'release/v1.0.0'
+  const OTHERS = ['release/v1.1.0', 'release/v1.2.0']
+
+  /** Runs the merge with a verify during which a teammate's clone runs `move`, once. */
+  const runWhile = async (move: string) => {
+    const { root, origin, repo } = await threeCleanFixture()
+    const teammate = path.join(root, 'teammate')
+    const script = path.join(root, 'move.sh')
+    const before = await originSha(repo, MOVED)
+
+    await $({ quiet: true })`git clone -q --branch ${MOVED} ${origin} ${teammate}`
+    await git(teammate, 'config', 'user.email', 'mate@example.com')
+    await git(teammate, 'config', 'user.name', 'Mate')
+    await git(teammate, 'config', 'commit.gpgsign', 'false')
+
+    await fs.writeFile(script, `set -e\n[ -e ${root}/moved ] && exit 0\ntouch ${root}/moved\ncd ${teammate}\n${move}\n`)
+
+    const { structuredContent: result } = await ghMergeDev({
+      all: true,
+      verify: `sh ${script}`,
+      confirmedCommand: true,
+    })
+
+    const rowOf = (branch: string) => {
+      return result.results.find((row) => {
+        return row.branch === branch
+      })
+    }
+
+    return { repo, result, rowOf, before }
+  }
+
+  const expectOthersPushed = async (run: Awaited<ReturnType<typeof runWhile>>): Promise<void> => {
+    expect(run.result.atomicPush).toMatchObject({ attempted: true, aborted: false })
+
+    for (const branch of OTHERS) {
+      const row = run.rowOf(branch)
+
+      expect(row).toMatchObject({ status: 'merged', pushed: true })
+      expect(await originSha(run.repo, branch)).toBe(row?.mergeSha)
+    }
+
+    expect(run.rowOf(MOVED)).toMatchObject({ status: 'origin-moved', pushed: false })
+    expect(run.result.failedBranches).toEqual([MOVED])
+  }
+
+  it('a teammate pushes to it: it is origin-moved, the others are pushed', async () => {
+    const run = await runWhile('echo more > more.txt\ngit add -A\ngit commit -qm more\ngit push -q origin HEAD')
+
+    await expectOthersPushed(run)
+    expect(await git(run.repo, 'log', '-1', '--format=%s', `origin/${MOVED}`)).toBe('more')
+    expect(run.rowOf(MOVED)?.reason).toContain(await originSha(run.repo, MOVED))
+  })
+
+  it('a teammate rewinds it: the dropped commit does not come back', async () => {
+    const run = await runWhile('git reset -q --hard HEAD~1\ngit push -q --force-with-lease origin HEAD')
+
+    await expectOthersPushed(run)
+    expect(await originSha(run.repo, MOVED)).not.toBe(run.before)
+    expect(await git(run.repo, 'log', '-1', '--format=%s', `origin/${MOVED}`)).toBe('first')
+  })
+
+  it('a teammate deletes it: the run does not throw and the branch stays deleted', async () => {
+    const run = await runWhile(`git push -q origin --delete ${MOVED}`)
+
+    await expectOthersPushed(run)
+    expect(await originSha(run.repo, MOVED)).toBe('')
+  })
+})
+
 describe('commitMerge', () => {
   it('kills a hook that hangs and reports the timeout', async () => {
     const { repo, root } = await codeConflictFixture()

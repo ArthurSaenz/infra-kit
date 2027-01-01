@@ -171,7 +171,7 @@ const DUAL_BASE: ReleasePRInfo = {
 
 const planned = (branches: string[]): MergePlanEntry[] => {
   return branches.map((branch, index) => {
-    return { branch, status: 'merged' as const, mergeSha: `sha${index}` }
+    return { branch, status: 'merged' as const, baseSha: `base${index}`, mergeSha: `sha${index}` }
   })
 }
 
@@ -197,7 +197,7 @@ beforeEach(() => {
   })
 
   vi.mocked(reclassify).mockImplementation(async (_cwd, refs) => {
-    return { kept: refs, nowUpToDate: [] }
+    return { kept: refs, nowUpToDate: [], moved: new Map() }
   })
 })
 
@@ -318,13 +318,14 @@ describe('ordering and lifecycle', () => {
 
   it('drops a branch a teammate merged mid-run rather than aborting the push', async () => {
     vi.mocked(reclassify).mockResolvedValue({
-      kept: [{ branch: 'release/v1.2.5', sha: 'sha0' }],
+      kept: [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }],
       nowUpToDate: ['release/v1.2.6'],
+      moved: new Map(),
     })
 
     const result = await ghMergeDev({ all: true, confirmedCommand: true })
 
-    expect(pushAtomic).toHaveBeenCalledWith('/repo', [{ branch: 'release/v1.2.5', sha: 'sha0' }])
+    expect(pushAtomic).toHaveBeenCalledWith('/repo', [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }])
 
     // Regression: the dropped branch was reported `pushed: true` — a lie about a push that never named it.
     expect(
@@ -554,7 +555,7 @@ describe('--verify runs pre-push and never rolls back', () => {
 
   it('drops a failing branch from the push and reports verify-failed', async () => {
     vi.mocked(verifyMerges).mockResolvedValue({
-      kept: [{ branch: 'release/v1.2.5', sha: 'sha0' }],
+      kept: [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }],
       failed: new Map([['release/v1.2.6', 'lockfile would change']]),
     })
 
@@ -562,7 +563,7 @@ describe('--verify runs pre-push and never rolls back', () => {
 
     // Dropped, not rolled back: verification is pre-push precisely so that
     // rewinding a shared ref never becomes the remedy.
-    expect(pushAtomic).toHaveBeenCalledWith('/repo', [{ branch: 'release/v1.2.5', sha: 'sha0' }])
+    expect(pushAtomic).toHaveBeenCalledWith('/repo', [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }])
 
     const failed = result.structuredContent.results.find((entry) => {
       return entry.branch === 'release/v1.2.6'
@@ -575,7 +576,7 @@ describe('--verify runs pre-push and never rolls back', () => {
 
   it('reports verify-failed even when the failure carries an empty reason', async () => {
     vi.mocked(verifyMerges).mockResolvedValue({
-      kept: [{ branch: 'release/v1.2.5', sha: 'sha0' }],
+      kept: [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }],
       failed: new Map([['release/v1.2.6', '']]),
     })
 
@@ -591,7 +592,7 @@ describe('--verify runs pre-push and never rolls back', () => {
 
   it('keeps verify-failed for a refused branch when the push of the rest aborts', async () => {
     vi.mocked(verifyMerges).mockResolvedValue({
-      kept: [{ branch: 'release/v1.2.5', sha: 'sha0' }],
+      kept: [{ branch: 'release/v1.2.5', sha: 'sha0', baseSha: 'base0' }],
       failed: new Map([['release/v1.2.6', 'lockfile would change']]),
     })
 

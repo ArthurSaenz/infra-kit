@@ -40,6 +40,12 @@ describe('toResultEntries — status precedence', () => {
       pushed: false,
     },
     {
+      name: 'origin-moved over push-aborted, for a branch that left the push',
+      given: { pushAborted: true, originMoved: new Map([[BRANCH, 'moved']]) },
+      status: 'origin-moved',
+      pushed: false,
+    },
+    {
       name: 'verify-failed over up-to-date and push-aborted',
       given: { pushAborted: true, droppedUpToDate: [BRANCH], verifyFailed: new Map([[BRANCH, 'install failed']]) },
       status: 'verify-failed',

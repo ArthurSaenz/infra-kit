@@ -3,7 +3,7 @@ import { textContent } from 'src/types'
 import type { MergePlanEntry, MergeStatus } from './merge-run'
 import type { Blocked, HandOffOutcome, Resolution, ResolutionResultStatus } from './resolution'
 
-export type ResultStatus = MergeStatus | ResolutionResultStatus
+export type ResultStatus = MergeStatus | ResolutionResultStatus | 'origin-moved'
 
 export interface MergeDevResultEntry {
   branch: string
@@ -66,6 +66,8 @@ export interface RunOutcome {
   abortedBy?: string
   /** Branches a teammate merged while we planned: dropped from the push, already up to date on origin. */
   droppedUpToDate?: string[]
+  /** branch → how origin left the commit it was merged from: dropped from the push, to be merged again. */
+  originMoved?: Map<string, string>
   /**
    * The branches whose merge origin carries after this run, including any it turned out to carry although
    * the push reported failure. Absent when no push was attempted.

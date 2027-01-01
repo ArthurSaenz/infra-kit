@@ -30,7 +30,25 @@ const nextStepLine = (entry: MergeDevResultEntry, worktrees: WorktreeEntry[], in
     return `# ${entry.branch} — ${entry.status}, left to resolve in ${entry.resolution.worktreePath} (then --continue)\n`
   }
 
+  if (entry.status === 'origin-moved') {
+    return `# ${entry.branch} — ${entry.reason}\ninfra-kit release merge-dev --versions ${entry.branch}\n`
+  }
+
   return `# ${entry.branch} — ${entry.status}\n${reproduceCommand(entry.branch, worktrees, integrationRef)}\n`
+}
+
+/** What the push step found out about a branch that never reached the push, if it did not. */
+const droppedStatus = (outcome: RunOutcome, branch: string): ResultStatus | undefined => {
+  // Verification refusal outranks the push outcome: the branch never reached
+  // the push, so reporting it as `push-aborted` would name the wrong cause.
+  // Keyed on membership, not on the reason: an empty reason is falsy and would
+  // report a refused branch as `merged`.
+  if (outcome.verifyFailed?.has(branch)) return 'verify-failed'
+  if (outcome.originMoved?.has(branch)) return 'origin-moved'
+
+  // A branch someone else merged while we planned was never in the push: it is up to date on
+  // origin, by their merge and not ours — neither `merged` nor `push-aborted`.
+  return outcome.droppedUpToDate?.includes(branch) ? 'up-to-date' : undefined
 }
 
 /** A verify failure whose hand-off also failed must name both causes. */
@@ -42,9 +60,7 @@ const joinReasons = (verifyReason: string | undefined, handOffReason: string | u
 
 /** The selected branches' final statuses: what the plan said, corrected by verification and by the push. */
 export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
-  const { entries, selected, pushed, pushAborted, verifyFailed, handOffs, droppedUpToDate, landedBranches } = outcome
-
-  const dropped = new Set(droppedUpToDate)
+  const { entries, selected, pushed, pushAborted, verifyFailed, handOffs, originMoved, landedBranches } = outcome
 
   // What origin carries, when the push step ran: it knows which refs were in the refspec set (a
   // branch a teammate merged meanwhile was dropped from it) and, after an aborted push, which ones
@@ -72,18 +88,10 @@ export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
     })
     .map((entry) => {
       const wasPushable = Boolean(entry.mergeSha)
-      const failedVerify = verifyFailed?.has(entry.branch) ?? false
       const verifyReason = verifyFailed?.get(entry.branch)
 
-      // Verification refusal outranks the push outcome: the branch never reached
-      // the push, so reporting it as `push-aborted` would name the wrong cause.
-      // Keyed on membership, not on the reason: an empty reason is falsy and would
-      // report a refused branch as `merged`.
       const pushOutcome: ResultStatus = pushAborted && wasPushable ? 'push-aborted' : entry.status
-      // A branch someone else merged while we planned was never in the push: it is up to date on
-      // origin, by their merge and not ours — neither `merged` nor `push-aborted`.
-      const landedOutcome: ResultStatus = dropped.has(entry.branch) ? 'up-to-date' : pushOutcome
-      const status: ResultStatus = failedVerify ? 'verify-failed' : landedOutcome
+      const status: ResultStatus = droppedStatus(outcome, entry.branch) ?? pushOutcome
       const handOff = handOffs?.get(entry.branch)
 
       return {
@@ -92,7 +100,7 @@ export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
         mergeSha: entry.mergeSha,
         conflictPaths: entry.conflictPaths,
         pushed: pushedBranches.has(entry.branch),
-        reason: joinReasons(verifyReason, handOff?.reason) ?? entry.reason,
+        reason: joinReasons(verifyReason, handOff?.reason) ?? originMoved?.get(entry.branch) ?? entry.reason,
         ...(handOff?.resolution ? { resolution: handOff.resolution } : {}),
       }
     })

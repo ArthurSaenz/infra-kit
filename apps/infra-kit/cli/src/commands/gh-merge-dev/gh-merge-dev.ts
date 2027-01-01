@@ -28,7 +28,7 @@ import { report } from './merge-report'
 import { SUCCESS_STATUSES, emptyResult, toResponse } from './merge-result'
 import type { RunOutcome, SkipReason, SkippedEntry } from './merge-result'
 import { DEFAULT_VERIFY_COMMAND, planMergeRun, pushableRefs, reclassify, verifyMerges } from './merge-run'
-import type { MergePlanEntry, MergeStatus } from './merge-run'
+import type { MergePlanEntry, MergeStatus, ReclassifyResult } from './merge-run'
 import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
 import type { ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
@@ -250,7 +250,10 @@ const applyPush = async (args: {
    */
   plannedDevRef: string
 }): Promise<
-  Pick<RunOutcome, 'pushed' | 'pushAborted' | 'abortedBy' | 'verifyFailed' | 'droppedUpToDate' | 'landedBranches'>
+  Pick<
+    RunOutcome,
+    'pushed' | 'pushAborted' | 'abortedBy' | 'verifyFailed' | 'droppedUpToDate' | 'originMoved' | 'landedBranches'
+  >
 > => {
   const { cwd, worktreePath, entries, selected, verify, plannedDevRef } = args
 
@@ -259,18 +262,24 @@ const applyPush = async (args: {
   })
 
   const droppedUpToDate: string[] = []
+  const originMoved = new Map<string, string>()
 
-  const announceDropped = (branches: string[]): void => {
-    droppedUpToDate.push(...branches)
+  const announceDropped = ({ nowUpToDate, moved }: ReclassifyResult): void => {
+    droppedUpToDate.push(...nowUpToDate)
 
-    for (const branch of branches) {
+    for (const branch of nowUpToDate) {
       logger.info(`ℹ️ ${branch} was merged by someone else while we planned — dropping it from the push`)
+    }
+
+    for (const [branch, move] of moved) {
+      originMoved.set(branch, move)
+      logger.info(`ℹ️ ${move} — dropping it from the push`)
     }
   }
 
   const first = await reclassify(cwd, pushableRefs(chosen), plannedDevRef)
 
-  announceDropped(first.nowUpToDate)
+  announceDropped(first)
 
   let kept = first.kept
   let verifyFailed = new Map<string, string>()
@@ -292,12 +301,12 @@ const applyPush = async (args: {
     // branch, which is the exact failure reclassification exists to prevent.
     const second = await reclassify(cwd, outcome.kept, plannedDevRef)
 
-    announceDropped(second.nowUpToDate)
+    announceDropped(second)
     kept = second.kept
   }
 
   if (kept.length === 0) {
-    return { pushed: false, pushAborted: false, verifyFailed, droppedUpToDate, landedBranches: [] }
+    return { pushed: false, pushAborted: false, verifyFailed, droppedUpToDate, originMoved, landedBranches: [] }
   }
 
   // Printed BEFORE the push so the transcript names what was in flight: an atomic
@@ -319,6 +328,7 @@ const applyPush = async (args: {
       pushAborted: false,
       verifyFailed,
       droppedUpToDate,
+      originMoved,
       landedBranches: kept.map((ref) => {
         return ref.branch
       }),
@@ -357,6 +367,7 @@ const applyPush = async (args: {
     verifyFailed,
     abortedBy: result.stderr?.split('\n')[0],
     droppedUpToDate,
+    originMoved,
     landedBranches: landed.map((entry) => {
       return entry.branch
     }),

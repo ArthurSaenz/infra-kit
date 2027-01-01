@@ -8,13 +8,14 @@ import { confirmOrExit } from 'src/lib/command-echo'
 import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
-import { hasAncestorCommit, lsRemoteHead, pushAtomic, revParseVerify } from 'src/lib/git-utils'
+import { lsRemoteHead, pushAtomic } from 'src/lib/git-utils'
 import { logger } from 'src/lib/logger'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 import { rerunArgv } from 'src/lib/parsed-argv'
 
 import { reclassify } from '../merge-run'
+import type { ReclassifyResult } from '../merge-run'
 import { commitParents } from './git-probes'
 import { REASON_CAP, git, stderrOf } from './git-text'
 import { prepareBranch } from './prepare'
@@ -181,33 +182,24 @@ const reclassifyAgainstRecord = async (
     }
   }
 
-  let nowUpToDate: string[]
+  let reclassified: ReclassifyResult
 
   try {
-    nowUpToDate = (await reclassify(cwd, [{ branch: record.branch, sha }], record.devSha)).nowUpToDate
+    reclassified = await reclassify(cwd, [{ branch: record.branch, sha, baseSha: record.baseSha }], record.devSha)
   } catch (error) {
     const blocked: Blocked = { code: 'parents-mismatch', detail: `origin/${record.branch}: ${stderrOf(error)}` }
 
     return entry('blocked', `parents-mismatch: ${blocked.detail}`, blocked)
   }
 
-  if (nowUpToDate.includes(record.branch))
+  if (reclassified.nowUpToDate.includes(record.branch))
     return entry('up-to-date', `origin/${record.branch} already carries ${record.devSha}`)
 
-  const remote = await revParseVerify(cwd, `origin/${record.branch}`)
+  const move = reclassified.moved.get(record.branch)
 
-  if (remote === record.baseSha) return 'keep'
+  if (!move) return 'keep'
 
-  // A non-forced push would reject a moved branch anyway; a force-REWIND to an ancestor is the case
-  // it would not — the push would fast-forward and resurrect the dropped commits.
-  const rewound = remote !== null && (await hasAncestorCommit(cwd, remote, record.baseSha))
-
-  const blocked: Blocked = {
-    code: 'parents-mismatch',
-    detail: `origin/${record.branch} ${rewound ? 'was rewound' : 'moved'} to ${remote ?? 'nothing'} since the hand-off at ${record.baseSha}`,
-  }
-
-  return entry('blocked', `parents-mismatch: ${blocked.detail}`, blocked)
+  return entry('blocked', `parents-mismatch: ${move}`, { code: 'parents-mismatch', detail: move })
 }
 
 const renderRows = (rows: ContinuePlanRow[]): void => {
