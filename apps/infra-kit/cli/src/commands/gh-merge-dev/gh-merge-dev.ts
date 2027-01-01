@@ -36,6 +36,7 @@ import type { MergePlanEntry, MergeStatus, OriginMove, ReclassifyResult } from '
 import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
 import type { ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
+import { selectorTokens } from './selector-tokens'
 import { assertAgentVerify } from './verify-guard'
 
 interface GhMergeDevArgs extends RequiredConfirmedOptionArg {
@@ -101,16 +102,6 @@ const summariseSkipped = (skipped: SkippedEntry[]): string => {
     .join(', ')
 }
 
-const selectorTokens = (versions: string | string[]): string[] => {
-  return (Array.isArray(versions) ? versions : versions.split(','))
-    .map((token) => {
-      return token.trim()
-    })
-    .filter((token) => {
-      return token.length > 0
-    })
-}
-
 /**
  * Resolve `--versions` selectors against the open **regular** release branches.
  *
@@ -134,7 +125,6 @@ const resolveRequestedBranches = (
   skipped: SkippedEntry[],
 ): string[] => {
   const tokens = selectorTokens(versions)
-
   const availableSet = new Set(available)
 
   const skippedReasons = new Map(
@@ -509,7 +499,7 @@ const runHoldMode = async (args: GhMergeDevArgs) => {
 }
 
 /** A `--continue`/`--abort` outcome in the same result shape as a plain run. */
-const resolutionResponse = (outcome: ResolutionRunOutcome, skipped: SkippedEntry[] = []) => {
+const resolutionResponse = (outcome: ResolutionRunOutcome, skipped: SkippedEntry[]) => {
   const { results, atomicPush, declined } = outcome
 
   for (const entry of results) {

@@ -6,6 +6,7 @@ import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 import { formatBranchPickerItems } from 'src/lib/release-utils'
 
 import { heldError } from '../holds'
+import { selectorTokens } from '../selector-tokens'
 
 /** The resolution of one named branch. Reads only its own file, so a broken one stops no other branch. */
 const selectNamed = async (cwd: string, token: string, holds: MergeDevHold[]): Promise<ResolutionRecord> => {
@@ -52,16 +53,8 @@ export const selectRecords = async (args: {
   const { cwd, versions, all, holds, allowHeld = false } = args
 
   if (versions !== undefined) {
-    const tokens = (Array.isArray(versions) ? versions : versions.split(','))
-      .map((token) => {
-        return token.trim()
-      })
-      .filter((token) => {
-        return token.length > 0
-      })
-
     return Promise.all(
-      tokens.map((token) => {
+      selectorTokens(versions).map((token) => {
         return selectNamed(cwd, token, allowHeld ? [] : holds)
       }),
     )

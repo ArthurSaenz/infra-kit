@@ -9,7 +9,7 @@ import { formatBranchName, parseReleaseRef } from 'src/lib/release-id'
 
 import type { SkippedEntry } from './merge-result'
 
-export const releaseCommand = (branch: string): string => {
+const releaseCommand = (branch: string): string => {
   return `infra-kit release merge-dev --no-hold --versions ${branch}`
 }
 
@@ -97,7 +97,7 @@ export const holdBranches = async (cwd: string, branches: string[], reason: stri
 }
 
 /** `--no-hold --versions <v>`: release holds. A human's command only. */
-// Named from the holds file, not from the open releases: a hold whose branch is gone must still be
+// Named from the stored holds, not from the open releases: a hold whose branch is gone must still be
 // releasable.
 export const releaseHolds = async (cwd: string, versions: string[]): Promise<void> => {
   if (hasAgentMode()) {
