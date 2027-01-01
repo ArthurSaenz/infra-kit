@@ -24,3 +24,19 @@ export const quietShell = () => {
 export const runShellCommand = async (cwd: string, command: string): Promise<void> => {
   await $({ cwd, quiet: true })`sh -c ${command}`
 }
+
+/**
+ * Runs `run` with zx's global quiet flag on, and restores the flag however it ends. For a sequence whose
+ * calls take the flag from the global; a single call passes its own `quiet` instead.
+ */
+export const withQuietShell = async <T>(run: () => Promise<T>): Promise<T> => {
+  const previous = $.quiet
+
+  $.quiet = true
+
+  try {
+    return await run()
+  } finally {
+    $.quiet = previous
+  }
+}

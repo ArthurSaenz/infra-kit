@@ -431,6 +431,15 @@ describe('the Jira step of a delivery', () => {
     expect(vi.mocked(logger.error).mock.calls.at(-1)?.[1]).toBe('Failed to deliver Jira release (non-blocking)')
   })
 
+  it('is not reached after a failed step, and the global quiet flag is as it was', async () => {
+    shell.failOn = 'gh pr merge 42'
+
+    await expect(deliver()).rejects.toThrow(/then resume: /)
+
+    expect(deliverJiraRelease).not.toHaveBeenCalled()
+    expect($.quiet).toBe(false)
+  })
+
   it('runs with the global quiet flag off', async () => {
     const seen: unknown[] = []
 

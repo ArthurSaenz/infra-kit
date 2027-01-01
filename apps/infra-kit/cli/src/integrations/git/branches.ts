@@ -73,3 +73,42 @@ export const readUpstreamRef = async (cwd: string, branch: string): Promise<stri
 
   return result.stdout.trim()
 }
+
+/** How many commits each side has that the other lacks. Rejects when either ref is missing. */
+export const readDivergence = async (cwd: string, branch: string): Promise<{ ahead: number; behind: number }> => {
+  const range = `origin/${branch}...${branch}`
+  const result = await $({ cwd, quiet: true })`git rev-list --left-right --count ${range}`
+  // The left side is origin's, so git prints behind first.
+  const [behind, ahead] = result.stdout.trim().split(/\s+/).map(Number)
+
+  return { ahead: ahead ?? 0, behind: behind ?? 0 }
+}
+
+/** The checked-out branch of `cwd`, or `null` on a detached HEAD. */
+export const readCheckedOutBranch = async (cwd: string): Promise<string | null> => {
+  const result = await $({ cwd, quiet: true, nothrow: true })`git symbolic-ref --quiet --short HEAD`
+
+  return result.exitCode === 0 ? result.stdout.trim() : null
+}
+
+/** What git answered when it refused; `error` is for a log. */
+export interface FastForwardRefusal {
+  stderr: string
+  error: unknown
+}
+
+/** Moves the checked-out branch and its working tree to origin's copy; `null` when it went through. */
+export const fastForwardCheckedOut = async (cwd: string, branch: string): Promise<FastForwardRefusal | null> => {
+  const upstream = `origin/${branch}`
+  const result = await $({ cwd, quiet: true, nothrow: true })`git merge --ff-only -q ${upstream}`
+
+  return result.exitCode === 0 ? null : { stderr: result.stderr, error: result }
+}
+
+/** Moves a branch that is not checked out here; git refuses one that another worktree holds. */
+export const fastForwardElsewhere = async (cwd: string, branch: string): Promise<FastForwardRefusal | null> => {
+  const refspec = `${branch}:${branch}`
+  const result = await $({ cwd, quiet: true, nothrow: true })`git fetch -q origin ${refspec}`
+
+  return result.exitCode === 0 ? null : { stderr: result.stderr, error: result }
+}

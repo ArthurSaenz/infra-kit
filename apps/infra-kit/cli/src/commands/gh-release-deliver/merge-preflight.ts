@@ -1,7 +1,6 @@
 import process from 'node:process'
-import { $ } from 'zx'
 
-import { fetchOriginBranches, mergeTree } from 'src/integrations/git'
+import { commitTree, fetchOriginBranches, mergeTree } from 'src/integrations/git'
 import type { MergeTreeResult } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 
@@ -11,9 +10,7 @@ import { OperationError } from 'src/lib/errors/operation-error'
  * The commit is never referenced, so `git gc` collects it.
  */
 const squashCommit = async (tree: string, onto: string): Promise<string> => {
-  const result = await $({ quiet: true })`git commit-tree ${tree} -p ${onto} -m ${'infra-kit deliver preflight'}`
-
-  return result.stdout.trim()
+  return commitTree({ tree, parents: [onto], message: 'infra-kit deliver preflight' })
 }
 
 const refuseOnConflict = (step: string, merge: MergeTreeResult): void => {

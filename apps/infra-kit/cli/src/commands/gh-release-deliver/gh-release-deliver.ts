@@ -1,24 +1,20 @@
 import process from 'node:process'
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import {
   NO_OPEN_RELEASE_PRS_OPERATION,
+  createRcPR,
   fetchOpenPRsByHead,
   fetchPRByHead,
   fetchPRByNumber,
+  findMergedRcPR,
+  findOpenRcPR,
   getReleasePRsWithInfo,
+  retitlePR,
+  squashMergePR,
 } from 'src/integrations/gh'
-import type { PRStatus } from 'src/integrations/gh'
 import { deleteLocalBranch, deleteRemoteBranch, getCurrentBranch, getProjectRoot } from 'src/integrations/git'
-// eslint-disable-next-line ts/no-restricted-imports -- delivery moves to the release tracker last
-import { deliverJiraRelease, loadJiraConfigOptional } from 'src/integrations/jira'
-// Imported from the leaf module, not the `src/integrations/jira` barrel, and deliberately so:
-// `matchesJiraApiError` is a pure `instanceof` guard with no I/O. Tests mock that barrel to stub NETWORK
-// calls, and a partial mock drops every export it does not name — so a barrel import both broke
-// those tests and, worse, would have silently sent a mocked run down the wrong branch.
-// eslint-disable-next-line ts/no-restricted-imports -- delivery moves to the release tracker last
-import { matchesJiraApiError } from 'src/integrations/jira/jira-api-error'
+import { getReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode, hasAgentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX } from 'src/lib/constants'
@@ -30,6 +26,7 @@ import type { GitFlow } from 'src/lib/git-flow'
 import { assertManagementContext } from 'src/lib/git-guard'
 import { logger } from 'src/lib/logger'
 import { pickReleaseBranch } from 'src/lib/prompts/release-picker'
+import { withQuietShell } from 'src/lib/quiet-shell'
 import { displayLabel, formatJiraName, formatRcTitle, parseBranchName } from 'src/lib/release-id'
 import type { ReleaseId } from 'src/lib/release-id'
 import { getBaseBranch, releaseTypeFromBase } from 'src/lib/release-type'
@@ -68,42 +65,6 @@ const runStep = async <T>(operation: string, remediation: string, fn: () => Prom
 
     throw new OperationError(error, { operation, remediation })
   }
-}
-
-/**
- * Find a MERGED RC PR (dev → main) whose title matches the given version, used
- * to detect that a prior delivery run already merged the RC and we should skip
- * the merge step on resume. Title-matched on purpose: an older MERGED RC PR
- * from a different release must not short-circuit this version's flow.
- */
-const fetchMergedRcPRForVersion = async (id: ReleaseId): Promise<PRStatus | null> => {
-  const expectedTitle = formatRcTitle(id)
-
-  const result =
-    await $`gh pr list --head dev --base main --state merged --json number,state,title,baseRefName,headRefName --limit 20`
-
-  const prs = JSON.parse(result.stdout) as PRStatus[]
-
-  const match = prs.find((pr) => {
-    return pr.title === expectedTitle
-  })
-
-  return match ?? null
-}
-
-/**
- * Find an open dev → main PR, if any. GitHub allows at most one open PR per
- * head/base pair, so an existing open PR here is the RC PR for this release —
- * even if its title was set by a previous (failed) delivery run. Adopting it
- * is what makes the flow recoverable after a mid-run failure.
- */
-const fetchOpenDevToMainPR = async (): Promise<PRStatus | null> => {
-  const result =
-    await $`gh pr list --head dev --base main --state open --json number,state,title,baseRefName,headRefName --limit 5`
-
-  const prs = JSON.parse(result.stdout) as PRStatus[]
-
-  return prs[0] ?? null
 }
 
 interface ResolvedTarget {
@@ -259,7 +220,7 @@ const mergeReleasePR = async (args: MergeReleasePRArgs): Promise<void> => {
     `merge release PR #${prNumber} ${selectedReleaseBranch} into ${mergeTarget}`,
     `check 'gh pr view ${prNumber}' for mergeability and required reviews`,
     async () => {
-      await $`gh pr merge ${prNumber} --squash --admin --delete-branch`
+      await squashMergePR(prNumber, { deleteBranch: true })
     },
   )
 }
@@ -267,7 +228,7 @@ const mergeReleasePR = async (args: MergeReleasePRArgs): Promise<void> => {
 const resolveRcPRNumber = async (id: ReleaseId): Promise<number> => {
   const selectedLabel = displayLabel(id)
   const expectedTitle = formatRcTitle(id)
-  const existingOpen = await fetchOpenDevToMainPR()
+  const existingOpen = await findOpenRcPR()
 
   // Adopt any existing open dev→main PR. GitHub permits only one open PR per
   // head/base pair, so a stale open RC PR (left behind by a prior failed run
@@ -285,7 +246,7 @@ const resolveRcPRNumber = async (id: ReleaseId): Promise<number> => {
         `retitle dev → main PR #${rcNumber} to "${expectedTitle}"`,
         `update manually: gh pr edit ${rcNumber} --title "${expectedTitle}"`,
         async () => {
-          await $`gh pr edit ${rcNumber} --title ${expectedTitle}`
+          await retitlePR(rcNumber, expectedTitle)
         },
       )
     }
@@ -297,11 +258,11 @@ const resolveRcPRNumber = async (id: ReleaseId): Promise<number> => {
     `create RC PR (dev → main) for ${selectedLabel}`,
     `run 'gh pr create --base main --head dev' manually to surface the underlying error (e.g. no commits between dev and main)`,
     async () => {
-      await $`gh pr create --base main --head dev --title ${expectedTitle} --body ""`
+      await createRcPR(expectedTitle)
     },
   )
 
-  const created = await fetchOpenDevToMainPR()
+  const created = await findOpenRcPR()
 
   if (!created) {
     throw new OperationError(undefined, {
@@ -315,7 +276,7 @@ const resolveRcPRNumber = async (id: ReleaseId): Promise<number> => {
 
 const ensureRcPRMerged = async (id: ReleaseId): Promise<void> => {
   const selectedLabel = displayLabel(id)
-  const alreadyMerged = await fetchMergedRcPRForVersion(id)
+  const alreadyMerged = await findMergedRcPR(formatRcTitle(id))
 
   if (alreadyMerged) {
     logger.info(`✓ RC PR for ${selectedLabel} already merged into main — skipping`)
@@ -329,7 +290,7 @@ const ensureRcPRMerged = async (id: ReleaseId): Promise<void> => {
     `merge RC PR #${rcNumber} (dev → main) for ${selectedLabel}`,
     `check 'gh pr view ${rcNumber}' for mergeability and required reviews`,
     async () => {
-      await $`gh pr merge ${rcNumber} --squash --admin`
+      await squashMergePR(rcNumber, { deleteBranch: false })
     },
   )
 }
@@ -341,7 +302,7 @@ const ensureRcPRMerged = async (id: ReleaseId): Promise<void> => {
 const resolveLandingPrNumber = async (plan: DeliveryPlan): Promise<number> => {
   if (!plan.viaIntegration) return plan.prNumber
 
-  const rc = await fetchMergedRcPRForVersion(plan.releaseId)
+  const rc = await findMergedRcPR(formatRcTitle(plan.releaseId))
 
   if (!rc) {
     const label = displayLabel(plan.releaseId)
@@ -389,9 +350,10 @@ const removeDeliveredReleaseBranch = async (branch: string, flow: GitFlow): Prom
 }
 
 const deliverJiraReleaseSafely = async (id: ReleaseId): Promise<void> => {
-  const jiraConfig = await loadJiraConfigOptional()
+  const provider = getReleaseTracker()
+  const tracker = await provider.connectOptional()
 
-  if (!jiraConfig) {
+  if (!tracker) {
     logger.info('🔔 Jira is not configured, skipping Jira release delivery')
 
     return
@@ -399,18 +361,14 @@ const deliverJiraReleaseSafely = async (id: ReleaseId): Promise<void> => {
 
   try {
     // Jira fix version name: `v1.2.3` | `<name>` — must match create-time formatJiraName.
-    const versionName = formatJiraName(id)
-
-    await deliverJiraRelease({ versionName }, jiraConfig)
+    await tracker.markDelivered(formatJiraName(id))
   } catch (error) {
     // Stays ERROR while the command continues: the residue is durable and user-visible — the fix
     // version is left unreleased in Jira after the PR has already merged and deployed, so someone
     // must go finish it by hand. Naming the credentials matters here more than anywhere: this runs
     // late in `release deliver`, long past the point where the run can be retried from the top.
-    const hint =
-      matchesJiraApiError(error) && error.kind === 'auth'
-        ? ' — reissue the Atlassian API token and update JIRA_TOKEN'
-        : ''
+    const authHint = provider.readFailure(error)?.authHint
+    const hint = authHint ? ` — ${authHint}` : ''
 
     logger.error({ err: formatZxError(error) }, `Failed to deliver Jira release (non-blocking)${hint}`)
   }
@@ -452,7 +410,7 @@ const withResumeCommand = (error: unknown, plan: DeliveryPlan): OperationError =
  * The sync runs before the prod dispatch so the dispatch is the last step that can fail a
  * delivery; a resume then skips the merges, the sync, and a dispatch a prior run already made.
  */
-const deliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
+const shipRelease = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
   const { selectedReleaseBranch, flow, releaseId, viaIntegration, cwd, resumeCommand } = plan
   // `worktreeDir` is re-derived here (rather than exposed by the helper) so the messages below can
   // name the exact path, matching this command's original wording; `removeReleaseWorktreeIfPresent`
@@ -476,16 +434,19 @@ const deliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
 
   await removeDeliveredReleaseBranch(selectedReleaseBranch, flow)
 
-  $.quiet = false
-
-  await deliverJiraReleaseSafely(releaseId)
-
   return { deployRun, devSync }
 }
 
 const runDeliverySteps = async (plan: DeliveryPlan): Promise<DeliveryOutcome> => {
   try {
-    return await deliverySteps(plan)
+    const outcome = await withQuietShell(() => {
+      return shipRelease(plan)
+    })
+
+    // Inside the `try`: an unexpected throw here still names the resume command.
+    await deliverJiraReleaseSafely(plan.releaseId)
+
+    return outcome
   } catch (error) {
     throw withResumeCommand(error, plan)
   }
@@ -562,7 +523,7 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
     viaIntegration,
     syncsDev: flow === 'dev',
     releaseMerged,
-    rcMerged: viaIntegration && (await fetchMergedRcPRForVersion(releaseId)) !== null,
+    rcMerged: viaIntegration && (await findMergedRcPR(formatRcTitle(releaseId))) !== null,
   })
 
   const localBranches = flow === 'dev' ? [PRODUCTION_BRANCH, 'dev'] : [PRODUCTION_BRANCH]
@@ -573,8 +534,6 @@ export const ghReleaseDeliver = async (args: GhReleaseDeliverArgs) => {
 
   // Track --yes flag if confirmation was interactive (user confirmed)
   commandEcho.addOption('--yes', true)
-
-  $.quiet = true
 
   const { deployRun, devSync } = await runDeliverySteps({
     selectedReleaseBranch,

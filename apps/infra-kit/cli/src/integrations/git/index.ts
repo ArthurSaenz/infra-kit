@@ -2,15 +2,27 @@ export {
   checkoutNewBranch,
   countDivergence,
   createBranchFromOrigin,
+  fastForwardCheckedOut,
+  fastForwardElsewhere,
   pullFastForward,
   pushWithUpstream,
+  readCheckedOutBranch,
+  readDivergence,
   readUpstreamRef,
   switchBranch,
   tryDeleteLocalBranch,
   tryPushWithUpstream,
   trySwitchBranch,
 } from './branches'
-export { createEmptyCommit, grepTrackedFiles, readCommitLog, readHeadSha } from './commits'
+export type { FastForwardRefusal } from './branches'
+export {
+  commitTree,
+  createEmptyCommit,
+  grepTrackedFiles,
+  hasCommitSigning,
+  readCommitLog,
+  readHeadSha,
+} from './commits'
 export {
   branchExists,
   deleteLocalBranch,

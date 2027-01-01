@@ -1,6 +1,12 @@
-import { $ } from 'zx'
-
-import { fetchOriginBranches, hasAncestorCommit, mergeTree, pushAtomic, revParseVerify } from 'src/integrations/git'
+import {
+  commitTree,
+  fetchOriginBranches,
+  hasAncestorCommit,
+  hasCommitSigning,
+  mergeTree,
+  pushAtomic,
+  revParseVerify,
+} from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 
 export type DevSyncOutcome = 'merged' | 'fast-forward' | 'up-to-date'
@@ -36,13 +42,6 @@ const resolveOriginBranch = async (cwd: string, branch: string): Promise<string>
   return sha
 }
 
-const hasSigningConfig = async (cwd: string): Promise<boolean> => {
-  // Unset exits 1 with empty stdout, which reads as "do not sign".
-  const result = await $({ cwd, quiet: true, nothrow: true })`git config --type=bool --get commit.gpgSign`
-
-  return result.stdout.trim() === 'true'
-}
-
 /** Build the `origin/dev` + `origin/main` merge commit in the object store; no checkout, no branch moves. */
 const commitMerge = async (cwd: string, devSha: string, mainSha: string, resumeCommand: string): Promise<string> => {
   const merge = await mergeTree(cwd, devSha, mainSha)
@@ -54,17 +53,10 @@ const commitMerge = async (cwd: string, devSha: string, mainSha: string, resumeC
     })
   }
 
-  // `commit-tree` ignores `commit.gpgSign`, so a repo that requires signed commits needs the explicit flag.
-  const sign = await hasSigningConfig(cwd)
-  const signFlag = sign ? ['-S'] : []
+  const sign = await hasCommitSigning(cwd)
 
   try {
-    const result = await $({
-      cwd,
-      quiet: true,
-    })`git commit-tree ${signFlag} ${merge.tree} -p ${devSha} -p ${mainSha} -m ${MERGE_MESSAGE}`
-
-    return result.stdout.trim()
+    return await commitTree({ cwd, tree: merge.tree, parents: [devSha, mainSha], message: MERGE_MESSAGE, sign })
   } catch (error) {
     throw new OperationError(error, {
       operation: sign

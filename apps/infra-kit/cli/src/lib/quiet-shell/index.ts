@@ -1,1 +1,1 @@
-export { quietShell, runShellCommand } from './quiet-shell'
+export { quietShell, runShellCommand, withQuietShell } from './quiet-shell'

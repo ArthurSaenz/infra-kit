@@ -43,6 +43,8 @@ export interface ReleaseTracker {
   findById: (id: string) => Promise<TrackedRelease | null>
   create: (release: NewRelease) => Promise<TrackedRelease>
   update: (id: string, changes: ReleaseChanges) => Promise<TrackedRelease>
+  /** Marks the release as shipped today. Rejects when no release has this name. */
+  markDelivered: (name: string) => Promise<void>
   /** One row per way an issue can refer to a release, always in the same order. */
   countLinkedIssues: (id: string) => Promise<LinkedIssueCount[]>
   /** Deletes the release. With `moveIssuesTo`, every link moves to that release first. */

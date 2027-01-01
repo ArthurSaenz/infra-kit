@@ -74,8 +74,12 @@ vi.mock('src/integrations/gh', async (importOriginal) => {
   }
 })
 
-vi.mock('src/integrations/jira', () => {
-  return { deliverJiraRelease: vi.fn(), loadJiraConfigOptional: vi.fn() }
+vi.mock('src/integrations/jira', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('src/integrations/jira')>()),
+    deliverJiraRelease: vi.fn(),
+    loadJiraConfigOptional: vi.fn(),
+  }
 })
 
 vi.mock('src/lib/git-guard', () => {

@@ -33,3 +33,34 @@ export const grepTrackedFiles = async (cwd: string, pattern: string): Promise<st
 
   return found.stdout.split('\0').filter(Boolean)
 }
+
+interface CommitTreeOptions {
+  tree: string
+  parents: string[]
+  message: string
+  cwd?: string
+  /** `commit-tree` ignores `commit.gpgSign`, so a repo that signs its commits has to ask for it. */
+  sign?: boolean
+}
+
+/** Writes a commit object and returns its sha. No branch, index or working tree changes. */
+export const commitTree = async (options: CommitTreeOptions): Promise<string> => {
+  const { tree, parents, message, cwd, sign = false } = options
+
+  const parentFlags = parents.flatMap((parent) => {
+    return ['-p', parent]
+  })
+
+  const args = [...(sign ? ['-S'] : []), tree, ...parentFlags]
+  const result = await $({ quiet: true, ...(cwd === undefined ? {} : { cwd }) })`git commit-tree ${args} -m ${message}`
+
+  return result.stdout.trim()
+}
+
+/** Whether the repo is configured to sign its commits. */
+export const hasCommitSigning = async (cwd: string): Promise<boolean> => {
+  // Unset exits 1 with empty stdout, which reads as "do not sign".
+  const result = await $({ cwd, quiet: true, nothrow: true })`git config --type=bool --get commit.gpgSign`
+
+  return result.stdout.trim() === 'true'
+}

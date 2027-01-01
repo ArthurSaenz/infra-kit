@@ -5,17 +5,21 @@ import {
   addWorktree,
   checkoutDetached,
   checkoutNewBranch,
+  commitTree,
   countDivergence,
   createBranchFromOrigin,
   createEmptyCommit,
   createWorktreesRoot,
   deleteRef,
+  fastForwardCheckedOut,
+  fastForwardElsewhere,
   fetchOrigin,
   fetchOriginBranch,
   fetchOriginOrThrow,
   fetchOriginPruned,
   fetchRefspec,
   grepTrackedFiles,
+  hasCommitSigning,
   hasLocalBranch,
   hasOriginBranchEndingIn,
   hasSubmodules,
@@ -30,7 +34,9 @@ import {
   pruneWorktrees,
   pullFastForward,
   pushWithUpstream,
+  readCheckedOutBranch,
   readCommitLog,
+  readDivergence,
   readFileAtCommit,
   readGitCommonDir,
   readHeadSha,
@@ -84,6 +90,62 @@ const QUIET = { quiet: true }
 
 /** One row per function: the exact command line, and the options that decide relay, rejection and directory. */
 const COMMANDS: [name: string, run: () => Promise<unknown>, command: string, options: Record<string, unknown>][] = [
+  [
+    'commitTree',
+    () => {
+      return commitTree({ tree: 't1', parents: ['p1'], message: 'm' })
+    },
+    'git commit-tree t1 -p p1 -m m',
+    QUIET,
+  ],
+  [
+    'commitTree, signed merge',
+    () => {
+      return commitTree({ cwd: '/repo', tree: 't1', parents: ['p1', 'p2'], message: 'm', sign: true })
+    },
+    'git commit-tree -S t1 -p p1 -p p2 -m m',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'fastForwardCheckedOut',
+    () => {
+      return fastForwardCheckedOut('/repo', 'dev')
+    },
+    'git merge --ff-only -q origin/dev',
+    { ...PROBE, cwd: '/repo' },
+  ],
+  [
+    'fastForwardElsewhere',
+    () => {
+      return fastForwardElsewhere('/repo', 'dev')
+    },
+    'git fetch -q origin dev:dev',
+    { ...PROBE, cwd: '/repo' },
+  ],
+  [
+    'hasCommitSigning',
+    () => {
+      return hasCommitSigning('/repo')
+    },
+    'git config --type=bool --get commit.gpgSign',
+    { ...PROBE, cwd: '/repo' },
+  ],
+  [
+    'readCheckedOutBranch',
+    () => {
+      return readCheckedOutBranch('/repo')
+    },
+    'git symbolic-ref --quiet --short HEAD',
+    { ...PROBE, cwd: '/repo' },
+  ],
+  [
+    'readDivergence',
+    () => {
+      return readDivergence('/repo', 'dev')
+    },
+    'git rev-list --left-right --count origin/dev...dev',
+    { ...QUIET, cwd: '/repo' },
+  ],
   [
     'checkoutDetached',
     () => {

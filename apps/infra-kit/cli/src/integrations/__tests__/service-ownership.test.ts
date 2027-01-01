@@ -105,6 +105,11 @@ const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
     importers: ['commands/gh-merge-dev/merge-run.ts', 'commands/gh-merge-dev/resolution/verify.ts'],
   },
   {
+    name: 'withQuietShell',
+    home: 'lib/quiet-shell/',
+    importers: ['commands/gh-release-deliver/gh-release-deliver.ts'],
+  },
+  {
     name: 'checkCommand',
     home: 'commands/doctor/checks/command.ts',
     importers: ['commands/doctor/checks/claude-plugin.ts', 'commands/doctor/doctor.ts'],
@@ -202,9 +207,8 @@ const textOf = (path: string): string => {
 }
 
 describe('only the release tracker knows Jira', () => {
-  it('has one importer of the Jira adapter, and delivery until it moves', () => {
+  it('has one importer of the Jira adapter', () => {
     expect(importersOfPath(JIRA_PATH, 'integrations/jira/', files)).toEqual([
-      'commands/gh-release-deliver/gh-release-deliver.ts',
       'integrations/release-tracker/jira-release-tracker.ts',
     ])
   })

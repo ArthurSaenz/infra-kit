@@ -1,6 +1,11 @@
-import { $ } from 'zx'
-
-import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/integrations/git'
+import {
+  fastForwardCheckedOut,
+  fastForwardElsewhere,
+  fetchOriginBranches,
+  hasAncestorCommit,
+  readCheckedOutBranch,
+  revParseVerify,
+} from 'src/integrations/git'
 import { formatZxError } from 'src/lib/errors/format-zx-error'
 import { logger } from 'src/lib/logger'
 
@@ -17,36 +22,27 @@ const skipped = (branch: string, reason: string, warning: string, error?: unknow
   return { branch, result: 'skipped', reason }
 }
 
-/** `null` on a detached HEAD, so no branch name can match it. */
-const checkedOutBranch = async (cwd: string): Promise<string | null> => {
-  const result = await $({ cwd, quiet: true, nothrow: true })`git symbolic-ref --quiet --short HEAD`
-
-  return result.exitCode === 0 ? result.stdout.trim() : null
-}
-
 /** A merge, not a ref update: the branch is checked out here, so its working tree must move with it. */
-const fastForwardCheckedOut = async (cwd: string, branch: string): Promise<LocalRefreshOutcome> => {
-  const upstream = `origin/${branch}`
-  const result = await $({ cwd, quiet: true, nothrow: true })`git merge --ff-only -q ${upstream}`
+const updateCheckedOut = async (cwd: string, branch: string): Promise<LocalRefreshOutcome> => {
+  const refusal = await fastForwardCheckedOut(cwd, branch)
 
-  if (result.exitCode === 0) return { branch, result: 'updated' }
+  if (refusal === null) return { branch, result: 'updated' }
 
   return skipped(
     branch,
     'fast-forward of the checked-out branch failed',
     `Local '${branch}' was not updated: git could not fast-forward it here (local changes in the way?). Run 'git pull --ff-only' on '${branch}' when ready.`,
-    result,
+    refusal.error,
   )
 }
 
 /** Git itself refuses a non-fast-forward and a branch checked out in another worktree. */
-const fastForwardElsewhere = async (cwd: string, branch: string): Promise<LocalRefreshOutcome> => {
-  const refspec = `${branch}:${branch}`
-  const result = await $({ cwd, quiet: true, nothrow: true })`git fetch -q origin ${refspec}`
+const updateElsewhere = async (cwd: string, branch: string): Promise<LocalRefreshOutcome> => {
+  const refusal = await fastForwardElsewhere(cwd, branch)
 
-  if (result.exitCode === 0) return { branch, result: 'updated' }
+  if (refusal === null) return { branch, result: 'updated' }
 
-  const worktree = /checked out at '([^']+)'/.exec(result.stderr)?.[1]
+  const worktree = /checked out at '([^']+)'/.exec(refusal.stderr)?.[1]
 
   if (worktree) {
     return skipped(
@@ -60,7 +56,7 @@ const fastForwardElsewhere = async (cwd: string, branch: string): Promise<LocalR
     branch,
     'git refused to fast-forward it',
     `Local '${branch}' was not updated: git refused to fast-forward it. Run 'git pull --ff-only' on '${branch}' when ready.`,
-    result,
+    refusal.error,
   )
 }
 
@@ -91,9 +87,7 @@ const refreshBranch = async (cwd: string, branch: string): Promise<LocalRefreshO
     )
   }
 
-  return (await checkedOutBranch(cwd)) === branch
-    ? fastForwardCheckedOut(cwd, branch)
-    : fastForwardElsewhere(cwd, branch)
+  return (await readCheckedOutBranch(cwd)) === branch ? updateCheckedOut(cwd, branch) : updateElsewhere(cwd, branch)
 }
 
 const refreshOne = async (cwd: string, branch: string): Promise<LocalRefreshOutcome> => {

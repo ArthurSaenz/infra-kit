@@ -1,6 +1,4 @@
-import { $ } from 'zx'
-
-import { fetchPRMergeInfo, listDispatchRuns } from 'src/integrations/gh'
+import { dispatchWorkflow, fetchPRMergeInfo, listDispatchRuns } from 'src/integrations/gh'
 import type { WorkflowRun } from 'src/integrations/gh'
 import { fetchOriginBranches, hasAncestorCommit, revParseVerify } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
@@ -153,7 +151,13 @@ export const dispatchProdDeployOnce = async ({
   if (prior) return reusePriorRun(prior, resumeCommand)
 
   try {
-    await $({ cwd, quiet: false })`gh workflow run ${DEPLOY_WORKFLOW} --ref main -f environment=prod`
+    await dispatchWorkflow({
+      workflow: DEPLOY_WORKFLOW,
+      ref: 'main',
+      inputs: [['environment', 'prod']],
+      cwd,
+      quiet: false,
+    })
   } catch (error: unknown) {
     throw new OperationError(error, {
       operation: 'dispatch deploy-all workflow on main',

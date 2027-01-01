@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   JiraApiError,
   createJiraVersion,
+  deliverJiraRelease,
   findVersionById,
   findVersionByName,
   getMyJiraPermissions,
@@ -21,6 +22,7 @@ vi.mock('src/integrations/jira', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import('src/integrations/jira')>()),
     createJiraVersion: vi.fn(),
+    deliverJiraRelease: vi.fn(),
     findVersionById: vi.fn(),
     findVersionByName: vi.fn(),
     getMyJiraPermissions: vi.fn(),
@@ -139,6 +141,12 @@ describe('writing releases to Jira', () => {
 
     await expect(tracker.create({ name: 'v1.2.3', description: '' })).rejects.toThrow(/without a version/)
     await expect(tracker.update('42', {})).rejects.toThrow(/without a version/)
+  })
+
+  it('marks a release delivered by its name', async () => {
+    await tracker.markDelivered('v1.2.3')
+
+    expect(deliverJiraRelease).toHaveBeenCalledWith({ versionName: 'v1.2.3' }, config)
   })
 
   it('moves both kinds of link to the same version on removal', async () => {

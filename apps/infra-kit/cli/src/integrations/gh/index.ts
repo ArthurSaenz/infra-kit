@@ -30,5 +30,6 @@ export {
   fetchPRsByHeadAllStates,
 } from './pr-status'
 export type { PRMergeInfo, PRReviewState, PRStatus } from './pr-status'
+export { createRcPR, findMergedRcPR, findOpenRcPR, retitlePR, squashMergePR } from './rc-pr'
 export { dispatchWorkflow, listDispatchRuns, listRunningDeployEnvs } from './workflow-runs'
 export type { WorkflowRun } from './workflow-runs'

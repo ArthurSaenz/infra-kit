@@ -58,11 +58,4 @@ export const LOCAL_PROCESS_FILES = {
 }
 
 /** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
-export const PENDING_ADAPTER_FILES = [
-  'src/commands/gh-release-deliver/gh-release-deliver.ts',
-  'src/commands/gh-release-deliver/local-drift.ts',
-  'src/commands/gh-release-deliver/merge-preflight.ts',
-  'src/commands/gh-release-deliver/prod-deploy-once.ts',
-  'src/commands/gh-release-deliver/refresh-local-branches.ts',
-  'src/commands/gh-release-deliver/sync-main-into-dev.ts',
-]
+export const PENDING_ADAPTER_FILES = []

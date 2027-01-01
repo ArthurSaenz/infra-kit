@@ -1,6 +1,7 @@
 import {
   buildJiraVersionUrl,
   createJiraVersion,
+  deliverJiraRelease,
   findVersionById,
   findVersionByName,
   getMyJiraPermissions,
@@ -88,6 +89,10 @@ export const createJiraReleaseTracker = (config: JiraConfig): ReleaseTracker => 
       if (!version) throw new Error(`Jira answered the update of version ${id} without a version`)
 
       return toRelease(version)
+    },
+
+    markDelivered: async (name) => {
+      await deliverJiraRelease({ versionName: name }, config)
     },
 
     countLinkedIssues: async (id) => {

@@ -1,6 +1,4 @@
-import { $ } from 'zx'
-
-import { revParseVerify } from 'src/integrations/git'
+import { readDivergence, revParseVerify } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 
 export const formatLocalDrift = (branch: string, ahead: number, behind: number): string | null => {
@@ -12,12 +10,7 @@ export const formatLocalDrift = (branch: string, ahead: number, behind: number):
 const readDrift = async (cwd: string, branch: string): Promise<{ ahead: number; behind: number } | null> => {
   if ((await revParseVerify(cwd, `refs/heads/${branch}`)) === null) return null
 
-  const range = `origin/${branch}...${branch}`
-  const result = await $({ cwd, quiet: true })`git rev-list --left-right --count ${range}`
-  // Left side is `origin/<b>`, so git prints behind first, ahead second.
-  const [behind, ahead] = result.stdout.trim().split(/\s+/).map(Number)
-
-  return { ahead: ahead ?? 0, behind: behind ?? 0 }
+  return readDivergence(cwd, branch)
 }
 
 /**
