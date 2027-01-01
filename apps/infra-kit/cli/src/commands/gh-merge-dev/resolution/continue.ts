@@ -106,21 +106,12 @@ const commitApproved = async (
   cwd: string,
   row: ContinuePlanRow,
   record: ResolutionRecord,
-  approvedTree: string | undefined,
+  approvedTree: string,
 ): Promise<{ sha: string } | ResolutionResultEntry> => {
   const wt = record.worktreePath
 
   const fail = (status: ResolutionResultStatus, reason: string, extra: Partial<ResolutionResultEntry> = {}) => {
     return { branch: row.branch, status, conflictPaths: row.conflictPaths, pushed: false, reason, ...extra }
-  }
-
-  // The approval is the tree named in the confirming argv (`--tree`), never state a later preview
-  // could have overwritten.
-  if (!approvedTree) {
-    return fail(
-      'tree-changed',
-      `not approved: the preview this --yes came from had no ready tree for ${row.branch} — preview again`,
-    )
   }
 
   if (row.treeSha !== approvedTree) {
@@ -285,7 +276,17 @@ export const continueResolutions = async (args: {
     return { ...idleOutcome(), declined: true }
   }
 
-  return executeContinue(cwd, records, verify, approved)
+  const readyRecords = records.filter((record) => {
+    return approved.has(record.branch)
+  })
+
+  const outcome = await executeContinue(cwd, readyRecords, verify, approved)
+
+  const blocked = rows.filter((row) => {
+    return row.blocked
+  })
+
+  return { ...outcome, results: [...outcome.results, ...blocked.map(blockedResult)] }
 }
 
 /** `branch=tree[,branch=tree…]`, one or many — the `--tree` value a preview's `rerun` carries. */
@@ -317,26 +318,35 @@ export const parseTrees = (specs: string | string[] | undefined): Map<string, st
   return trees
 }
 
-/** The preview's own argv with the approved trees bound into it, so `--yes` can commit nothing else. */
+/** What selects branches or trees in a `--continue` argv; the ones here take a value. */
+const SELECTION_OPTIONS = ['--tree', '--versions', '-v']
+const SELECTION_FLAGS = new Set(['--all', '-a', '--yes', '-y'])
+
+/**
+ * The preview's own argv narrowed to the ready branches, with the approved trees bound into it, so
+ * `--yes` can commit nothing else — and does not verify a blocked branch a second time.
+ */
 const rerunWithTrees = (trees: Map<string, string>): string[] => {
   const args: string[] = []
   let skipValue = false
 
   for (const token of rerunArgv()) {
-    if (skipValue) {
-      skipValue = false
-    } else if (token === '--tree') {
-      skipValue = true
-    } else if (token !== '--yes' && token !== '-y' && !token.startsWith('--tree=')) {
-      args.push(token)
-    }
+    const isSelection =
+      SELECTION_FLAGS.has(token) ||
+      SELECTION_OPTIONS.some((option) => {
+        return token === option || token.startsWith(option.startsWith('--') ? `${option}=` : option)
+      })
+
+    if (!skipValue && !isSelection) args.push(token)
+
+    skipValue = !skipValue && SELECTION_OPTIONS.includes(token)
   }
 
   const treeSpecs = [...trees].map(([branch, tree]) => {
     return `${branch}=${tree}`
   })
 
-  return [...args, '--tree', treeSpecs.join(','), '--yes']
+  return [...args, '--versions', [...trees.keys()].join(','), '--tree', treeSpecs.join(','), '--yes']
 }
 
 /** Steps 10–11 for one branch: the pushable commit, or the branch's terminal result. */
@@ -346,6 +356,18 @@ const commitAndReclassify = async (
   verify: string | undefined,
   approvedTree: string | undefined,
 ): Promise<{ sha: string } | ResolutionResultEntry> => {
+  // The approval is the tree named in the confirming argv (`--tree`), never state a later preview
+  // could have overwritten. Checked before any work: a verify of this branch could push nothing.
+  if (!approvedTree) {
+    return {
+      branch: record.branch,
+      status: 'tree-changed',
+      conflictPaths: record.conflictPaths,
+      pushed: false,
+      reason: `not approved: the preview this --yes came from had no ready tree for ${record.branch} — preview again`,
+    }
+  }
+
   const row = await prepareBranch(cwd, record, verify)
 
   if (row.blocked) return blockedResult(row)

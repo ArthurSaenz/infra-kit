@@ -8,8 +8,10 @@ import { $ } from 'zx'
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import { getMainRepoRoot } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
+import { confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
+import { setParsedArgv } from 'src/lib/parsed-argv'
 
 import { ghMergeDev } from '../gh-merge-dev'
 import { commitMerge, handOffBranches } from '../resolution'
@@ -42,6 +44,12 @@ vi.mock('src/integrations/git', async (importOriginal) => {
   const actual = await importOriginal<typeof import('src/integrations/git')>()
 
   return { ...actual, getMainRepoRoot: vi.fn() }
+})
+
+vi.mock('src/lib/command-echo', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/lib/command-echo')>()
+
+  return { ...actual, confirmOrExit: vi.fn(actual.confirmOrExit) }
 })
 
 vi.mock('src/lib/logger', () => {
@@ -518,7 +526,8 @@ describe('--continue (AC 3–13)', () => {
       expect(row.blocked).toMatchObject({ code: 'out-of-scope-edit' })
       expect(row.blocked.paths).toContain(offender)
 
-      const result = await confirmContinue('1.0.0')
+      // A tree is named, so the run reaches the scope check instead of stopping at the missing approval.
+      const result = await confirmContinue('1.0.0', { tree: `release/v1.0.0=${'a'.repeat(40)}` })
 
       expect(result.results).toMatchObject([
         { status: 'blocked', pushed: false, blocked: { code: 'out-of-scope-edit' } },
@@ -1007,35 +1016,123 @@ describe('--continue (AC 3–13)', () => {
     expect(await originSha(repo, 'release/v1.0.0')).toBe(mergeSha)
   })
 
-  it('pushes only the ready branch when another is blocked (AC 12)', async () => {
-    const { repo } = await codeConflictFixture()
+  describe('a ready branch beside a blocked one (AC 12)', () => {
+    /** v1.0.0 resolved, v1.1.0 untouched; `verify` counts its own runs in a file outside both worktrees. */
+    const halfResolved = async () => {
+      const { repo, root } = await codeConflictFixture()
+      const calls = path.join(root, 'verify-calls')
 
-    await handOff()
-    await resolve(repo, 'release/v1.0.0')
+      await handOff()
+      await resolve(repo, 'release/v1.0.0')
 
-    const before = await originSha(repo, 'release/v1.1.0')
-    const { status, plan } = await preview(undefined, { all: true })
+      const verifyCalls = async (): Promise<number> => {
+        return (await fs.readFile(calls, 'utf8')).trim().split('\n').length
+      }
 
-    expect(status).toBe('confirmation_required')
+      return { repo, verify: `echo run >> ${calls}`, verifyCalls, before: await originSha(repo, 'release/v1.1.0') }
+    }
 
-    expect(
-      plan.branches.map((row) => {
-        return [row.branch, (row.blocked as { code?: string } | undefined)?.code]
-      }),
-    ).toEqual([
-      ['release/v1.0.0', undefined],
-      ['release/v1.1.0', 'markers-remaining'],
-    ])
+    afterEach(() => {
+      setParsedArgv([])
+    })
 
-    const result = await confirmContinue(undefined, { all: true })
+    it('the rerun names only the ready branch, and verify does not run again for either', async () => {
+      const { repo, verify, verifyCalls, before } = await halfResolved()
 
-    expect(result.results).toMatchObject([
-      { branch: 'release/v1.0.0', status: 'merged', pushed: true },
-      { branch: 'release/v1.1.0', status: 'blocked', pushed: false },
-    ])
+      setParsedArgv(['node', 'infra-kit', 'release', 'merge-dev', '--continue', '--all', '--verify', verify, '--json'])
 
-    expect(result.failedMerges).toBe(1)
-    expect(await originSha(repo, 'release/v1.1.0')).toBe(before)
+      const { status, plan, rerun = [] } = await preview(undefined, { all: true, verify })
+
+      expect(status).toBe('confirmation_required')
+
+      expect(
+        plan.branches.map((row) => {
+          return [row.branch, (row.blocked as { code?: string } | undefined)?.code]
+        }),
+      ).toEqual([
+        ['release/v1.0.0', undefined],
+        ['release/v1.1.0', 'markers-remaining'],
+      ])
+
+      expect(rerun.slice(0, 5)).toEqual(['release', 'merge-dev', '--continue', '--verify', verify])
+      expect(rerun).not.toContain('--all')
+      expect(rerun[rerun.indexOf('--versions') + 1]).toBe('release/v1.0.0')
+
+      const callsAfterPreview = await verifyCalls()
+      const result = await confirmContinue(rerun[rerun.indexOf('--versions') + 1], { verify })
+
+      expect(result.results).toMatchObject([{ branch: 'release/v1.0.0', status: 'merged', pushed: true }])
+      expect(result.failedMerges).toBe(0)
+      expect(await verifyCalls()).toBe(callsAfterPreview)
+      expect(await originSha(repo, 'release/v1.1.0')).toBe(before)
+    })
+
+    it.each([
+      ['--versions', ['--versions', '1.0.0,1.1.0']],
+      ['--versions=', ['--versions=1.0.0,1.1.0']],
+      ['-v', ['-v', '1.0.0,1.1.0']],
+      ['-a', ['-a']],
+    ])('the rerun replaces the selection given as %s', async (_form, selection) => {
+      await halfResolved()
+      setParsedArgv(['node', 'infra-kit', 'release', 'merge-dev', '--continue', ...selection])
+
+      const { rerun } = await preview('1.0.0,1.1.0')
+
+      expect(rerun).toEqual([
+        'release',
+        'merge-dev',
+        '--continue',
+        '--versions',
+        'release/v1.0.0',
+        '--tree',
+        approvedTree,
+        '--yes',
+      ])
+    })
+
+    it('a --yes does not prepare a branch that has no approved tree', async () => {
+      const { repo, verify, verifyCalls } = await halfResolved()
+
+      await preview('1.0.0', { verify })
+      await resolve(repo, 'release/v1.1.0')
+
+      const callsAfterPreview = await verifyCalls()
+      const result = await confirmContinue(undefined, { all: true, verify })
+
+      expect(result.results).toMatchObject([
+        { branch: 'release/v1.0.0', status: 'merged', pushed: true },
+        { branch: 'release/v1.1.0', status: 'tree-changed', pushed: false },
+      ])
+
+      expect(result.results[1]?.reason).toMatch(/^not approved: .*release\/v1\.1\.0/)
+      expect(await verifyCalls()).toBe(callsAfterPreview)
+
+      expect(await git(worktreeOf(repo, 'release/v1.1.0'), 'diff', '--name-only', '--diff-filter=U')).toBe(
+        'conflict.txt',
+      )
+    })
+
+    it('a human run commits the ready branch and still reports the blocked one, verified once', async () => {
+      const { repo, verify, verifyCalls, before } = await halfResolved()
+
+      vi.mocked(confirmOrExit).mockResolvedValueOnce(undefined)
+
+      const { structuredContent: result } = await ghMergeDev({
+        continue: true,
+        all: true,
+        verify,
+        confirmedCommand: false,
+      })
+
+      expect(result.results).toMatchObject([
+        { branch: 'release/v1.0.0', status: 'merged', pushed: true },
+        { branch: 'release/v1.1.0', status: 'blocked', blocked: { code: 'markers-remaining' }, pushed: false },
+      ])
+
+      expect(result.failedMerges).toBe(1)
+      expect(await verifyCalls()).toBe(1)
+      expect(await originSha(repo, 'release/v1.1.0')).toBe(before)
+    })
   })
 })
 
