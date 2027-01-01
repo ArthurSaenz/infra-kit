@@ -10,17 +10,12 @@
  * Everything here is imported statically (see `run-update-check.ts`): on the `installed` path this runs
  * AFTER `npm install -g` has replaced `dist/`, where a lazy `import()` of a chunk is unsafe.
  */
-import { spawnSync } from 'node:child_process'
+import type { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import process from 'node:process'
 
-import {
-  CLAUDE_BIN,
-  CLAUDE_VERSION_ARGV,
-  PLUGIN_UPDATE_ARGV,
-  defaultClaudeRunner,
-} from 'src/lib/plugin-pointer/claude-cli'
-import type { ClaudeRunner } from 'src/lib/plugin-pointer/claude-cli'
+import { probeClaude, updatePluginSilently } from 'src/integrations/claude'
+import type { ClaudeRunner } from 'src/integrations/claude'
 import { listProjectPluginInstallations } from 'src/lib/plugin-pointer/install-state'
 import type { PluginInstallation } from 'src/lib/plugin-pointer/install-state'
 import { withoutPackageManagerEnv } from 'src/lib/pm-env'
@@ -53,7 +48,7 @@ export interface UpdatePluginDeps {
 type RecordResult = 'ok' | 'skipped' | 'failed'
 
 interface UpdateContext {
-  spawn: typeof spawnSync
+  spawn: typeof spawnSync | undefined
   env: NodeJS.ProcessEnv
   clock: () => number
   deadlineMs: number
@@ -73,16 +68,12 @@ const pluginUpdateEnv = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => {
   return child
 }
 
-const hasEnoentCode = (error: Error): boolean => {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT'
-}
-
 /**
  * One recorded project. `cwd` is the whole mechanism: `claude` resolves WHICH project-scope record an
  * update touches from the cwd, and from a non-project directory it silently picks some other record.
  *
  * A path that no longer exists is skipped, never a failure — `installed_plugins.json` is append-only,
- * so records for deleted checkouts outlive the checkouts. `ENOENT` from the spawn is the same case
+ * so records for deleted checkouts outlive the checkouts. `missing` from the update is the same case
  * caught a moment later (the directory vanished between the check and the spawn).
  */
 const updateRecordedProject = (record: PluginInstallation, ctx: UpdateContext): RecordResult => {
@@ -94,37 +85,31 @@ const updateRecordedProject = (record: PluginInstallation, ctx: UpdateContext): 
 
   if (remainingMs <= 0) return 'failed'
 
-  const result = ctx.spawn(CLAUDE_BIN, [...PLUGIN_UPDATE_ARGV], {
-    cwd: projectPath,
-    // Silent, like the CLI install: this is a detached worker with nowhere to write.
-    stdio: 'ignore',
-    shell: process.platform === 'win32',
+  const result = updatePluginSilently({
+    projectRoot: projectPath,
     env: ctx.env,
-    timeout: Math.min(PLUGIN_UPDATE_RUN_TIMEOUT_MS, remainingMs),
-    windowsHide: true,
+    timeoutMs: Math.min(PLUGIN_UPDATE_RUN_TIMEOUT_MS, remainingMs),
+    spawn: ctx.spawn,
   })
 
-  if (result.error) return hasEnoentCode(result.error) ? 'skipped' : 'failed'
-
-  return result.signal === null && result.status === 0 ? 'ok' : 'failed'
+  return result === 'missing' ? 'skipped' : result
 }
 
 const updatePluginUnguarded = (deps: UpdatePluginDeps): PluginUpdateOutcome => {
   const clock = deps.clock ?? Date.now
   // The probe's own timeout (`CLAUDE_TIMEOUT_MS`) is inside this budget, not in addition to it.
   const deadlineMs = clock() + PLUGIN_UPDATE_BUDGET_MS
-  const runClaude = deps.runClaude ?? defaultClaudeRunner
 
   // The only gate besides the lock. `canSelfSpawn` is a question about where npm put the CLI and says
   // nothing about `claude`; a Homebrew-owned CLI still gets its plugin updated.
-  if (!runClaude({ args: CLAUDE_VERSION_ARGV }).ok) return 'claude-missing'
+  if (!probeClaude(deps.runClaude)) return 'claude-missing'
 
   const records = (deps.listPluginInstallations ?? listProjectPluginInstallations)()
 
   if (records.length === 0) return 'skipped'
 
   const ctx: UpdateContext = {
-    spawn: deps.spawnPluginUpdate ?? spawnSync,
+    spawn: deps.spawnPluginUpdate,
     env: pluginUpdateEnv(deps.env ?? process.env),
     clock,
     deadlineMs,

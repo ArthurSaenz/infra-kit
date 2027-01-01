@@ -1,0 +1,1 @@
+export { fetchLatestVersion } from './registry'

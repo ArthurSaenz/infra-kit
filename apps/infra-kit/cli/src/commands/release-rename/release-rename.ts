@@ -1,11 +1,11 @@
 import input from '@inquirer/input'
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { createReleaseRenameFormProvider } from 'src/commands/release-rename/release-rename-form'
 import { fetchPRMetadata, fetchPRReviewState, getReleasePRsWithInfo } from 'src/integrations/gh'
 import type { PRMetadata, PRReviewState } from 'src/integrations/gh'
 import { getProjectRoot } from 'src/integrations/git'
+import { installWorkspace } from 'src/integrations/pnpm'
 import { getReleaseTracker } from 'src/integrations/release-tracker'
 import type { ReleaseTracker } from 'src/integrations/release-tracker'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
@@ -252,7 +252,7 @@ type InstallOutcome = 'ok' | 'failed' | 'not-run'
 
 const installDependencies = async (worktreePath: string): Promise<InstallOutcome> => {
   try {
-    await $({ cwd: worktreePath })`pnpm install`
+    await installWorkspace(worktreePath)
     logger.info(`📦 install: ok (pnpm install in ${worktreePath})`)
 
     return 'ok'

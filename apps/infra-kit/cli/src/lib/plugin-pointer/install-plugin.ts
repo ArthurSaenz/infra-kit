@@ -1,15 +1,15 @@
+import {
+  CLAUDE_COMMAND_TEXT,
+  addMarketplace,
+  installPlugin,
+  probeClaude,
+  updateMarketplace,
+  updatePlugin,
+} from 'src/integrations/claude'
+import type { ClaudeRunner } from 'src/integrations/claude'
 import { logger } from 'src/lib/logger'
 
-import {
-  CLAUDE_BIN,
-  CLAUDE_VERSION_ARGV,
-  MARKETPLACE_UPDATE_ARGV,
-  PLUGIN_UPDATE_ARGV,
-  defaultClaudeRunner,
-} from './claude-cli'
-import type { ClaudeRunner } from './claude-cli'
 import { hasMarketplaceRegistration, resolvePluginInstall } from './install-state'
-import { MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 
 /**
  * @fileoverview
@@ -36,12 +36,6 @@ import { MARKETPLACE_REPO, PLUGIN_KEY } from './names'
  * success and the record still does not appear, that is `unverified` — a soft failure, reported as
  * one — precisely because the only honest source for "is it installed" is the file Claude Code owns.
  */
-
-/** `claude plugin marketplace add ArthurSaenz/infra-kit`, as argv. */
-export const MARKETPLACE_ADD_ARGV: readonly string[] = ['plugin', 'marketplace', 'add', MARKETPLACE_REPO]
-
-/** `claude plugin install infra-kit@infra-kit --scope project`, as argv. Never the `user` scope. */
-export const PLUGIN_INSTALL_ARGV: readonly string[] = ['plugin', 'install', PLUGIN_KEY, '--scope', 'project']
 
 /**
  * What `installPluginForProject` did. Every branch is a REPORTED outcome; none of them throws.
@@ -96,12 +90,15 @@ const firstLine = (text: string | undefined): string => {
  * Returns the failure to report, or `null` when the marketplace is usable — including the common case
  * where it was already registered and nothing ran.
  */
-const ensureMarketplace = (run: ClaudeRunner, home?: string): { step: 'marketplace'; error: string } | null => {
+const ensureMarketplace = (
+  run: ClaudeRunner | undefined,
+  home?: string,
+): { step: 'marketplace'; error: string } | null => {
   if (hasMarketplaceRegistration(home)) return null
 
-  logger.debug({ msg: `Running: ${CLAUDE_BIN} ${MARKETPLACE_ADD_ARGV.join(' ')}` })
+  logger.debug({ msg: `Running: ${CLAUDE_COMMAND_TEXT.addMarketplace}` })
 
-  const result = run({ args: MARKETPLACE_ADD_ARGV })
+  const result = addMarketplace(run)
 
   return result.ok ? null : { step: 'marketplace', error: firstLine(result.output) }
 }
@@ -110,16 +107,16 @@ const ensureMarketplace = (run: ClaudeRunner, home?: string): { step: 'marketpla
  * Advance an installed plugin to what the marketplace serves. `cwd` is the project root because the
  * cwd — not a flag — is what decides which project-scope record the command updates.
  */
-const updateInstalledPlugin = (run: ClaudeRunner, projectRoot: string): PluginInstallOutcome => {
-  logger.debug({ msg: `Running: ${CLAUDE_BIN} ${MARKETPLACE_UPDATE_ARGV.join(' ')}` })
+const updateInstalledPlugin = (run: ClaudeRunner | undefined, projectRoot: string): PluginInstallOutcome => {
+  logger.debug({ msg: `Running: ${CLAUDE_COMMAND_TEXT.updateMarketplace}` })
 
-  const refreshed = run({ args: MARKETPLACE_UPDATE_ARGV })
+  const refreshed = updateMarketplace(run)
 
   if (!refreshed.ok) return { status: 'update-failed', error: firstLine(refreshed.output) }
 
-  logger.debug({ msg: `Running: ${CLAUDE_BIN} ${PLUGIN_UPDATE_ARGV.join(' ')}` })
+  logger.debug({ msg: `Running: ${CLAUDE_COMMAND_TEXT.updatePlugin}` })
 
-  const updated = run({ args: PLUGIN_UPDATE_ARGV, cwd: projectRoot })
+  const updated = updatePlugin(projectRoot, run)
 
   return updated.ok ? { status: 'updated' } : { status: 'update-failed', error: firstLine(updated.output) }
 }
@@ -142,10 +139,9 @@ const updateInstalledPlugin = (run: ClaudeRunner, projectRoot: string): PluginIn
  * // second run: { status: 'updated' }  — only `claude plugin update` ran
  */
 export const installPluginForProject = (options: InstallPluginOptions): PluginInstallOutcome => {
-  const { projectRoot, home } = options
-  const run = options.run ?? defaultClaudeRunner
+  const { projectRoot, home, run } = options
 
-  if (!run({ args: CLAUDE_VERSION_ARGV }).ok) return { status: 'claude-missing' }
+  if (!probeClaude(run)) return { status: 'claude-missing' }
 
   // The update, not the install, is what can run the plugin ahead of the CLI: a plugin whose skills
   // cite tool names a stale CLI's server does not serve. Withheld here, the plugin follows on the
@@ -160,9 +156,9 @@ export const installPluginForProject = (options: InstallPluginOptions): PluginIn
 
   if (marketplaceFailure !== null) return { status: 'failed', ...marketplaceFailure }
 
-  logger.debug({ msg: `Running: ${CLAUDE_BIN} ${PLUGIN_INSTALL_ARGV.join(' ')}` })
+  logger.debug({ msg: `Running: ${CLAUDE_COMMAND_TEXT.installPlugin}` })
 
-  const installed = run({ args: PLUGIN_INSTALL_ARGV, cwd: projectRoot })
+  const installed = installPlugin(projectRoot, run)
 
   if (!installed.ok) return { status: 'failed', step: 'install', error: firstLine(installed.output) }
 

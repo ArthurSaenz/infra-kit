@@ -1,10 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from 'src/integrations/claude'
 import { atomicWriteFileSync } from 'src/lib/constants'
 import { logger } from 'src/lib/logger'
-
-import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 
 /**
  * @fileoverview

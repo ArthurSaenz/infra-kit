@@ -50,10 +50,11 @@ export const LOCAL_PROCESS_FILES = {
   // The adapter of the deploy toolchain; consumer repos pass it their own argv by contract.
   'src/lib/deploy-toolkit/deploy-toolkit.ts': 'node:child_process',
 
-  // The user's editor, `ps`, and Playwright.
+  // The user's editor, `ps`, Playwright, and the repo's own deploy scripts.
   'src/commands/config/config.ts': '$',
   'src/commands/doctor/prune-routes.ts': 'node:child_process',
   'src/commands/e2e/playwright-browsers.ts': 'node:child_process',
+  'src/commands/local-deploy/local-deploy.ts': 'node:child_process',
 }
 
 /** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
@@ -71,12 +72,6 @@ export const PENDING_ADAPTER_FILES = [
   'src/commands/gh-release-deliver/prod-deploy-once.ts',
   'src/commands/gh-release-deliver/refresh-local-branches.ts',
   'src/commands/gh-release-deliver/sync-main-into-dev.ts',
-  'src/commands/local-deploy/local-deploy.ts',
-  'src/commands/local-deploy/preflight.ts',
-  'src/commands/release-rename/release-rename.ts',
   'src/commands/release-rename/rename-preflight.ts',
-  'src/commands/worktrees-add/worktrees-add.ts',
   'src/lib/merge-dev-records/merge-dev-records.ts',
-  'src/lib/plugin-pointer/claude-cli.ts',
-  'src/lib/update-check/update-plugin.ts',
 ]

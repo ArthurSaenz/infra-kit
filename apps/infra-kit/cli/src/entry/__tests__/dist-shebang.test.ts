@@ -181,7 +181,7 @@ describe('update-check worker isolation', () => {
   /**
    * The plugin step (`update-plugin.ts`) reaches into `src/lib/plugin-pointer`, whose pointer and
    * installer modules construct pino at import time. The worker must take only the lean modules
-   * (`names.ts`, `claude-cli.ts`, `install-state.ts`): a detached child with an ignored stderr has no
+   * (`integrations/claude`, `install-state.ts`): a detached child with an ignored stderr has no
    * use for a logger, and the plan for that step says it adds no heavy import to the worker.
    */
   it('keeps the logger (pino) out of dist/update-check.js and the chunks it reaches', () => {
@@ -220,7 +220,7 @@ describe('update-check worker isolation', () => {
         Object.keys(outputs[key]!.inputs).filter((input) => {
           return input.startsWith('src/lib/logger/')
         }),
-        `${key} was built from src/lib/logger — some plugin-pointer import pulled the pino singleton into the worker`,
+        `${key} was built from src/lib/logger — some plugin-pointer or claude import pulled the pino singleton into the worker`,
       ).toEqual([])
     }
   })

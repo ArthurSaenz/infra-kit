@@ -1,0 +1,1 @@
+export { installWorkspace } from './install'

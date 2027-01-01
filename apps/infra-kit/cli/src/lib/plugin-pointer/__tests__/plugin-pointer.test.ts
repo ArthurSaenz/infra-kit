@@ -3,7 +3,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MARKETPLACE_NAME, PLUGIN_KEY } from '../names'
+import { MARKETPLACE_NAME, PLUGIN_KEY } from 'src/integrations/claude'
+
 import { MERGE_DEV_ALLOW_RULES, ensurePluginPointer } from '../plugin-pointer'
 
 /**

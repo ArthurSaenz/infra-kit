@@ -1,5 +1,4 @@
-import { $ } from 'zx'
-
+import { readCallerAccount, readSsmParameter } from 'src/integrations/aws'
 import { PROD_ENV } from 'src/lib/doppler-token-config'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { assertDeployable } from 'src/lib/workflow-envs'
@@ -27,17 +26,11 @@ export interface AccountIdentity {
  * as "probably fine" would inverts the check's purpose.
  */
 export const resolveAccountIdentity = async (project: string): Promise<AccountIdentity> => {
-  const previousQuiet = $.quiet
-
-  $.quiet = true
-
   try {
-    const parameterName = `/${project}/environment`
+    const accountId = await readCallerAccount()
+    const stage = await readSsmParameter(`/${project}/environment`)
 
-    const identity = await $`aws sts get-caller-identity --query Account --output text`
-    const stage = await $`aws ssm get-parameter --name ${parameterName} --query Parameter.Value --output text`
-
-    return { accountId: identity.stdout.trim(), stage: stage.stdout.trim() }
+    return { accountId, stage }
   } catch (error: unknown) {
     throw new OperationError(error, {
       operation: 'resolve the AWS account for this deploy',
@@ -45,8 +38,6 @@ export const resolveAccountIdentity = async (project: string): Promise<AccountId
         `check that credentials are loaded and that \`/${project}/environment\` exists in the ` +
         `account they point at — run \`aws sts get-caller-identity\` to see which account that is`,
     })
-  } finally {
-    $.quiet = previousQuiet
   }
 }
 

@@ -1,12 +1,12 @@
 import path from 'node:path'
 import process from 'node:process'
 
+import { MARKETPLACE_NAME, PLUGIN_KEY } from 'src/integrations/claude'
+import { fetchLatestVersion } from 'src/integrations/npm-registry'
 import { fallbackUpdateCommand, formatUpdateCommand } from 'src/lib/install-manager'
 import {
   MARKETPLACE_ADD_COMMAND,
-  MARKETPLACE_NAME,
   PLUGIN_INSTALL_COMMAND,
-  PLUGIN_KEY,
   PLUGIN_UPDATE_COMMAND,
   ensurePluginPointer,
   inspectLegacyMcpRegistration,
@@ -16,7 +16,7 @@ import {
 import type { McpRegistration, PluginInstallOutcome, PluginPointerResult } from 'src/lib/plugin-pointer'
 import { MCP_FILE_NAME, SERVERS_KEY } from 'src/lib/plugin-pointer/mcp-registration'
 import { trackedWrites } from 'src/lib/tracked-writes'
-import { fetchLatestVersion, pluginStepWithheld, readUpdateCache } from 'src/lib/update-check'
+import { pluginStepWithheld, readUpdateCache } from 'src/lib/update-check'
 
 import packageJson from '../../../../../package.json' with { type: 'json' }
 import { withheldWriteEntry } from '../init-report'

@@ -3,9 +3,17 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { CLAUDE_VERSION_ARGV, MARKETPLACE_UPDATE_ARGV, PLUGIN_UPDATE_ARGV, defaultClaudeRunner } from '../claude-cli'
-import type { ClaudeCommand, ClaudeCommandResult, ClaudeRunner } from '../claude-cli'
-import { MARKETPLACE_ADD_ARGV, PLUGIN_INSTALL_ARGV, installPluginForProject } from '../install-plugin'
+import type { ClaudeCommand, ClaudeCommandResult, ClaudeRunner } from 'src/integrations/claude'
+import {
+  CLAUDE_VERSION_ARGV,
+  MARKETPLACE_ADD_ARGV,
+  MARKETPLACE_UPDATE_ARGV,
+  PLUGIN_INSTALL_ARGV,
+  PLUGIN_UPDATE_ARGV,
+  defaultClaudeRunner,
+} from 'src/integrations/claude/claude-cli'
+
+import { installPluginForProject } from '../install-plugin'
 
 /**
  * The install step, driven entirely through an injected runner.

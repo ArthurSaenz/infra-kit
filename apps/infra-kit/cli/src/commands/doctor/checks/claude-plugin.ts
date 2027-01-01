@@ -1,15 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from 'src/integrations/claude'
 import { checkClaudeInChrome } from 'src/lib/claude-chrome'
 import type { ChromeCheckDeps } from 'src/lib/claude-chrome'
 import { liesWithin, safeRealpath } from 'src/lib/install-manager'
 import { tildify } from 'src/lib/path-display'
 import {
-  MARKETPLACE_NAME,
-  MARKETPLACE_REPO,
   PLUGIN_INSTALL_COMMAND,
-  PLUGIN_KEY,
   PLUGIN_UPDATE_COMMAND,
   hasMarketplaceRegistration,
   listUninstalledEnabledPlugins,

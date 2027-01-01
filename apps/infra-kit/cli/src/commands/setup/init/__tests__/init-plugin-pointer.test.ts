@@ -4,20 +4,19 @@ import path from 'node:path'
 import process from 'node:process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ClaudeCommand, ClaudeRunner } from 'src/integrations/claude'
+import { MARKETPLACE_NAME, PLUGIN_KEY } from 'src/integrations/claude'
+import { PLUGIN_UPDATE_ARGV } from 'src/integrations/claude/claude-cli'
 import { getProjectRoot, getRepoName } from 'src/integrations/git'
+import { fetchLatestVersion } from 'src/integrations/npm-registry'
 import { resetInfraKitConfigCache } from 'src/lib/infra-kit-config'
 import { logger } from 'src/lib/logger'
 import {
   MARKETPLACE_ADD_COMMAND,
-  MARKETPLACE_NAME,
   PLUGIN_INSTALL_COMMAND,
-  PLUGIN_KEY,
-  PLUGIN_UPDATE_ARGV,
   PLUGIN_UPDATE_COMMAND,
   installPluginForProject,
 } from 'src/lib/plugin-pointer'
-import type { ClaudeCommand, ClaudeRunner } from 'src/lib/plugin-pointer'
-import { fetchLatestVersion } from 'src/lib/update-check'
 import type { UpdateCache } from 'src/lib/update-check'
 
 import packageJson from '../../../../../package.json' with { type: 'json' }
@@ -60,15 +59,12 @@ vi.mock('src/lib/logger', () => {
 })
 
 /**
- * The registry fetch behind the stale-CLI gate, and nothing else in `update-check`: the cache read
+ * The registry fetch behind the stale-CLI gate, and nothing else: the cache read
  * stays real (it targets the temp `$XDG_CACHE_HOME` below), so the gate's cache-present cases go
  * through the same file the update worker writes. Rejecting by default makes an unexpected fetch loud.
  */
-vi.mock('src/lib/update-check', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('src/lib/update-check')>()
-
+vi.mock('src/integrations/npm-registry', () => {
   return {
-    ...actual,
     fetchLatestVersion: vi.fn(async () => {
       throw new Error('fetchLatestVersion called without a stub')
     }),

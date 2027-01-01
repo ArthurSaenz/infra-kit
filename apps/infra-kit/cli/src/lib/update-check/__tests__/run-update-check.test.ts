@@ -5,7 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { describe, expect, it, vi } from 'vitest'
 
-import { PLUGIN_UPDATE_ARGV } from 'src/lib/plugin-pointer/claude-cli'
+import { PLUGIN_UPDATE_ARGV } from 'src/integrations/claude/claude-cli'
 import type { PluginInstallation } from 'src/lib/plugin-pointer/install-state'
 
 import { LOCK_STALE_MS } from '../lock'

@@ -1,0 +1,1 @@
+export { openInGithubDesktop } from './open'

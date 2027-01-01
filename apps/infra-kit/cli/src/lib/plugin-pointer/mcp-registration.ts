@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { MARKETPLACE_NAME } from './names'
+import { MARKETPLACE_NAME } from 'src/integrations/claude'
 
 /**
  * @fileoverview

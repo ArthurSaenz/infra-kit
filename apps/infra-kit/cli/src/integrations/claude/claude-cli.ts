@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process'
+import process from 'node:process'
 
-import { MARKETPLACE_NAME, PLUGIN_KEY } from './names'
+import { MARKETPLACE_NAME, MARKETPLACE_REPO, PLUGIN_KEY } from './names'
 
 /**
  * @fileoverview
  *
  * The `claude` binary as a dependency: the argv this CLI hands it and the one seam through which it is
- * spawned. Kept apart from `install-plugin.ts` (and its logger import) because the detached update
+ * spawned. It must not import the logger, because the detached update
  * worker runs `claude plugin update` too, and that worker must stay a bundle of `node:child_process`
  * plus the cache writer — nothing that constructs a logger at import time.
  */
@@ -40,6 +41,24 @@ export const PLUGIN_UPDATE_ARGV: readonly string[] = ['plugin', 'update', PLUGIN
  * compares against what `main` serves now and not against the marketplace clone of the last refresh.
  */
 export const MARKETPLACE_UPDATE_ARGV: readonly string[] = ['plugin', 'marketplace', 'update', MARKETPLACE_NAME]
+
+/** `claude plugin marketplace add ArthurSaenz/infra-kit`, as argv. */
+export const MARKETPLACE_ADD_ARGV: readonly string[] = ['plugin', 'marketplace', 'add', MARKETPLACE_REPO]
+
+/** `claude plugin install infra-kit@infra-kit --scope project`, as argv. Never the `user` scope. */
+export const PLUGIN_INSTALL_ARGV: readonly string[] = ['plugin', 'install', PLUGIN_KEY, '--scope', 'project']
+
+const commandText = (argv: readonly string[]): string => {
+  return [CLAUDE_BIN, ...argv].join(' ')
+}
+
+/** Each plugin command as one line, for a caller that logs what it is about to run. */
+export const CLAUDE_COMMAND_TEXT = {
+  addMarketplace: commandText(MARKETPLACE_ADD_ARGV),
+  updateMarketplace: commandText(MARKETPLACE_UPDATE_ARGV),
+  installPlugin: commandText(PLUGIN_INSTALL_ARGV),
+  updatePlugin: commandText(PLUGIN_UPDATE_ARGV),
+} as const
 
 /** One `claude` invocation. `cwd` matters: `--scope project` records the directory it ran in. */
 export interface ClaudeCommand {
@@ -82,4 +101,56 @@ export const defaultClaudeRunner: ClaudeRunner = (command) => {
   const output = `${result.stderr ?? ''}\n${result.stdout ?? ''}`.trim()
 
   return { ok: result.status === 0, output }
+}
+
+/** Whether `claude` is on PATH and answers. */
+export const probeClaude = (run: ClaudeRunner = defaultClaudeRunner): boolean => {
+  return run({ args: CLAUDE_VERSION_ARGV }).ok
+}
+
+export const addMarketplace = (run: ClaudeRunner = defaultClaudeRunner): ClaudeCommandResult => {
+  return run({ args: MARKETPLACE_ADD_ARGV })
+}
+
+export const updateMarketplace = (run: ClaudeRunner = defaultClaudeRunner): ClaudeCommandResult => {
+  return run({ args: MARKETPLACE_UPDATE_ARGV })
+}
+
+/** Installs the plugin for the project at `projectRoot`. */
+export const installPlugin = (projectRoot: string, run: ClaudeRunner = defaultClaudeRunner): ClaudeCommandResult => {
+  return run({ args: PLUGIN_INSTALL_ARGV, cwd: projectRoot })
+}
+
+/** Updates the plugin recorded for the project at `projectRoot`. */
+export const updatePlugin = (projectRoot: string, run: ClaudeRunner = defaultClaudeRunner): ClaudeCommandResult => {
+  return run({ args: PLUGIN_UPDATE_ARGV, cwd: projectRoot })
+}
+
+interface UpdatePluginSilentlyOptions {
+  projectRoot: string
+  env: NodeJS.ProcessEnv
+  timeoutMs: number
+  /** Injected by tests. */
+  spawn?: typeof spawnSync
+}
+
+/**
+ * The same update for a detached worker, which has nowhere to write and its own deadline. `missing` means
+ * the binary or the directory is gone.
+ */
+export const updatePluginSilently = (options: UpdatePluginSilentlyOptions): 'ok' | 'missing' | 'failed' => {
+  const { projectRoot, env, timeoutMs, spawn = spawnSync } = options
+
+  const result = spawn(CLAUDE_BIN, [...PLUGIN_UPDATE_ARGV], {
+    cwd: projectRoot,
+    stdio: 'ignore',
+    shell: process.platform === 'win32',
+    env,
+    timeout: timeoutMs,
+    windowsHide: true,
+  })
+
+  if (result.error) return (result.error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'failed'
+
+  return result.signal === null && result.status === 0 ? 'ok' : 'failed'
 }

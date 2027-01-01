@@ -67,6 +67,11 @@ const spawnPrimitivesOf = ({ text }: SourceFile): string[] => {
  */
 const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
   {
+    name: 'defaultClaudeRunner',
+    home: 'integrations/claude/',
+    importers: [],
+  },
+  {
     name: 'runGit',
     home: 'integrations/git/',
     importers: [
@@ -231,7 +236,7 @@ describe('other ways around an adapter', () => {
       return !path.startsWith('integrations/')
     })
 
-    expect(outside).toEqual(['dev/health-probe.ts', 'lib/update-check/registry.ts'])
+    expect(outside).toEqual(['dev/health-probe.ts'])
   })
 
   it('opens http and https only for local servers and the machine daemon', () => {

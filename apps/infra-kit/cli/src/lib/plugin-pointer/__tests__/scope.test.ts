@@ -4,8 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { PLUGIN_UPDATE_ARGV } from '../claude-cli'
-import { PLUGIN_INSTALL_ARGV } from '../install-plugin'
+import { PLUGIN_INSTALL_ARGV, PLUGIN_UPDATE_ARGV } from 'src/integrations/claude/claude-cli'
 
 /**
  * Two rules the plugin driver must never regress on, pinned against EVERY source file rather than the

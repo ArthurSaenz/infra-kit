@@ -1,7 +1,6 @@
 import confirm from '@inquirer/confirm'
 import path from 'node:path'
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import {
@@ -11,6 +10,8 @@ import {
   getMainRepoRoot,
   getProjectRoot,
 } from 'src/integrations/git'
+import { openInGithubDesktop } from 'src/integrations/github-desktop'
+import { installWorkspace } from 'src/integrations/pnpm'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
@@ -223,8 +224,7 @@ const toToolResult = <T extends Record<string, unknown>>(structuredContent: T) =
 
 const openAllInGithubDesktop = async (branches: string[], worktreeDir: string): Promise<void> => {
   for (const branch of branches) {
-    await $`github ${worktreeDir}/${branch}`
-    await $`sleep 5`
+    await openInGithubDesktop(`${worktreeDir}/${branch}`)
   }
 }
 
@@ -526,7 +526,7 @@ const createWorktrees = async (
       // Its own failure, not "worktree add failed": the worktree IS registered now, so a re-run skips
       // it as existing and would never install — the only path to a working tree is the command below.
       try {
-        await $({ cwd: worktreePath })`pnpm install`
+        await installWorkspace(worktreePath)
       } catch (error) {
         const err = new OperationError(error, {
           operation: `install dependencies in the new worktree for ${target.branch}`,

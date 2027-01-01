@@ -1,8 +1,7 @@
 /**
  * The three names every plugin-pointer module agrees on, in a file that imports NOTHING.
  *
- * Split out of `plugin-pointer.ts` because that module constructs the pino logger at import time,
- * and the detached update worker (`dist/update-check.js`) needs `PLUGIN_KEY` to spawn
+ * It must stay free of the logger: the detached update worker (`dist/update-check.js`) needs `PLUGIN_KEY` to spawn
  * `claude plugin update` — a worker that logs to an ignored stderr has no business paying for pino.
  */
 
