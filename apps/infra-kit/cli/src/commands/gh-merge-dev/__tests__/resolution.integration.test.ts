@@ -11,6 +11,8 @@ import { agentMode } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { assertRepoWithOrigin } from 'src/lib/git-guard'
+import { jsonOutput } from 'src/lib/json-output'
+import { logger } from 'src/lib/logger'
 import { setParsedArgv } from 'src/lib/parsed-argv'
 
 import { ghMergeDev } from '../gh-merge-dev'
@@ -273,6 +275,7 @@ const preview = async (versions: string | undefined, extra: { verify?: string; a
 
   const content = (error as StructuredRefusalError).structuredContent as {
     status: string
+    message?: string
     rerun?: string[]
     plan: { branches: Record<string, unknown>[] }
   }
@@ -324,6 +327,7 @@ beforeEach(() => {
 
 afterEach(() => {
   agentMode.source = null
+  jsonOutput.enabled = false
 })
 
 afterAll(async () => {
@@ -1731,6 +1735,144 @@ describe('a branch that moves on origin during verify', () => {
 
     await expectOthersPushed(run)
     expect(await originSha(run.repo, MOVED)).toBe('')
+
+    const printed = vi.mocked(logger.info).mock.calls.flat().join('\n')
+
+    expect(printed).toContain(`origin/${MOVED} was deleted`)
+    expect(printed).not.toContain(`--versions ${MOVED}`)
+  })
+})
+
+describe('what a run says about a failure, and while it works', () => {
+  /** Everything written to one of the process streams while `run` is under way, line by line. */
+  const captured = async (stream: 'stdout' | 'stderr', run: () => Promise<unknown>): Promise<string[]> => {
+    const written: string[] = []
+
+    const spy = vi.spyOn(process[stream], 'write').mockImplementation((chunk) => {
+      written.push(String(chunk))
+
+      return true
+    })
+
+    try {
+      await run()
+    } finally {
+      spy.mockRestore()
+    }
+
+    return written.join('').split('\n').filter(Boolean)
+  }
+
+  const verifyOf = (repo: string, body: string): Promise<string> => {
+    const script = path.join(path.dirname(repo), 'verify.sh')
+
+    return fs.writeFile(script, body).then(() => {
+      return `sh ${script}`
+    })
+  }
+
+  it('one stderr line per branch under --json, and nothing on stdout', async () => {
+    const { repo } = await threeCleanFixture()
+    const verify = await verifyOf(repo, '[ ! -e two.txt ]\n')
+
+    jsonOutput.enabled = true
+
+    let stdout: string[] = []
+
+    const stderr = await captured('stderr', async () => {
+      stdout = await captured('stdout', () => {
+        return ghMergeDev({ all: true, verify, confirmedCommand: true })
+      })
+    })
+
+    expect(stdout).toEqual([])
+
+    expect(stderr).toEqual([
+      expect.stringMatching(/^\[1\/3\] release\/v1\.0\.0 passed \(\d+s\)$/),
+      expect.stringMatching(/^\[2\/3\] release\/v1\.1\.0 passed \(\d+s\)$/),
+      expect.stringMatching(/^\[3\/3\] release\/v1\.2\.0 failed \(\d+s\)$/),
+    ])
+  })
+
+  it('the same for --continue, on the preview and on --yes', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, 'release/v1.0.0')
+    jsonOutput.enabled = true
+
+    const previewed = await captured('stderr', () => {
+      return preview('1.0.0,1.1.0')
+    })
+
+    expect(previewed).toEqual([
+      expect.stringMatching(/^\[1\/2\] release\/v1\.0\.0 ready \(\d+s\)$/),
+      expect.stringMatching(/^\[2\/2\] release\/v1\.1\.0 blocked: markers-remaining \(\d+s\)$/),
+    ])
+
+    const confirmed = await captured('stderr', () => {
+      return confirmContinue('1.0.0')
+    })
+
+    expect(confirmed).toEqual([expect.stringMatching(/^\[1\/1\] release\/v1\.0\.0 committed \(\d+s\)$/)])
+  })
+
+  it('a conflict names git’s CONFLICT lines, with no stack', async () => {
+    await codeConflictFixture()
+
+    const { results } = (await ghMergeDev({ versions: '1.0.0', dryRun: true, confirmedCommand: false }))
+      .structuredContent
+
+    expect(results[0]?.reason).toBe('CONFLICT (content): Merge conflict in conflict.txt')
+  })
+
+  it('a verify that prints colours gives a plain reason, on the first run and on --continue', async () => {
+    const { repo } = await codeConflictFixture()
+    const verify = await verifyOf(repo, "printf '\\033[31mTS2345 in a.ts\\033[39m\\n'; exit 1\n")
+
+    const { results } = (await ghMergeDev({ all: true, keepConflicts: true, verify, confirmedCommand: true }))
+      .structuredContent
+
+    expect(
+      results.find((row) => {
+        return row.status === 'verify-failed'
+      })?.reason,
+    ).toBe('TS2345 in a.ts')
+
+    await resolve(repo, 'release/v1.0.0')
+
+    const { row } = await preview('1.0.0', { verify })
+
+    expect(row.verify.reason).toContain('TS2345 in a.ts')
+    expect(row.verify.reason).not.toContain('\u001B')
+  })
+
+  it('a refused --continue names each branch and its code', async () => {
+    const { repo } = await codeConflictFixture()
+
+    await handOff()
+    await resolve(repo, 'release/v1.0.0')
+    await write(worktreeOf(repo, 'release/v1.0.0'), 'base.txt', 'sneaky\n')
+
+    const refused = await preview('1.0.0,1.1.0')
+
+    expect(refused).toMatchObject({
+      status: 'refused',
+      message:
+        'every selected resolution is blocked — release/v1.0.0: out-of-scope-edit, release/v1.1.0: markers-remaining',
+    })
+  })
+
+  it('a failed push returns what origin said, not its first line', async () => {
+    const { origin } = await threeCleanFixture()
+
+    await installHook(origin, 'pre-receive', 'echo "policy: releases are frozen" >&2\nexit 1')
+
+    const { atomicPush } = (await ghMergeDev({ all: true, confirmedCommand: true })).structuredContent
+
+    expect(atomicPush.aborted).toBe(true)
+    expect(atomicPush.abortedBy?.split('\n').length).toBeGreaterThan(1)
+    expect(atomicPush.abortedBy).toContain('policy: releases are frozen')
   })
 })
 

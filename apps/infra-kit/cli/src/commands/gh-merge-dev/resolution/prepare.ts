@@ -5,6 +5,7 @@ import { listWorktrees } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 
+import { failureText } from '../failure-text'
 import { LOCKFILE, mergeLockfile } from '../lockfile-merge'
 import {
   commitParents,
@@ -19,7 +20,7 @@ import {
   worktreeSideChanges,
   writeTree,
 } from './git-probes'
-import { git, lines, revParseQuiet, stderrOf } from './git-text'
+import { git, lines, revParseQuiet } from './git-text'
 import { lockfileRebuilt, outOfScopeDetail } from './record-logic'
 import type { Blocked, BlockedCode, ContinuePlanRow, VerifyResult } from './types'
 import { runVerify, verifyCommand, withoutInstall } from './verify'
@@ -241,7 +242,7 @@ const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Bloc
     // A clean merge's own content may carry a `=======` line; only the resolver's lines count there.
     markers = await markerPaths(wt, record.editablePaths ? record.autoMergeTree : 'HEAD')
   } catch (error) {
-    return { code: 'markers-remaining', detail: `the marker check could not run: ${stderrOf(error)}` }
+    return { code: 'markers-remaining', detail: `the marker check could not run: ${failureText(error)}` }
   }
 
   if (markers.length > 0) {

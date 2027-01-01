@@ -41,7 +41,7 @@ describe('toResultEntries — status precedence', () => {
     },
     {
       name: 'origin-moved over push-aborted, for a branch that left the push',
-      given: { pushAborted: true, originMoved: new Map([[BRANCH, 'moved']]) },
+      given: { pushAborted: true, originMoved: new Map([[BRANCH, { reason: 'moved', deleted: false }]]) },
       status: 'origin-moved',
       pushed: false,
     },

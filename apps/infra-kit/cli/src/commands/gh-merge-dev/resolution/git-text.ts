@@ -1,16 +1,6 @@
 import path from 'node:path'
 import { $ } from 'zx'
 
-export const REASON_CAP = 4096
-
-export const stderrOf = (error: unknown): string => {
-  const { stderr, message } = error as { stderr?: string; message?: string }
-
-  return String(stderr || message || error)
-    .trim()
-    .slice(-REASON_CAP)
-}
-
 export const git = async (cwd: string, args: string[]): Promise<string> => {
   return (await $({ cwd, quiet: true })`git ${args}`).stdout
 }

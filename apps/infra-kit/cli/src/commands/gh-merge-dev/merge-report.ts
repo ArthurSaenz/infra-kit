@@ -25,13 +25,22 @@ const reproduceCommand = (branch: string, worktrees: WorktreeEntry[], integratio
 }
 
 /** What to do about a branch that did not merge: the hand-off's worktree, or the manual recipe. */
-const nextStepLine = (entry: MergeDevResultEntry, worktrees: WorktreeEntry[], integrationRef: string): string => {
+const nextStepLine = (
+  entry: MergeDevResultEntry,
+  args: Pick<ReportArgs, 'worktrees' | 'integrationRef' | 'originMoved'>,
+): string => {
+  const { worktrees, integrationRef, originMoved } = args
+
   if (entry.resolution) {
     return `# ${entry.branch} — ${entry.status}, left to resolve in ${entry.resolution.worktreePath} (then --continue)\n`
   }
 
-  if (entry.status === 'origin-moved') {
-    return `# ${entry.branch} — ${entry.reason}\ninfra-kit release merge-dev --versions ${entry.branch}\n`
+  const move = originMoved?.get(entry.branch)
+
+  if (move) {
+    const rerun = move.deleted ? '' : `infra-kit release merge-dev --versions ${entry.branch}\n`
+
+    return `# ${entry.branch} — ${move.reason}\n${rerun}`
   }
 
   return `# ${entry.branch} — ${entry.status}\n${reproduceCommand(entry.branch, worktrees, integrationRef)}\n`
@@ -100,7 +109,7 @@ export const toResultEntries = (outcome: RunOutcome): MergeDevResultEntry[] => {
         mergeSha: entry.mergeSha,
         conflictPaths: entry.conflictPaths,
         pushed: pushedBranches.has(entry.branch),
-        reason: joinReasons(verifyReason, handOff?.reason) ?? originMoved?.get(entry.branch) ?? entry.reason,
+        reason: joinReasons(verifyReason, handOff?.reason) ?? originMoved?.get(entry.branch)?.reason ?? entry.reason,
         ...(handOff?.resolution ? { resolution: handOff.resolution } : {}),
       }
     })
@@ -135,7 +144,7 @@ interface ReportArgs extends RunOutcome {
 
 /** Turn the run's outcome into the printed report and the structured result. */
 export const report = (args: ReportArgs) => {
-  const { entries, pushAborted, abortedBy, declined, dryRun, worktrees, skipped, integrationRef } = args
+  const { entries, pushAborted, abortedBy, declined, dryRun, skipped } = args
 
   const results = toResultEntries(args)
 
@@ -150,7 +159,7 @@ export const report = (args: ReportArgs) => {
   } else if (failed.length > 0) {
     logger.info(`\n⚠️  ${failed.length} branch(es) did not merge.\n`)
     for (const entry of failed) {
-      logger.info(nextStepLine(entry, worktrees, integrationRef))
+      logger.info(nextStepLine(entry, args))
     }
   } else {
     logger.info('✅ All merges completed successfully!\n')

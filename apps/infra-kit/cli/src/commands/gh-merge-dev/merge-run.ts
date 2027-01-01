@@ -8,6 +8,9 @@ import {
   revParseVerify,
 } from 'src/integrations/git'
 
+import { failureText, outputTail } from './failure-text'
+import { reportProgress } from './progress'
+
 /**
  * Terminal state of one release branch in a merge-dev run.
  *
@@ -44,12 +47,6 @@ export const mergeMessage = (integrationRef: string, branch: string): string => 
   return `Merge remote-tracking branch '${integrationRef}' into ${branch}`
 }
 
-const stderrOf = (error: unknown): string => {
-  const { stderr, message } = error as { stderr?: string; message?: string }
-
-  return String(stderr?.trim() || message || error).trim()
-}
-
 const VERIFY_OUTPUT_CAP = 2048
 
 /**
@@ -58,12 +55,12 @@ const VERIFY_OUTPUT_CAP = 2048
  */
 // stdout is kept beside stderr because turbo and tsc print a failing check there and can leave
 // stderr empty. Tails, because the error is at the end of a long run's output.
-const verifyFailureReason = (error: unknown): string => {
+export const verifyFailureReason = (error: unknown): string => {
   const { stderr, stdout, exitCode } = error as { stderr?: string; stdout?: string; exitCode?: number | null }
 
   const output = [stderr, stdout]
     .map((stream) => {
-      return (stream ?? '').trim().slice(-VERIFY_OUTPUT_CAP)
+      return outputTail(stream, VERIFY_OUTPUT_CAP)
     })
     .filter((stream) => {
       return stream.length > 0
@@ -94,6 +91,22 @@ const conflictedPaths = async (cwd: string): Promise<string[]> => {
   }
 }
 
+/** git's own `CONFLICT (…)` lines, which name the kind of each conflict; it prints them on stdout. */
+// A translated git has no such line, and then the paths are named in the same form.
+const conflictReason = (error: unknown, paths: string[]): string => {
+  const { stdout } = error as { stdout?: string }
+
+  const reported = (stdout ?? '').split('\n').filter((line) => {
+    return line.startsWith('CONFLICT (')
+  })
+
+  const named = paths.map((file) => {
+    return `CONFLICT (unmerged): ${file}`
+  })
+
+  return (reported.length > 0 ? reported : named).join('\n')
+}
+
 /**
  * Classify a failed `git merge` as `conflict`, `hook-failed` or `error`.
  *
@@ -120,10 +133,10 @@ const classifyMergeFailure = async (
   cwd: string,
   error: unknown,
 ): Promise<{ status: MergeStatus; conflictPaths?: string[]; reason: string }> => {
-  const reason = stderrOf(error)
+  const reason = failureText(error)
   const paths = await conflictedPaths(cwd)
 
-  if (paths.length > 0) return { status: 'conflict', conflictPaths: paths, reason }
+  if (paths.length > 0) return { status: 'conflict', conflictPaths: paths, reason: conflictReason(error, paths) }
 
   // Merged cleanly, then refused at commit time — a hook. The scratch worktree
   // starts cold, so a hook shelling into `node_modules` fails here where the
@@ -281,7 +294,9 @@ export const verifyMerges = async (args: {
   const kept: PushableRef[] = []
   const failed = new Map<string, string>()
 
-  for (const ref of refs) {
+  for (const [index, ref] of refs.entries()) {
+    const startedAt = Date.now()
+
     try {
       await assertPristineWorktree(worktreePath)
       await $({ cwd: worktreePath, quiet: true })`git checkout --detach ${ref.sha}`
@@ -295,6 +310,14 @@ export const verifyMerges = async (args: {
     } finally {
       await resetScratchWorktree(worktreePath)
     }
+
+    reportProgress({
+      index: index + 1,
+      total: refs.length,
+      branch: ref.branch,
+      outcome: failed.has(ref.branch) ? 'failed' : 'passed',
+      durationMs: Date.now() - startedAt,
+    })
   }
 
   return { kept, failed }
@@ -305,21 +328,30 @@ export interface ReclassifyResult {
   kept: PushableRef[]
   /** Branches someone else merged while we were planning. */
   nowUpToDate: string[]
-  /** branch → how `origin/<branch>` left its `baseSha`, for the report. */
-  moved: Map<string, string>
+  /** branch → how `origin/<branch>` left its `baseSha`. */
+  moved: Map<string, OriginMove>
+}
+
+export interface OriginMove {
+  reason: string
+  /** Gone from origin, so there is nothing left to merge again. */
+  deleted: boolean
 }
 
 /** Why a ref may not be pushed any more, or `null` while `origin/<branch>` is still at its `baseSha`. */
 // A plain advance would make the push non-fast-forward, and `--atomic` would abort every other branch
 // with it. A rewind is the opposite danger: the push WOULD fast-forward, and bring back the commits a
 // teammate dropped.
-const describeMove = async (cwd: string, ref: PushableRef, remote: string | null): Promise<string | null> => {
+const describeMove = async (cwd: string, ref: PushableRef, remote: string | null): Promise<OriginMove | null> => {
   if (remote === ref.baseSha) return null
-  if (!remote) return `origin/${ref.branch} was deleted since the merge at ${ref.baseSha}`
+  if (!remote) return { reason: `origin/${ref.branch} was deleted since the merge at ${ref.baseSha}`, deleted: true }
 
   const rewound = await hasAncestorCommit(cwd, remote, ref.baseSha)
 
-  return `origin/${ref.branch} ${rewound ? 'was rewound' : 'moved'} to ${remote} since the merge at ${ref.baseSha}`
+  return {
+    reason: `origin/${ref.branch} ${rewound ? 'was rewound' : 'moved'} to ${remote} since the merge at ${ref.baseSha}`,
+    deleted: false,
+  }
 }
 
 /**
@@ -347,7 +379,7 @@ export const reclassify = async (cwd: string, refs: PushableRef[], devRef: strin
 
   const kept: PushableRef[] = []
   const nowUpToDate: string[] = []
-  const moved = new Map<string, string>()
+  const moved = new Map<string, OriginMove>()
 
   for (const ref of refs) {
     // Resolved first: `is-ancestor` on a deleted branch is a fatal, and would end the run for every other one.

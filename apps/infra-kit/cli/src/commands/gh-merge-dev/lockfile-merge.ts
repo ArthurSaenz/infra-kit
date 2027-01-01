@@ -2,6 +2,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { $ } from 'zx'
 
+import { failureText } from './failure-text'
+
 export const LOCKFILE = 'pnpm-lock.yaml'
 
 const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7})(?:\s|$)/m
@@ -30,7 +32,7 @@ export const mergeLockfile = async (worktreePath: string, devSha: string): Promi
 
     await fs.writeFile(lockfilePath, devSide.stdout)
   } catch (error) {
-    return { ok: false, reason: `dev has no ${LOCKFILE} to start from: ${stderrOf(error)}` }
+    return { ok: false, reason: `dev has no ${LOCKFILE} to start from: ${failureText(error)}` }
   }
 
   try {
@@ -39,7 +41,7 @@ export const mergeLockfile = async (worktreePath: string, devSha: string): Promi
       quiet: true,
     })`pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile`
   } catch (error) {
-    return { ok: false, reason: `pnpm could not merge ${LOCKFILE}: ${stderrOf(error)}` }
+    return { ok: false, reason: `pnpm could not merge ${LOCKFILE}: ${failureText(error)}` }
   }
 
   if (CONFLICT_MARKER.test(await fs.readFile(lockfilePath, 'utf8'))) {
@@ -49,10 +51,4 @@ export const mergeLockfile = async (worktreePath: string, devSha: string): Promi
   await $({ cwd: worktreePath, quiet: true })`git add -- ${LOCKFILE}`
 
   return { ok: true }
-}
-
-const stderrOf = (error: unknown): string => {
-  const { stderr, message } = error as { stderr?: string; message?: string }
-
-  return String(stderr || message || error).trim()
 }

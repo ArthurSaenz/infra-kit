@@ -24,11 +24,12 @@ import { formatBranchPickerItems } from 'src/lib/release-utils'
 import { defineMcpTool } from 'src/types'
 import type { RequiredConfirmedOptionArg } from 'src/types'
 
+import { outputTail } from './failure-text'
 import { report } from './merge-report'
 import { SUCCESS_STATUSES, emptyResult, toResponse } from './merge-result'
 import type { RunOutcome, SkipReason, SkippedEntry } from './merge-result'
 import { DEFAULT_VERIFY_COMMAND, planMergeRun, pushableRefs, reclassify, verifyMerges } from './merge-run'
-import type { MergePlanEntry, MergeStatus, ReclassifyResult } from './merge-run'
+import type { MergePlanEntry, MergeStatus, OriginMove, ReclassifyResult } from './merge-run'
 import { abortResolutions, continueResolutions, handOffBranches, parseTrees, touchesLockfileOnly } from './resolution'
 import type { ResolutionRunOutcome } from './resolution'
 import { registerRunCleanup } from './run-cleanup'
@@ -262,7 +263,7 @@ const applyPush = async (args: {
   })
 
   const droppedUpToDate: string[] = []
-  const originMoved = new Map<string, string>()
+  const originMoved = new Map<string, OriginMove>()
 
   const announceDropped = ({ nowUpToDate, moved }: ReclassifyResult): void => {
     droppedUpToDate.push(...nowUpToDate)
@@ -273,7 +274,7 @@ const applyPush = async (args: {
 
     for (const [branch, move] of moved) {
       originMoved.set(branch, move)
-      logger.info(`ℹ️ ${move} — dropping it from the push`)
+      logger.info(`ℹ️ ${move.reason} — dropping it from the push`)
     }
   }
 
@@ -365,7 +366,7 @@ const applyPush = async (args: {
     pushed: false,
     pushAborted: true,
     verifyFailed,
-    abortedBy: result.stderr?.split('\n')[0],
+    abortedBy: outputTail(result.stderr),
     droppedUpToDate,
     originMoved,
     landedBranches: landed.map((entry) => {

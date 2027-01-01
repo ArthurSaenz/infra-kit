@@ -14,10 +14,12 @@ import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 import { rerunArgv } from 'src/lib/parsed-argv'
 
+import { failureText, outputTail } from '../failure-text'
 import { reclassify } from '../merge-run'
 import type { ReclassifyResult } from '../merge-run'
+import { reportProgress } from '../progress'
 import { commitParents } from './git-probes'
-import { REASON_CAP, git, stderrOf } from './git-text'
+import { git } from './git-text'
 import { prepareBranch } from './prepare'
 import { discardResolution, idleOutcome } from './record-logic'
 import { selectRecords } from './select-records'
@@ -67,7 +69,7 @@ export const commitMerge = async (
 
     return { ok: true }
   } catch (error) {
-    if (!timedOut) return { ok: false, reason: stderrOf(error) }
+    if (!timedOut) return { ok: false, reason: failureText(error) }
 
     // A git killed mid-commit leaves its index lock behind, which would fail every later
     // `--continue` in this CLI-owned worktree with "index.lock exists".
@@ -178,7 +180,7 @@ const reclassifyAgainstRecord = async (
   try {
     reclassified = await reclassify(cwd, [{ branch: record.branch, sha, baseSha: record.baseSha }], record.devSha)
   } catch (error) {
-    const blocked: Blocked = { code: 'parents-mismatch', detail: `origin/${record.branch}: ${stderrOf(error)}` }
+    const blocked: Blocked = { code: 'parents-mismatch', detail: `origin/${record.branch}: ${failureText(error)}` }
 
     return entry('blocked', `parents-mismatch: ${blocked.detail}`, blocked)
   }
@@ -190,7 +192,7 @@ const reclassifyAgainstRecord = async (
 
   if (!move) return 'keep'
 
-  return entry('blocked', `parents-mismatch: ${move}`, { code: 'parents-mismatch', detail: move })
+  return entry('blocked', `parents-mismatch: ${move.reason}`, { code: 'parents-mismatch', detail: move.reason })
 }
 
 const renderRows = (rows: ContinuePlanRow[]): void => {
@@ -231,7 +233,8 @@ export const continueResolutions = async (args: {
 
   const rows: ContinuePlanRow[] = []
 
-  for (const record of records) {
+  for (const [index, record] of records.entries()) {
+    const startedAt = Date.now()
     const row = await prepareBranch(cwd, record, verify)
 
     if (!row.blocked && !row.committed && row.treeSha) {
@@ -240,6 +243,14 @@ export const continueResolutions = async (args: {
     }
 
     rows.push(row)
+
+    reportProgress({
+      index: index + 1,
+      total: records.length,
+      branch: record.branch,
+      outcome: row.blocked ? `blocked: ${row.blocked.code}` : 'ready',
+      durationMs: Date.now() - startedAt,
+    })
   }
 
   renderRows(rows)
@@ -251,9 +262,15 @@ export const continueResolutions = async (args: {
   })
 
   if (ready.length === 0) {
-    throw new StructuredRefusalError({ status: 'refused', plan, agentMode: agentMode.source }, 2, {
+    const message = `every selected resolution is blocked — ${rows
+      .map((row) => {
+        return `${row.branch}: ${row.blocked?.code}`
+      })
+      .join(', ')}`
+
+    throw new StructuredRefusalError({ status: 'refused', message, plan, agentMode: agentMode.source }, 2, {
       operation: 'continue the merge-dev resolutions',
-      stderrExcerpt: 'every selected resolution is blocked',
+      stderrExcerpt: message,
       remediation: 'fix the paths each row names, then preview again — or drop it with --abort',
     })
   }
@@ -413,11 +430,18 @@ const pushResolved = async (
       mergeSha: item.sha,
       conflictPaths: item.record.conflictPaths,
       pushed: landed,
-      ...(landed ? {} : { reason: pushed.stderr?.trim().slice(-REASON_CAP) }),
+      ...(landed ? {} : { reason: outputTail(pushed.stderr) }),
     })
   }
 
-  return { results, atomicPush: { attempted: true, aborted: !pushed.pushed, abortedBy: pushed.stderr?.split('\n')[0] } }
+  return {
+    results,
+    atomicPush: {
+      attempted: true,
+      aborted: !pushed.pushed,
+      ...(pushed.pushed ? {} : { abortedBy: outputTail(pushed.stderr) }),
+    },
+  }
 }
 
 const executeContinue = async (
@@ -429,8 +453,17 @@ const executeContinue = async (
   const settled: ResolutionResultEntry[] = []
   const toPush: { record: ResolutionRecord; sha: string }[] = []
 
-  for (const record of records) {
+  for (const [index, record] of records.entries()) {
+    const startedAt = Date.now()
     const outcome = await commitAndReclassify(cwd, record, verify, trees.get(record.branch))
+
+    reportProgress({
+      index: index + 1,
+      total: records.length,
+      branch: record.branch,
+      outcome: 'sha' in outcome ? 'committed' : outcome.status,
+      durationMs: Date.now() - startedAt,
+    })
 
     if ('sha' in outcome) {
       toPush.push({ record, sha: outcome.sha })

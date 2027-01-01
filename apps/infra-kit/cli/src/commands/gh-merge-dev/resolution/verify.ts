@@ -1,6 +1,6 @@
 import { $ } from 'zx'
 
-import { stderrOf } from './git-text'
+import { verifyFailureReason } from '../merge-run'
 import type { VerifyResult } from './types'
 
 /** The mandatory check before any resolution commit; it also creates the `node_modules` hooks need. */
@@ -29,6 +29,6 @@ export const runVerify = async (cwd: string, command: string): Promise<VerifyRes
 
     return { command, ok: true }
   } catch (error) {
-    return { command, ok: false, reason: stderrOf(error) }
+    return { command, ok: false, reason: verifyFailureReason(error) }
   }
 }

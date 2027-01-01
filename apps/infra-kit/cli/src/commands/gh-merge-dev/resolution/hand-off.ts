@@ -7,11 +7,12 @@ import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { readRecord, recordPath, writeRecord } from 'src/lib/merge-dev-records'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
+import { failureText } from '../failure-text'
 import { LOCKFILE } from '../lockfile-merge'
 import { mergeMessage } from '../merge-run'
 import { registerRunCleanup } from '../run-cleanup'
 import { ignoredPaths, rererePreResolvedPaths, unmergedPaths, writeTree } from './git-probes'
-import { git, nulFields, revParseQuiet, stderrOf } from './git-text'
+import { git, nulFields, revParseQuiet } from './git-text'
 import { discardResolution, toResolution, touchesLockfileOnly } from './record-logic'
 import type { HandOffKind, Resolution, ResolutionState } from './types'
 
@@ -207,7 +208,7 @@ const handOffOne = async (
   } catch (error) {
     await discard()
 
-    return { reason: stderrOf(error) }
+    return { reason: failureText(error) }
   } finally {
     unregister()
   }
