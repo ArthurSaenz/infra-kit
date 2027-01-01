@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises'
 
+import { runGit } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { recordPath } from 'src/lib/merge-dev-records'
 
 import { LOCKFILE } from '../lockfile-merge'
 import { matchesCheckConfig } from './edit-scope'
-import { git } from './git-text'
 import type { Resolution, ResolutionRunOutcome, ResolutionState } from './types'
 
 export const idleOutcome = (): ResolutionRunOutcome => {
@@ -68,7 +68,7 @@ export const outOfScopeDetail = (record: ResolutionRecord): string => {
 
 /** Remove the worktree, its registration and its state file. Never throws. */
 export const discardResolution = async (cwd: string, branch: string, worktreePath: string): Promise<void> => {
-  await git(cwd, ['worktree', 'remove', '--force', worktreePath]).catch(() => {
+  await runGit(cwd, ['worktree', 'remove', '--force', worktreePath]).catch(() => {
     return fs.rm(worktreePath, { recursive: true, force: true })
   })
 
@@ -76,7 +76,7 @@ export const discardResolution = async (cwd: string, branch: string, worktreePat
     return undefined
   })
 
-  await git(cwd, ['worktree', 'prune']).catch(() => {
+  await runGit(cwd, ['worktree', 'prune']).catch(() => {
     return undefined
   })
 }

@@ -1,1 +1,1 @@
-export { installWorkspace } from './install'
+export { completeLockfile, installWorkspace } from './install'

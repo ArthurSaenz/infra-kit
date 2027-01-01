@@ -19,3 +19,8 @@ import { $ } from 'zx'
 export const quietShell = () => {
   return $({ quiet: true })
 }
+
+/** Runs a command line the user configured, through `sh`. Its output is on the error when it fails. */
+export const runShellCommand = async (cwd: string, command: string): Promise<void> => {
+  await $({ cwd, quiet: true })`sh -c ${command}`
+}

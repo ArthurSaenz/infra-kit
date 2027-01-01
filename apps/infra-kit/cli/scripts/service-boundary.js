@@ -59,19 +59,10 @@ export const LOCAL_PROCESS_FILES = {
 
 /** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
 export const PENDING_ADAPTER_FILES = [
-  'src/commands/gh-merge-dev/gh-merge-dev.ts',
-  'src/commands/gh-merge-dev/lockfile-merge.ts',
-  'src/commands/gh-merge-dev/merge-run.ts',
-  'src/commands/gh-merge-dev/resolution/continue.ts',
-  'src/commands/gh-merge-dev/resolution/git-text.ts',
-  'src/commands/gh-merge-dev/resolution/hand-off.ts',
-  'src/commands/gh-merge-dev/resolution/verify.ts',
   'src/commands/gh-release-deliver/gh-release-deliver.ts',
   'src/commands/gh-release-deliver/local-drift.ts',
   'src/commands/gh-release-deliver/merge-preflight.ts',
   'src/commands/gh-release-deliver/prod-deploy-once.ts',
   'src/commands/gh-release-deliver/refresh-local-branches.ts',
   'src/commands/gh-release-deliver/sync-main-into-dev.ts',
-  'src/commands/release-rename/rename-preflight.ts',
-  'src/lib/merge-dev-records/merge-dev-records.ts',
 ]

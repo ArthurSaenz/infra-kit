@@ -53,8 +53,9 @@ vi.mock('src/integrations/gh', () => {
   return { getReleasePRsWithInfo: vi.fn() }
 })
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getMainRepoRoot: vi.fn().mockResolvedValue('/repo'),
     withScratchWorktree: vi.fn(),
     pushAtomic: vi.fn(),

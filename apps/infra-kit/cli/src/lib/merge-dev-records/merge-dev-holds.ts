@@ -10,9 +10,8 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 
-import { branchSlug } from 'src/integrations/git'
+import { branchSlug, readGitCommonDir } from 'src/integrations/git'
 
-import { gitCommonDir } from './merge-dev-records'
 import { listStateFiles, readStateFile, writeStateFile } from './state-file'
 
 const holdSchema = z.object({ branch: z.string(), reason: z.string(), createdAt: z.string() })
@@ -20,7 +19,7 @@ const holdSchema = z.object({ branch: z.string(), reason: z.string(), createdAt:
 export type MergeDevHold = z.infer<typeof holdSchema>
 
 const holdsDir = async (cwd: string): Promise<string> => {
-  return path.join(await gitCommonDir(cwd), 'infra-kit', 'merge-dev-holds')
+  return path.join(await readGitCommonDir(cwd), 'infra-kit', 'merge-dev-holds')
 }
 
 const holdPath = async (cwd: string, branch: string): Promise<string> => {

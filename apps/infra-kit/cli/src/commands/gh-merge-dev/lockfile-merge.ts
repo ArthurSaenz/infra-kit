@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
+
+import { readFileAtCommit, stageFile } from 'src/integrations/git'
+import { completeLockfile } from 'src/integrations/pnpm'
 
 import { failureText } from './failure-text'
 
@@ -21,25 +23,18 @@ export type LockfileMergeResult = { ok: true } | { ok: false; reason: string }
 // Never run pnpm on the marked lockfile: pnpm 12 prints `WARN Ignoring broken lockfile` and
 // re-resolves every dependency from scratch, silently upgrading every ranged pin (measured in the
 // S0 spike, .omc/plans/merge-dev-skill.md §2.0). Read from the dev commit, not from index stage 3:
-// once anything stages the lockfile, stage 3 is gone. `--no-frozen-lockfile` because pnpm defaults
-// to frozen under `CI`.
+// once anything stages the lockfile, stage 3 is gone.
 export const mergeLockfile = async (worktreePath: string, devSha: string): Promise<LockfileMergeResult> => {
   const lockfilePath = path.join(worktreePath, LOCKFILE)
-  const stage = `${devSha}:${LOCKFILE}`
 
   try {
-    const devSide = await $({ cwd: worktreePath, quiet: true })`git show ${stage}`
-
-    await fs.writeFile(lockfilePath, devSide.stdout)
+    await fs.writeFile(lockfilePath, await readFileAtCommit(worktreePath, devSha, LOCKFILE))
   } catch (error) {
     return { ok: false, reason: `dev has no ${LOCKFILE} to start from: ${failureText(error)}` }
   }
 
   try {
-    await $({
-      cwd: worktreePath,
-      quiet: true,
-    })`pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile`
+    await completeLockfile(worktreePath)
   } catch (error) {
     return { ok: false, reason: `pnpm could not merge ${LOCKFILE}: ${failureText(error)}` }
   }
@@ -48,7 +43,7 @@ export const mergeLockfile = async (worktreePath: string, devSha: string): Promi
     return { ok: false, reason: `${LOCKFILE} still carries conflict markers after pnpm ran` }
   }
 
-  await $({ cwd: worktreePath, quiet: true })`git add -- ${LOCKFILE}`
+  await stageFile(worktreePath, LOCKFILE)
 
   return { ok: true }
 }

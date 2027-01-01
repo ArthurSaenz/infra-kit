@@ -1,13 +1,17 @@
-import { $ } from 'zx'
-
 import {
   assertPristineWorktree,
+  checkoutDetached,
+  fetchOriginPruned,
   hasAncestorCommit,
   hasMergeInProgress,
+  listUnmergedPaths,
+  mergeAndCommit,
+  readHeadSha,
   resetScratchWorktree,
   revParseVerify,
 } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
+import { runShellCommand } from 'src/lib/quiet-shell'
 
 import { failureText, outputTail } from './failure-text'
 import { reportProgress } from './progress'
@@ -77,16 +81,7 @@ export const verifyFailureReason = (error: unknown): string => {
  */
 const conflictedPaths = async (cwd: string): Promise<string[]> => {
   try {
-    const result = await $({ cwd, quiet: true })`git diff --name-only --diff-filter=U`
-
-    return result.stdout
-      .split('\n')
-      .map((line) => {
-        return line.trim()
-      })
-      .filter((line) => {
-        return line.length > 0
-      })
+    return await listUnmergedPaths(cwd)
   } catch {
     return []
   }
@@ -221,7 +216,7 @@ const planOne = async (args: {
   try {
     await assertPristineWorktree(worktreePath)
 
-    await $({ cwd: worktreePath, quiet: true })`git checkout --detach ${baseSha}`
+    await checkoutDetached(worktreePath, baseSha)
 
     // `-m` rather than bare `--no-edit`: a merge on a detached HEAD writes
     // "… into HEAD", which would differ from the operator's own
@@ -230,9 +225,9 @@ const planOne = async (args: {
     const message = mergeMessage(integrationRef, branch)
 
     // The sha, not the ref: another run's fetch can move `origin/dev` between two branches of this one.
-    await $({ cwd: worktreePath, quiet: true })`git merge ${devSha} --no-edit -m ${message}`
+    await mergeAndCommit(worktreePath, devSha, message)
 
-    const mergeSha = (await $({ cwd: worktreePath, quiet: true })`git rev-parse HEAD`).stdout.trim()
+    const mergeSha = await readHeadSha(worktreePath)
 
     // A branch strictly behind dev fast-forwards: no merge commit is created, and
     // HEAD lands exactly on dev. Reported distinctly because the operator sees a
@@ -303,10 +298,10 @@ export const verifyMerges = async (args: {
 
     try {
       await assertPristineWorktree(worktreePath)
-      await $({ cwd: worktreePath, quiet: true })`git checkout --detach ${ref.sha}`
+      await checkoutDetached(worktreePath, ref.sha)
       // A `qa`-style tier reaches `ik audit`, i.e. the migrating config read; a rewrite it makes in
       // the scratch checkout is discarded by the reset below, so the branch itself is never touched.
-      await $({ cwd: worktreePath, quiet: true })`sh -c ${command}`
+      await runShellCommand(worktreePath, command)
 
       kept.push(ref)
     } catch (error) {
@@ -386,7 +381,7 @@ export const reclassify = async (cwd: string, refs: PushableRef[], devRef: strin
 
 export const fetchOrigin = async (cwd: string): Promise<void> => {
   try {
-    await $({ cwd, quiet: true })`git fetch origin --prune`
+    await fetchOriginPruned(cwd)
   } catch (error) {
     throw new OperationError(error, {
       operation: 'ask origin where the release branches are, right before the push',

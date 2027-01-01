@@ -1,8 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
 
-import { resolutionWorktreePath, revParseVerify } from 'src/integrations/git'
+import { resolutionWorktreePath, revParseVerify, runGit, splitNul, startMerge } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { readRecord, recordPath, writeRecord } from 'src/lib/merge-dev-records'
 
@@ -13,7 +12,7 @@ import { mergeMessage } from '../merge-run'
 import { registerRunCleanup } from '../run-cleanup'
 import { matchesCheckConfig } from './edit-scope'
 import { ignoredPaths, rererePreResolvedPaths, unmergedPaths, writeTree } from './git-probes'
-import { git, nulFields, revParseQuiet } from './git-text'
+import { revParseQuiet } from './git-text'
 import { discardResolution, toResolution, touchesLockfileOnly } from './record-logic'
 import type { HandOffKind, Resolution, ResolutionState } from './types'
 
@@ -67,7 +66,7 @@ const pathsEitherSideChanged = async (
   conflictPaths: string[],
 ): Promise<Pick<ResolutionRecord, 'editablePaths' | 'lockfileBothSides'>> => {
   const changedSince = async (from: string, to: string): Promise<string[]> => {
-    return nulFields(await git(cwd, ['diff', '--name-only', '-z', '--no-renames', `${from}...${to}`]))
+    return splitNul(await runGit(cwd, ['diff', '--name-only', '-z', '--no-renames', `${from}...${to}`]))
   }
 
   const devSide = await changedSince(baseSha, devSha)
@@ -127,7 +126,7 @@ const describeHandOff = async (
   const autoMergeTree = await revParseQuiet(worktreePath, 'AUTO_MERGE')
 
   if (!autoMergeTree) {
-    const version = (await git(worktreePath, ['--version'])).trim()
+    const version = (await runGit(worktreePath, ['--version'])).trim()
 
     return { reason: `git-too-old: the scope check needs AUTO_MERGE, written by git ≥ 2.42 (found ${version})` }
   }
@@ -189,23 +188,18 @@ const handOffOne = async (
   const unregister = registerRunCleanup(discard)
 
   try {
-    await git(cwd, ['worktree', 'prune'])
+    await runGit(cwd, ['worktree', 'prune'])
     await fs.mkdir(path.dirname(worktreePath), { recursive: true })
     // Claims the path: it fails when anything is there, and git accepts an empty directory. Claimed
     // before the checkout, which can take long enough for the run to be killed in the middle of it.
     await fs.mkdir(worktreePath)
     hasOwnWorktree = true
-    await git(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
+    await runGit(cwd, ['worktree', 'add', '--detach', worktreePath, baseSha])
 
     const message = mergeMessage(integrationRef, branch)
 
     // `--no-commit`: if the conflict no longer reproduces, nothing may be committed here without review.
-    await $({
-      cwd: worktreePath,
-      quiet: true,
-    })`git merge --no-commit ${devSha} -m ${message}`.catch(() => {
-      return undefined
-    })
+    await startMerge(worktreePath, devSha, message)
 
     const described = await describeHandOff(worktreePath, kind, baseSha, devSha)
 

@@ -1,4 +1,4 @@
-import { $ } from 'zx'
+import { runShellCommand } from 'src/lib/quiet-shell'
 
 import { verifyFailureReason } from '../merge-run'
 import type { VerifyResult } from './types'
@@ -25,7 +25,7 @@ export const verifyCommand = (extra: string | undefined): string => {
 
 export const runVerify = async (cwd: string, command: string): Promise<VerifyResult> => {
   try {
-    await $({ cwd, quiet: true })`sh -c ${command}`
+    await runShellCommand(cwd, command)
 
     return { command, ok: true }
   } catch (error) {

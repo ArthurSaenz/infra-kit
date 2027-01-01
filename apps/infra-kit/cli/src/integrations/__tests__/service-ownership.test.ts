@@ -75,6 +75,12 @@ const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
     name: 'runGit',
     home: 'integrations/git/',
     importers: [
+      'commands/gh-merge-dev/resolution/continue.ts',
+      'commands/gh-merge-dev/resolution/git-probes.ts',
+      'commands/gh-merge-dev/resolution/git-text.ts',
+      'commands/gh-merge-dev/resolution/hand-off.ts',
+      'commands/gh-merge-dev/resolution/prepare.ts',
+      'commands/gh-merge-dev/resolution/record-logic.ts',
       'commands/vendor-sync/source-preflight.ts',
       'lib/vendor/sync/apply.ts',
       'lib/vendor/sync/commit.ts',
@@ -92,6 +98,11 @@ const RAW_DOORS: { name: string; home: string; importers: string[] }[] = [
     name: 'quietShell',
     home: 'lib/quiet-shell/',
     importers: ['commands/doctor/checks/command.ts', 'lib/dependency-probe/default-probe-deps.ts'],
+  },
+  {
+    name: 'runShellCommand',
+    home: 'lib/quiet-shell/',
+    importers: ['commands/gh-merge-dev/merge-run.ts', 'commands/gh-merge-dev/resolution/verify.ts'],
   },
   {
     name: 'checkCommand',

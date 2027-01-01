@@ -2,13 +2,14 @@ import { Buffer } from 'node:buffer'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
+import { readGitCommonDir, runGit, splitNul } from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 
 import { LOCKFILE } from '../lockfile-merge'
 import { flagPaths } from './edit-scope'
 import type { OutsideEdit } from './edit-scope'
-import { git, gitCommonDir, lines, nulFields, succeeds } from './git-text'
+import { lines, succeeds } from './git-text'
 import { lockfileRebuilt, scopeOf } from './record-logic'
 import type { ContinuePlanRow } from './types'
 
@@ -31,21 +32,21 @@ export const lockfileIsCliOwned = async (cwd: string, record: ResolutionRecord):
   if (!record.editablePaths) return false
   if (record.lockfileBothSides || record.lockfileBlob !== undefined) return true
 
-  const staged = nulFields(
-    await git(cwd, ['diff', '--cached', '--name-only', '-z', '--no-renames', record.autoMergeTree]),
+  const staged = splitNul(
+    await runGit(cwd, ['diff', '--cached', '--name-only', '-z', '--no-renames', record.autoMergeTree]),
   )
 
   return [...(await worktreeSideChanges(cwd)), ...staged].some(matchesManifest)
 }
 
 export const unmergedPaths = async (cwd: string): Promise<string[]> => {
-  return nulFields(await git(cwd, ['diff', '--name-only', '-z', '--diff-filter=U']))
+  return splitNul(await runGit(cwd, ['diff', '--name-only', '-z', '--diff-filter=U']))
 }
 
 /** Every ignored path `git status` reports, one per file (`--untracked-files=all`). */
 export const ignoredPaths = async (cwd: string): Promise<string[]> => {
-  const fields = nulFields(
-    await git(cwd, ['status', '--porcelain', '-z', '--untracked-files=all', '--ignored=matching']),
+  const fields = splitNul(
+    await runGit(cwd, ['status', '--porcelain', '-z', '--untracked-files=all', '--ignored=matching']),
   )
 
   return fields
@@ -66,16 +67,16 @@ export const ignoredPaths = async (cwd: string): Promise<string[]> => {
 // with an `rr-cache` directory present).
 export const rererePreResolvedPaths = async (cwd: string, unmerged: string[]): Promise<string[]> => {
   const configured = (
-    await git(cwd, ['config', '--type=bool', '--get', 'rerere.enabled']).catch(() => {
+    await runGit(cwd, ['config', '--type=bool', '--get', 'rerere.enabled']).catch(() => {
       return ''
     })
   ).trim()
 
-  const hasCache = await succeeds(fs.stat(path.join(await gitCommonDir(cwd), 'rr-cache')))
+  const hasCache = await succeeds(fs.stat(path.join(await readGitCommonDir(cwd), 'rr-cache')))
 
   if (configured === 'false' || (configured === '' && !hasCache)) return []
 
-  const remaining = new Set(lines(await git(cwd, ['rerere', 'remaining'])))
+  const remaining = new Set(lines(await runGit(cwd, ['rerere', 'remaining'])))
 
   return unmerged.filter((file) => {
     return !remaining.has(file)
@@ -111,8 +112,8 @@ export const scopeViolations = async (cwd: string, record: ResolutionRecord): Pr
 
   const knownIgnored = new Set([...record.ignoredAtHandoff, ...(record.ignoredByVerify ?? [])])
 
-  const staged = nulFields(
-    await git(cwd, ['diff', '--cached', '--name-only', '-z', '--no-renames', record.autoMergeTree]),
+  const staged = splitNul(
+    await runGit(cwd, ['diff', '--cached', '--name-only', '-z', '--no-renames', record.autoMergeTree]),
   )
 
   const touched = [...(await worktreeSideChanges(cwd)), ...staged].filter((file) => {
@@ -128,7 +129,7 @@ export const scopeViolations = async (cwd: string, record: ResolutionRecord): Pr
 
 /** Paths with a worktree-side change (porcelain Y column) or untracked (`??`). */
 export const worktreeSideChanges = async (cwd: string): Promise<string[]> => {
-  const fields = nulFields(await git(cwd, ['status', '--porcelain', '-z', '--untracked-files=all']))
+  const fields = splitNul(await runGit(cwd, ['status', '--porcelain', '-z', '--untracked-files=all']))
   const changed: string[] = []
   let isRenameSource = false
 
@@ -151,7 +152,7 @@ export const worktreeSideChanges = async (cwd: string): Promise<string[]> => {
 
 /** Paths flagged assume-unchanged (lowercase tag) or skip-worktree (`S`) in `ls-files -v`. */
 const hiddenByIndexFlags = async (cwd: string): Promise<string[]> => {
-  return (await git(cwd, ['ls-files', '-v']))
+  return (await runGit(cwd, ['ls-files', '-v']))
     .split('\n')
     .filter((line) => {
       const tag = line.charAt(0)
@@ -171,7 +172,7 @@ export const markerPaths = async (cwd: string, against: string): Promise<string[
   const exclude = `:(exclude)${LOCKFILE}`
 
   try {
-    await git(cwd, ['diff', '--cached', '--check', against, '--', '.', exclude])
+    await runGit(cwd, ['diff', '--cached', '--check', against, '--', '.', exclude])
 
     return []
   } catch (error) {
@@ -204,20 +205,20 @@ export const stageConflictPaths = async (cwd: string, conflictPaths: string[]): 
   // already resolved, and naming it would fail the whole `git add` with "pathspec did not match".
   for (const file of conflictPaths) {
     const onDisk = await succeeds(fs.lstat(path.join(cwd, file)))
-    const inIndex = onDisk || (await git(cwd, ['--literal-pathspecs', 'ls-files', '--', file])).length > 0
+    const inIndex = onDisk || (await runGit(cwd, ['--literal-pathspecs', 'ls-files', '--', file])).length > 0
 
     if (inIndex) present.push(file)
   }
 
-  if (present.length > 0) await git(cwd, ['--literal-pathspecs', 'add', '-A', '--', ...present])
+  if (present.length > 0) await runGit(cwd, ['--literal-pathspecs', 'add', '-A', '--', ...present])
 }
 
 export const writeTree = async (cwd: string): Promise<string> => {
-  return (await git(cwd, ['write-tree'])).trim()
+  return (await runGit(cwd, ['write-tree'])).trim()
 }
 
 export const commitParents = async (cwd: string): Promise<string[]> => {
-  return (await git(cwd, ['rev-list', '--parents', '-n', '1', 'HEAD'])).trim().split(' ').slice(1)
+  return (await runGit(cwd, ['rev-list', '--parents', '-n', '1', 'HEAD'])).trim().split(' ').slice(1)
 }
 
 /** What the resolver changed in files git merged without a conflict; the lockfile is the CLI's. */
@@ -226,10 +227,10 @@ const outsideEdits = async (cwd: string, record: ResolutionRecord): Promise<Outs
   const conflicted = new Set([...record.conflictPaths, LOCKFILE])
 
   const deleted = new Set(
-    nulFields(await git(cwd, [...against, '--name-only', '--diff-filter=D', record.autoMergeTree])),
+    splitNul(await runGit(cwd, [...against, '--name-only', '--diff-filter=D', record.autoMergeTree])),
   )
 
-  return nulFields(await git(cwd, [...against, '--numstat', record.autoMergeTree])).flatMap((field) => {
+  return splitNul(await runGit(cwd, [...against, '--numstat', record.autoMergeTree])).flatMap((field) => {
     const [added = '', removed = '', ...rest] = field.split('\t')
     const file = rest.join('\t')
 
@@ -258,10 +259,10 @@ export const describeResolution = async (
   >
 > => {
   const outsideConflict = await outsideEdits(cwd, record)
-  const diffStat = (await git(cwd, ['diff', '--cached', '--stat', record.autoMergeTree])).trim()
+  const diffStat = (await runGit(cwd, ['diff', '--cached', '--stat', record.autoMergeTree])).trim()
 
   const lockfileStat = async (against: string): Promise<string> => {
-    return (await git(cwd, ['diff', '--cached', '--stat', against, '--', LOCKFILE])).trim()
+    return (await runGit(cwd, ['diff', '--cached', '--stat', against, '--', LOCKFILE])).trim()
   }
 
   // The lockfile's own diff is too large to review; its size against each side is what a human can
@@ -270,7 +271,7 @@ export const describeResolution = async (
     ? { vsDev: await lockfileStat(record.devSha), vsBase: await lockfileStat(record.baseSha) }
     : undefined
 
-  const raw = await git(cwd, ['diff', '--cached', record.autoMergeTree, '--', '.', `:(exclude)${LOCKFILE}`])
+  const raw = await runGit(cwd, ['diff', '--cached', record.autoMergeTree, '--', '.', `:(exclude)${LOCKFILE}`])
   const rerere = new Set(record.rererePreResolved)
 
   const labelled = raw

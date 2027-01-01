@@ -6,15 +6,10 @@
  */
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
 
-import { branchSlug } from 'src/integrations/git'
+import { branchSlug, readGitCommonDir } from 'src/integrations/git'
 
 import { listStateFiles, readStateFile, writeStateFile } from './state-file'
-
-export const gitCommonDir = async (cwd: string): Promise<string> => {
-  return path.resolve(cwd, (await $({ cwd, quiet: true })`git rev-parse --git-common-dir`).stdout.trim())
-}
 
 /** The state file: `<git-common-dir>/infra-kit/merge-dev-resolutions/<slug>.json`. */
 export interface ResolutionRecord {
@@ -58,7 +53,7 @@ export interface ResolutionRecord {
 }
 
 export const recordsDir = async (cwd: string): Promise<string> => {
-  return path.join(await gitCommonDir(cwd), 'infra-kit', 'merge-dev-resolutions')
+  return path.join(await readGitCommonDir(cwd), 'infra-kit', 'merge-dev-resolutions')
 }
 
 export const recordPath = async (cwd: string, branch: string): Promise<string> => {

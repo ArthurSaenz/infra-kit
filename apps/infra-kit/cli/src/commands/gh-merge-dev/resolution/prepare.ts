@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { listWorktrees } from 'src/integrations/git'
+import { listWorktrees, runGit } from 'src/integrations/git'
 import type { ResolutionRecord } from 'src/lib/merge-dev-records'
 import { writeRecord } from 'src/lib/merge-dev-records'
 
@@ -20,7 +20,7 @@ import {
   worktreeSideChanges,
   writeTree,
 } from './git-probes'
-import { git, lines, revParseQuiet, succeeds } from './git-text'
+import { lines, revParseQuiet, succeeds } from './git-text'
 import { lockfileRebuilt, markerBase, outOfScopeDetail, scopeOf } from './record-logic'
 import type { Blocked, BlockedCode, ContinuePlanRow, VerifyResult } from './types'
 import { runVerify, verifyCommand, withoutInstall } from './verify'
@@ -143,7 +143,7 @@ const prepareCommitted = async (
 
 /** The staged (stage-0) blob of `file`, or `null` when it is unmerged or absent. */
 const stagedBlob = async (cwd: string, file: string): Promise<string | null> => {
-  const entries = lines(await git(cwd, ['--literal-pathspecs', 'ls-files', '-s', '--', file]))
+  const entries = lines(await runGit(cwd, ['--literal-pathspecs', 'ls-files', '-s', '--', file]))
   const [mode, sha, stage] = entries.length === 1 ? (entries[0] ?? '').split(/\s+/) : []
 
   return mode && stage === '0' ? (sha ?? null) : null
@@ -218,7 +218,7 @@ const hasVerifiedRebuild = async (wt: string, record: ResolutionRecord): Promise
 // Not left to the resolver, who may not run a mutating git command and cannot retype a lockfile: a
 // stray `pnpm install` would block every preview after it.
 const restoreLockfile = async (wt: string, record: ResolutionRecord): Promise<boolean> => {
-  return succeeds(git(wt, ['restore', `--source=${record.autoMergeTree}`, '--staged', '--worktree', '--', LOCKFILE]))
+  return succeeds(runGit(wt, ['restore', `--source=${record.autoMergeTree}`, '--staged', '--worktree', '--', LOCKFILE]))
 }
 
 /** Steps 2–5: stage the resolver's edits and prove the index is resolved, in scope and marker-free. */
@@ -329,7 +329,7 @@ const prepareUncommitted = async (
   if (!verify.ok) return blockRow(verified, 'verify-failed', verify.reason ?? 'the verify command failed')
 
   const afterVerify = await scopeViolations(wt, record)
-  const unstaged = lines(await git(wt, ['diff', '--name-only']))
+  const unstaged = lines(await runGit(wt, ['diff', '--name-only']))
 
   if (afterVerify.length > 0 || unstaged.length > 0 || (await writeTree(wt)) !== treeSha) {
     return blockRow(verified, 'verify-mutated-tree', 'the verify step changed the tree', [

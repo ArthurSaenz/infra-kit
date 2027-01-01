@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { $ } from 'zx'
 
 /** Rejects when the working directory is not in a git repository. */
@@ -27,4 +28,15 @@ export const probeIgnored = async (cwd: string, file: string): Promise<IgnorePro
   if (result.exitCode === 1) return { ignored: false }
 
   return { failure: result.stderr.trim() || `exit ${result.exitCode}` }
+}
+
+/** The absolute path of the git directory that all worktrees of the repo share. */
+export const readGitCommonDir = async (cwd: string): Promise<string> => {
+  return path.resolve(cwd, (await $({ cwd, quiet: true })`git rev-parse --git-common-dir`).stdout.trim())
+}
+
+export const hasSubmodules = async (cwd: string): Promise<boolean> => {
+  const result = await $({ cwd, quiet: true })`git submodule status`
+
+  return result.stdout.trim() !== ''
 }

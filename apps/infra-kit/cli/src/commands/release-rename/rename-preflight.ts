@@ -1,10 +1,9 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
-import { $ } from 'zx'
 
 import { fetchActiveRuns, fetchCompareStatus, fetchRenamePermissions, listOpenPRBodies } from 'src/integrations/gh'
-import { hasOperationInProgress } from 'src/integrations/git'
+import { hasOperationInProgress, hasSubmodules } from 'src/integrations/git'
 import { orcaCallerInsideTargets } from 'src/integrations/orca'
 import { defaultIsListening } from 'src/integrations/portless'
 import type { IsListening } from 'src/integrations/portless'
@@ -356,12 +355,6 @@ export const assertWorktreeIdle = async (worktreePath: string): Promise<void> =>
     remediation: 'stop the dev servers running there, then re-run',
     stderrExcerpt: `dev servers are listening from ${worktreePath} on port(s) ${ports.join(', ')}`,
   })
-}
-
-const hasSubmodules = async (worktreePath: string): Promise<boolean> => {
-  const result = await $({ cwd: worktreePath, quiet: true })`git submodule status`
-
-  return result.stdout.trim() !== ''
 }
 
 const pathExists = async (target: string): Promise<boolean> => {

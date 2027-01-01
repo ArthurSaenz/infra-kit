@@ -1,7 +1,7 @@
 import { $ } from 'zx'
 
-export const readHeadSha = async (): Promise<string> => {
-  const head = await $({ quiet: true })`git rev-parse HEAD`
+export const readHeadSha = async (cwd?: string): Promise<string> => {
+  const head = await $({ quiet: true, ...(cwd === undefined ? {} : { cwd }) })`git rev-parse HEAD`
 
   return head.stdout.trim()
 }

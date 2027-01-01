@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   addTrackingWorktree,
   addWorktree,
+  checkoutDetached,
   checkoutNewBranch,
   countDivergence,
   createBranchFromOrigin,
@@ -12,20 +13,26 @@ import {
   fetchOrigin,
   fetchOriginBranch,
   fetchOriginOrThrow,
+  fetchOriginPruned,
   fetchRefspec,
   grepTrackedFiles,
   hasLocalBranch,
   hasOriginBranchEndingIn,
+  hasSubmodules,
   hasValidBranchName,
   listDatedRefs,
   listOriginBranchLines,
   listRefs,
+  listUnmergedPaths,
+  mergeAndCommit,
   probeIgnored,
   probeOriginBranch,
   pruneWorktrees,
   pullFastForward,
   pushWithUpstream,
   readCommitLog,
+  readFileAtCommit,
+  readGitCommonDir,
   readHeadSha,
   readOriginDefaultBranch,
   readOriginHeads,
@@ -35,6 +42,8 @@ import {
   removeWorktree,
   runGit,
   showFile,
+  stageFile,
+  startMerge,
   switchBranch,
   tryDeleteLocalBranch,
   tryPushWithUpstream,
@@ -75,6 +84,86 @@ const QUIET = { quiet: true }
 
 /** One row per function: the exact command line, and the options that decide relay, rejection and directory. */
 const COMMANDS: [name: string, run: () => Promise<unknown>, command: string, options: Record<string, unknown>][] = [
+  [
+    'checkoutDetached',
+    () => {
+      return checkoutDetached('/repo', 'a1')
+    },
+    'git checkout --detach a1',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'mergeAndCommit',
+    () => {
+      return mergeAndCommit('/repo', 'a1', 'm')
+    },
+    'git merge a1 --no-edit -m m',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'startMerge',
+    () => {
+      return startMerge('/repo', 'a1', 'm')
+    },
+    'git merge --no-commit a1 -m m',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'listUnmergedPaths',
+    () => {
+      return listUnmergedPaths('/repo')
+    },
+    'git diff --name-only --diff-filter=U',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'readFileAtCommit',
+    () => {
+      return readFileAtCommit('/repo', 'a1', 'x')
+    },
+    'git show a1:x',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'stageFile',
+    () => {
+      return stageFile('/repo', 'x')
+    },
+    'git add -- x',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'fetchOriginPruned',
+    () => {
+      return fetchOriginPruned('/repo')
+    },
+    'git fetch origin --prune',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'readGitCommonDir',
+    () => {
+      return readGitCommonDir('/repo')
+    },
+    'git rev-parse --git-common-dir',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'hasSubmodules',
+    () => {
+      return hasSubmodules('/repo')
+    },
+    'git submodule status',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'readHeadSha, in a directory',
+    () => {
+      return readHeadSha('/repo')
+    },
+    'git rev-parse HEAD',
+    { ...QUIET, cwd: '/repo' },
+  ],
   [
     'addTrackingWorktree',
     () => {

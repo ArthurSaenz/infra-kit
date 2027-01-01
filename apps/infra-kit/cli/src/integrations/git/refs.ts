@@ -143,3 +143,8 @@ export const hasOriginBranchEndingIn = async (branch: string): Promise<boolean |
 
   return refs.exitCode === 0 ? refs.stdout.trim().length > 0 : null
 }
+
+/** Fetches every branch and drops the tracking refs of branches that are gone from origin. */
+export const fetchOriginPruned = async (cwd: string): Promise<void> => {
+  await $({ cwd, quiet: true })`git fetch origin --prune`
+}

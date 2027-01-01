@@ -1,9 +1,4 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
-import process from 'node:process'
-import { $ } from 'zx'
-
-import { lsRemoteHead, pushAtomic } from 'src/integrations/git'
+import { commitUnattended, lsRemoteHead, pushAtomic, runGit } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { confirmOrExit } from 'src/lib/command-echo'
 import { matchesCommandDeclined } from 'src/lib/errors/command-declined-error'
@@ -21,7 +16,6 @@ import { classifyRefs, fetchOrigin, mergeMessage } from '../merge-run'
 import { reportProgress } from '../progress'
 import { outsideEditsText } from './edit-scope'
 import { commitParents } from './git-probes'
-import { git } from './git-text'
 import { prepareBranch } from './prepare'
 import { discardResolution, idleOutcome } from './record-logic'
 import { selectRecords } from './select-records'
@@ -36,55 +30,19 @@ import type {
 
 const COMMIT_TIMEOUT_MS = 120_000
 
-/** `git commit` that can never wait on a human: no terminal prompt, no stdin, no controlling TTY. */
-// `detached` puts git in its own session and process group, so a hook or a gpg pinentry that opens
-// `/dev/tty` fails instead of hanging the run, and a hook that hangs anyway is killed as a group at
-// the timeout. Either way it is `hook-failed`, never retried.
-// `message` is the whole one: without `-m` git takes MERGE_MSG, which a resolver could have edited and
-// which lists the conflicts as comments.
+/** Commits the resolved merge without ever waiting on a human. A failure is `hook-failed`, never retried. */
 export const commitMerge = async (
   cwd: string,
   message: string,
   timeoutMs = COMMIT_TIMEOUT_MS,
 ): Promise<{ ok: true } | { ok: false; reason: string }> => {
-  const commit = $({
-    cwd,
-    quiet: true,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-  })`git commit --cleanup=strip -m ${message}`
+  const result = await commitUnattended(cwd, message, timeoutMs)
 
-  let timedOut = false
+  if (result.ok) return result
 
-  const timer = setTimeout(() => {
-    timedOut = true
-
-    const pid = commit.child?.pid
-
-    try {
-      if (pid) process.kill(-pid, 'SIGKILL')
-    } catch {
-      // Already gone.
-    }
-  }, timeoutMs)
-
-  try {
-    await commit
-
-    return { ok: true }
-  } catch (error) {
-    if (!timedOut) return { ok: false, reason: failureText(error) }
-
-    // A git killed mid-commit leaves its index lock behind, which would fail every later
-    // `--continue` in this CLI-owned worktree with "index.lock exists".
-    const lock = (await git(cwd, ['rev-parse', '--git-path', 'index.lock'])).trim()
-
-    await fs.rm(path.resolve(cwd, lock), { force: true })
-
-    return { ok: false, reason: `git commit timed out after ${timeoutMs}ms` }
-  } finally {
-    clearTimeout(timer)
+  return {
+    ok: false,
+    reason: 'error' in result ? failureText(result.error) : `git commit timed out after ${timeoutMs}ms`,
   }
 }
 
@@ -136,8 +94,8 @@ const commitApproved = async (
 
   if (!committed.ok) return fail('hook-failed', committed.reason)
 
-  const sha = (await git(wt, ['rev-parse', 'HEAD'])).trim()
-  const tree = (await git(wt, ['rev-parse', 'HEAD^{tree}'])).trim()
+  const sha = (await runGit(wt, ['rev-parse', 'HEAD'])).trim()
+  const tree = (await runGit(wt, ['rev-parse', 'HEAD^{tree}'])).trim()
 
   if (tree !== row.treeSha) {
     record.unapprovedCommit = sha

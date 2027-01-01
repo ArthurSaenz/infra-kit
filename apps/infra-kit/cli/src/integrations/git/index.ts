@@ -40,10 +40,20 @@ export {
 } from './merge-refs'
 export type { AtomicPushRef, AtomicPushResult, MergeTreeResult } from './merge-refs'
 export {
+  checkoutDetached,
+  commitUnattended,
+  listUnmergedPaths,
+  mergeAndCommit,
+  readFileAtCommit,
+  stageFile,
+  startMerge,
+} from './merging'
+export {
   deleteRef,
   fetchOrigin,
   fetchOriginBranch,
   fetchOriginOrThrow,
+  fetchOriginPruned,
   fetchRefspec,
   hasLocalBranch,
   hasOriginBranchEndingIn,
@@ -58,7 +68,7 @@ export {
   showFile,
 } from './refs'
 export type { DatedRef } from './refs'
-export { probeIgnored, verifyInsideRepo, verifyOriginExists } from './repo'
+export { hasSubmodules, probeIgnored, readGitCommonDir, verifyInsideRepo, verifyOriginExists } from './repo'
 export { runGit, shortSha, splitNul } from './run-git'
 export {
   assertPristineWorktree,

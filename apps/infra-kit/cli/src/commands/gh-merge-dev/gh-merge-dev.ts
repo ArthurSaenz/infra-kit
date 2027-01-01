@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
 import type { ReleasePRInfo } from 'src/integrations/gh'
 import {
+  fetchOriginPruned,
   getMainRepoRoot,
   listWorktrees,
   lsRemoteHead,
@@ -615,7 +615,7 @@ export const ghMergeDev = async (args: GhMergeDevArgs) => {
   }
 
   try {
-    await $({ cwd, quiet: true })`git fetch origin --prune`
+    await fetchOriginPruned(cwd)
   } catch (error) {
     throw new OperationError(error, {
       operation: 'fetch origin before planning the merges',
