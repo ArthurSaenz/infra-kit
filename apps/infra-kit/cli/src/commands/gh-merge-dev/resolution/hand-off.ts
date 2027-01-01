@@ -11,6 +11,7 @@ import { failureText } from '../failure-text'
 import { LOCKFILE } from '../lockfile-merge'
 import { mergeMessage } from '../merge-run'
 import { registerRunCleanup } from '../run-cleanup'
+import { matchesCheckConfig } from './edit-scope'
 import { ignoredPaths, rererePreResolvedPaths, unmergedPaths, writeTree } from './git-probes'
 import { git, nulFields, revParseQuiet } from './git-text'
 import { discardResolution, toResolution, touchesLockfileOnly } from './record-logic'
@@ -54,11 +55,16 @@ export const handOffBranches = async (args: {
   return outcomes
 }
 
-/** A verify fix's scope: every path either side changed since their merge base, the lockfile excepted. */
+/**
+ * What a resolver may edit: the conflicts, and every path either side changed since their merge base —
+ * a merge can break a file it merged cleanly. Never the lockfile, nor check configuration outside a
+ * conflict.
+ */
 const pathsEitherSideChanged = async (
   cwd: string,
   baseSha: string,
   devSha: string,
+  conflictPaths: string[],
 ): Promise<Pick<ResolutionRecord, 'editablePaths' | 'lockfileBothSides'>> => {
   const changedSince = async (from: string, to: string): Promise<string[]> => {
     return nulFields(await git(cwd, ['diff', '--name-only', '-z', '--no-renames', `${from}...${to}`]))
@@ -67,8 +73,10 @@ const pathsEitherSideChanged = async (
   const devSide = await changedSince(baseSha, devSha)
   const releaseSide = await changedSince(devSha, baseSha)
 
-  const editable = [...new Set([...devSide, ...releaseSide])].filter((file) => {
-    return file !== LOCKFILE
+  const conflicted = new Set(conflictPaths)
+
+  const editable = [...new Set([...conflictPaths, ...devSide, ...releaseSide])].filter((file) => {
+    return file !== LOCKFILE && (conflicted.has(file) || !matchesCheckConfig(file))
   })
 
   return {
@@ -106,7 +114,7 @@ const describeHandOff = async (
 
     return {
       conflictPaths: [],
-      ...(await pathsEitherSideChanged(worktreePath, baseSha, devSha)),
+      ...(await pathsEitherSideChanged(worktreePath, baseSha, devSha, [])),
       // git writes no AUTO_MERGE for a clean merge; the index already is that merge.
       autoMergeTree: await writeTree(worktreePath),
       rererePreResolved: [],
@@ -126,6 +134,7 @@ const describeHandOff = async (
 
   return {
     conflictPaths: unmerged,
+    ...(await pathsEitherSideChanged(worktreePath, baseSha, devSha, unmerged)),
     autoMergeTree,
     rererePreResolved: await rererePreResolvedPaths(worktreePath, unmerged),
     lockfileOnly: touchesLockfileOnly(unmerged),
@@ -145,11 +154,12 @@ const handOffOne = async (
   kind: HandOffKind,
   verify?: string,
 ): Promise<HandOffOutcome> => {
-  const existing = await readRecord(await recordPath(cwd, branch))
+  const statePath = await recordPath(cwd, branch)
+  const existing = await readRecord(statePath)
 
   if (existing) {
     return {
-      resolution: toResolution(existing, 'exists'),
+      resolution: toResolution(existing, 'exists', statePath),
       reason: `resolution-exists: ${existing.worktreePath} — finish it with --continue or drop it with --abort`,
     }
   }
@@ -204,7 +214,7 @@ const handOffOne = async (
 
     await writeRecord(cwd, record)
 
-    return { resolution: toResolution(record, record.lockfileOnly ? 'lockfile-only' : HAND_OFF_STATE[kind]) }
+    return { resolution: toResolution(record, record.lockfileOnly ? 'lockfile-only' : HAND_OFF_STATE[kind], statePath) }
   } catch (error) {
     await discard()
 

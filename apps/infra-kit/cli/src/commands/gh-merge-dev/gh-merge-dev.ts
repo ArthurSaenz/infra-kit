@@ -750,7 +750,7 @@ export const ghMergeDevMcpTool = defineMcpTool({
       .boolean()
       .optional()
       .describe(
-        'Check the selected resolutions (only conflicted paths edited, no markers, install passes), preview them, and on confirmation commit exactly the previewed tree and push atomically. Excludes `keepConflicts`, `abort` and `dryRun`.',
+        'Check the selected resolutions (only editable paths edited, no markers, install passes), preview them, and on confirmation commit exactly the previewed tree and push atomically. Excludes `keepConflicts`, `abort` and `dryRun`.',
       ),
     abort: z
       .boolean()
@@ -797,14 +797,16 @@ export const ghMergeDevMcpTool = defineMcpTool({
               baseSha: z.string(),
               devSha: z.string(),
               conflictPaths: z.array(z.string()),
+              editableCount: z.number().optional(),
               editablePaths: z.array(z.string()).optional(),
+              statePath: z.string(),
               lockfileOnly: z.boolean(),
               rererePreResolved: z.array(z.string()),
               state: z.enum(['needs-agent', 'lockfile-only', 'verify-failed', 'exists']),
             })
             .optional()
             .describe(
-              'The `keepConflicts` hand-off for a conflicted branch, or for a clean merge that failed verify (`verify-failed`: edit only `editablePaths`)',
+              'The `keepConflicts` hand-off for a conflicted branch, or for a clean merge that failed verify (`verify-failed`). Edit only the `editablePaths` of the JSON file at `statePath`',
             ),
           blocked: z
             .object({

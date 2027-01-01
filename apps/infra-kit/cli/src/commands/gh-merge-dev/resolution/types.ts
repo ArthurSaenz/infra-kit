@@ -5,8 +5,12 @@ export interface Resolution {
   baseSha: string
   devSha: string
   conflictPaths: string[]
-  /** Present on a `verify-failed` hand-off: the paths its fix may edit. */
+  /** How many paths may be edited; the list is `editablePaths` in the file at `statePath`. */
+  editableCount?: number
+  /** The same list, on a clean merge that failed verify. */
   editablePaths?: string[]
+  /** The hand-off's state file. */
+  statePath: string
   lockfileOnly: boolean
   rererePreResolved: string[]
   state: ResolutionState

@@ -24,8 +24,9 @@ export interface ResolutionRecord {
   devSha: string
   conflictPaths: string[]
   /**
-   * A clean merge handed off because verify failed: every path either side changed since the merge
-   * base, the lockfile excepted. Replaces `conflictPaths` as the scope; absent on a conflict hand-off.
+   * The scope: the conflicts and every path either side changed since the merge base, without the
+   * lockfile and without check configuration that did not conflict. Absent on a conflict handed off by
+   * a CLI up to 0.70.x, whose scope is `conflictPaths`.
    */
   editablePaths?: string[]
   /** Both sides changed the lockfile, so git's clean text merge of it is unproven: the CLI rebuilds it. */

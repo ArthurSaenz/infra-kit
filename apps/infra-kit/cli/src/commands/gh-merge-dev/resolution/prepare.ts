@@ -21,7 +21,7 @@ import {
   writeTree,
 } from './git-probes'
 import { git, lines, revParseQuiet } from './git-text'
-import { lockfileRebuilt, outOfScopeDetail } from './record-logic'
+import { lockfileRebuilt, markerBase, outOfScopeDetail } from './record-logic'
 import type { Blocked, BlockedCode, ContinuePlanRow, VerifyResult } from './types'
 import { runVerify, verifyCommand, withoutInstall } from './verify'
 
@@ -163,11 +163,11 @@ const rebuildLockfile = async (cwd: string, record: ResolutionRecord): Promise<B
   const stagedBefore = await stagedBlob(wt, LOCKFILE)
   const previousRebuild = record.lockfileBlob
 
-  // A clean merge stages git's own text merge of the lockfile: until the CLI's first rebuild, that
+  // Where the lockfile did not conflict, git staged its own text merge of it: until the CLI's first rebuild, that
   // blob is the hand-off's, not a foreign edit.
   const isHandOffBlob =
     previousRebuild === undefined &&
-    record.editablePaths !== undefined &&
+    !record.conflictPaths.includes(LOCKFILE) &&
     stagedBefore === (await revParseQuiet(wt, `${record.autoMergeTree}:${LOCKFILE}`))
 
   const merged = await mergeLockfile(wt, record.devSha)
@@ -216,14 +216,14 @@ const hasVerifiedRebuild = async (wt: string, record: ResolutionRecord): Promise
 const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Blocked | null> => {
   const wt = record.worktreePath
 
-  // An editable scope can span hundreds of paths; staging only the ones touched keeps `git add` short.
+  // The scope can span hundreds of paths; staging only the ones touched keeps `git add` short.
   const editable = new Set(record.editablePaths)
 
-  const toStage = record.editablePaths
-    ? (await worktreeSideChanges(wt)).filter((file) => {
-        return editable.has(file)
-      })
-    : record.conflictPaths
+  const touched = (await worktreeSideChanges(wt)).filter((file) => {
+    return editable.has(file)
+  })
+
+  const toStage = [...new Set([...record.conflictPaths, ...touched])]
 
   await stageConflictPaths(
     wt,
@@ -249,8 +249,7 @@ const resolveIndex = async (cwd: string, record: ResolutionRecord): Promise<Bloc
   let markers: string[]
 
   try {
-    // A clean merge's own content may carry a `=======` line; only the resolver's lines count there.
-    markers = await markerPaths(wt, record.editablePaths ? record.autoMergeTree : 'HEAD')
+    markers = await markerPaths(wt, markerBase(record))
   } catch (error) {
     return { code: 'markers-remaining', detail: `the marker check could not run: ${failureText(error)}` }
   }

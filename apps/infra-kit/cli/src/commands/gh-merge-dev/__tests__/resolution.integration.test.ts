@@ -1151,6 +1151,232 @@ describe('--continue (AC 3–13)', () => {
   })
 })
 
+describe('the scope of a conflict hand-off', () => {
+  const RELEASE = 'release/v5.0.0'
+
+  const manifest = (name: string, deps: Record<string, string> = {}): string => {
+    return `${JSON.stringify({ name, version: '1.0.0', dependencies: deps })}\n`
+  }
+
+  const relock: Edit = async (repo) => {
+    await $({ cwd: repo, quiet: true })`pnpm install --lockfile-only --ignore-scripts`
+  }
+
+  /**
+   * `a.ts` conflicts; `b.ts` is changed by the release and `dev.ts` by dev only. `release` and `dev`
+   * add to each side.
+   */
+  const scopeFixture = (extra: { release?: Edit; dev?: Edit } = {}): Promise<Fixture> => {
+    return makeFixture({
+      base: {
+        'package.json': '{"name":"root","private":true}\n',
+        'pnpm-workspace.yaml': 'packages:\n  - packages/*\n',
+        '.gitignore': 'node_modules\n',
+        'a.ts': 'base\n',
+        'b.ts': 'base\n',
+        'dev.ts': 'base\n',
+        'untouched.ts': 'base\n',
+        'tsconfig.json': '{}\n',
+        'packages/a/package.json': manifest('a'),
+        'packages/b/package.json': manifest('b'),
+        'packages/c/package.json': manifest('c'),
+      },
+      prepareBase: relock,
+      releases: {
+        [RELEASE]: async (repo) => {
+          await write(repo, 'a.ts', 'release\n')
+          await write(repo, 'b.ts', 'release\n')
+          await extra.release?.(repo)
+        },
+      },
+      dev: async (repo) => {
+        await write(repo, 'a.ts', 'dev\n')
+        await write(repo, 'dev.ts', 'dev\n')
+        await extra.dev?.(repo)
+      },
+    })
+  }
+
+  const handOffScope = async (extra?: Parameters<typeof scopeFixture>[0]) => {
+    const { repo } = await scopeFixture(extra)
+    const handed = await handOff()
+
+    return { repo, wt: worktreeOf(repo, RELEASE), resolution: handed.results[0]?.resolution }
+  }
+
+  it('carries a fix in a file git merged cleanly, in one merge commit', async () => {
+    const { repo, wt, resolution } = await handOffScope()
+
+    expect(resolution).toMatchObject({ state: 'needs-agent', conflictPaths: ['a.ts'], editableCount: 3 })
+    expect(resolution).not.toHaveProperty('editablePaths')
+
+    expect(JSON.parse(await fs.readFile(resolution?.statePath ?? '', 'utf8')).editablePaths).toEqual([
+      'a.ts',
+      'b.ts',
+      'dev.ts',
+    ])
+
+    await write(wt, 'a.ts', 'resolved\n')
+    await write(wt, 'b.ts', 'fixed\n')
+
+    expect((await preview('5.0.0')).row.blocked).toBeUndefined()
+    expect((await confirmContinue('5.0.0')).results).toMatchObject([{ status: 'merged', pushed: true }])
+
+    const pushed = await originSha(repo, RELEASE)
+
+    expect(await git(repo, 'show', `${pushed}:a.ts`)).toBe('resolved')
+    expect(await git(repo, 'show', `${pushed}:b.ts`)).toBe('fixed')
+    expect((await git(repo, 'rev-list', '--parents', '-n', '1', pushed)).split(' ')).toHaveLength(3)
+  })
+
+  it.each(['untouched.ts', 'new.ts', 'tsconfig.json'])('refuses %s', async (file) => {
+    const { wt } = await handOffScope()
+
+    await write(wt, 'a.ts', 'resolved\n')
+    await write(wt, file, '{"edited":true}\n')
+
+    expect((await preview('5.0.0')).row.blocked).toMatchObject({ code: 'out-of-scope-edit', paths: [file] })
+  })
+
+  it('refuses check configuration that only one side changed', async () => {
+    const changed = await handOffScope({
+      release: (repo) => {
+        return write(repo, 'tsconfig.json', '{"release":true}\n')
+      },
+    })
+
+    await write(changed.wt, 'a.ts', 'resolved\n')
+    await write(changed.wt, 'tsconfig.json', '{}\n')
+
+    expect((await preview('5.0.0')).row.blocked).toMatchObject({
+      code: 'out-of-scope-edit',
+      paths: ['tsconfig.json'],
+    })
+  })
+
+  it('accepts check configuration that conflicted', async () => {
+    const conflicted = await handOffScope({
+      release: (repo) => {
+        return write(repo, 'tsconfig.json', '{"release":true}\n')
+      },
+      dev: (repo) => {
+        return write(repo, 'tsconfig.json', '{"dev":true}\n')
+      },
+    })
+
+    expect(conflicted.resolution?.conflictPaths).toEqual(['a.ts', 'tsconfig.json'])
+    await write(conflicted.wt, 'a.ts', 'resolved\n')
+    await write(conflicted.wt, 'tsconfig.json', '{}\n')
+
+    expect((await preview('5.0.0')).row.blocked).toBeUndefined()
+  })
+
+  it('finds a leftover marker although the file is in the editable scope', async () => {
+    await handOffScope()
+
+    expect((await preview('5.0.0')).row.blocked).toMatchObject({ code: 'markers-remaining', paths: ['a.ts'] })
+  })
+
+  describe('the lockfile, on the first preview', () => {
+    const addDependency = (pkg: string): Edit => {
+      return async (repo) => {
+        await write(repo, `packages/${pkg}/package.json`, manifest(pkg, { b: 'workspace:*' }))
+        await relock(repo)
+      }
+    }
+
+    it('is rebuilt when a manifest was edited, although it merged cleanly', async () => {
+      const { repo, wt } = await handOffScope({ release: addDependency('a') })
+
+      await write(wt, 'a.ts', 'resolved\n')
+      await write(wt, 'packages/a/package.json', manifest('a', { c: 'workspace:*' }))
+
+      const { row } = await preview('5.0.0')
+
+      expect(row.blocked).toBeUndefined()
+      expect(row.lockfileMerged).toBe(true)
+      await confirmContinue('5.0.0')
+
+      const lockfile = await git(repo, 'show', `${await originSha(repo, RELEASE)}:pnpm-lock.yaml`)
+
+      expect(lockfile).toMatch(/packages\/a:\n {4}dependencies:\n {6}c:/)
+    })
+
+    it('is rebuilt when both sides changed it', async () => {
+      const { wt } = await handOffScope({ release: addDependency('a'), dev: addDependency('c') })
+
+      await write(wt, 'a.ts', 'resolved\n')
+
+      const { row } = await preview('5.0.0')
+
+      expect(row.conflictPaths).toEqual(['a.ts'])
+      expect(row.blocked).toBeUndefined()
+      expect(row.lockfileMerged).toBe(true)
+    })
+
+    it('is rebuilt when it conflicted beside code', async () => {
+      const { wt } = await handOffScope({
+        release: async (repo) => {
+          await write(repo, 'packages/a/package.json', manifest('a', { b: 'workspace:*' }))
+          await relock(repo)
+        },
+        dev: async (repo) => {
+          await write(repo, 'packages/a/package.json', manifest('a', { c: 'workspace:*' }))
+          await relock(repo)
+        },
+      })
+
+      await write(wt, 'a.ts', 'resolved\n')
+      await write(wt, 'packages/a/package.json', manifest('a', { b: 'workspace:*', c: 'workspace:*' }))
+
+      const { row } = await preview('5.0.0')
+
+      expect(row.conflictPaths).toContain('pnpm-lock.yaml')
+      expect(row.blocked).toBeUndefined()
+      expect(row.lockfileMerged).toBe(true)
+    })
+
+    it('stays as git merged it when only dev changed it', async () => {
+      const { repo, wt } = await handOffScope({ dev: addDependency('c') })
+
+      await write(wt, 'a.ts', 'resolved\n')
+
+      const { row } = await preview('5.0.0')
+
+      expect(row.blocked).toBeUndefined()
+      expect(row.lockfileMerged).toBe(false)
+      await confirmContinue('5.0.0')
+
+      expect(await git(repo, 'show', `${await originSha(repo, RELEASE)}:pnpm-lock.yaml`)).toBe(
+        await git(repo, 'show', 'origin/dev:pnpm-lock.yaml'),
+      )
+    })
+  })
+
+  it('a hand-off of an older CLI keeps its narrow scope', async () => {
+    const { repo, wt } = await handOffScope()
+    const stateFile = statePathOf(repo, RELEASE)
+
+    const older = JSON.parse(await fs.readFile(stateFile, 'utf8'))
+
+    delete older.editablePaths
+    delete older.lockfileBothSides
+    await fs.writeFile(stateFile, JSON.stringify(older))
+    await write(wt, 'a.ts', 'resolved\n')
+    await write(wt, 'b.ts', 'fixed\n')
+
+    expect((await preview('5.0.0')).row.blocked).toMatchObject({
+      code: 'out-of-scope-edit',
+      paths: ['b.ts'],
+      detail: 'only the conflicted paths may change',
+    })
+
+    await write(wt, 'b.ts', 'release\n')
+
+    expect((await preview('5.0.0')).row.blocked).toBeUndefined()
+  })
+})
+
 describe('lockfile-only conflict (AC 3, S0-PASS)', () => {
   // Needs the npm registry (or a warm pnpm metadata cache) for ms / is-odd / is-number.
   const lockfileFixture = (): Promise<Fixture> => {

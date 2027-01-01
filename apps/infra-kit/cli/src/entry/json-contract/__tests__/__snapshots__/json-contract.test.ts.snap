@@ -3075,7 +3075,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
               },
               "resolution": {
                 "additionalProperties": false,
-                "description": "The \`keepConflicts\` hand-off for a conflicted branch, or for a clean merge that failed verify (\`verify-failed\`: edit only \`editablePaths\`)",
+                "description": "The \`keepConflicts\` hand-off for a conflicted branch, or for a clean merge that failed verify (\`verify-failed\`). Edit only the \`editablePaths\` of the JSON file at \`statePath\`",
                 "properties": {
                   "baseSha": {
                     "type": "string",
@@ -3088,6 +3088,9 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                   },
                   "devSha": {
                     "type": "string",
+                  },
+                  "editableCount": {
+                    "type": "number",
                   },
                   "editablePaths": {
                     "items": {
@@ -3113,6 +3116,9 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                     ],
                     "type": "string",
                   },
+                  "statePath": {
+                    "type": "string",
+                  },
                   "worktreePath": {
                     "type": "string",
                   },
@@ -3122,6 +3128,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                   "baseSha",
                   "devSha",
                   "conflictPaths",
+                  "statePath",
                   "lockfileOnly",
                   "rererePreResolved",
                   "state",

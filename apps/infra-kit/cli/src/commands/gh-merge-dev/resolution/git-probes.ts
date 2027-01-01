@@ -18,13 +18,15 @@ const matchesManifest = (file: string): boolean => {
 
 /**
  * Whether `--continue` rebuilds the lockfile from dev — and so may change it. Never the resolver's:
- * on a clean hand-off git's merge of it stands unless both sides changed it or a manifest was edited.
+ * git's own merge of it stands unless it conflicted, both sides changed it, or a manifest was edited.
  */
 // Rebuilding on every manifest dev touched would re-resolve the release's ranged pins for a failure
 // the lockfile had no part in. Once rebuilt it stays the CLI's, so reverting the manifest edit
 // cannot leave a hand-made lockfile behind.
 export const lockfileIsCliOwned = async (cwd: string, record: ResolutionRecord): Promise<boolean> => {
-  if (!record.editablePaths) return record.conflictPaths.includes(LOCKFILE)
+  if (record.conflictPaths.includes(LOCKFILE)) return true
+  // A conflict handed off by a CLI older than `editablePaths` there: no manifest outside it was editable.
+  if (!record.editablePaths) return false
   if (record.lockfileBothSides || record.lockfileBlob !== undefined) return true
 
   const staged = nulFields(
@@ -103,7 +105,7 @@ const liesUnderAgentState = (file: string): boolean => {
 export const scopeViolations = async (cwd: string, record: ResolutionRecord): Promise<string[]> => {
   const allowed = new Set(scopeOf(record))
 
-  if (record.editablePaths && (await lockfileIsCliOwned(cwd, record))) allowed.add(LOCKFILE)
+  if (await lockfileIsCliOwned(cwd, record)) allowed.add(LOCKFILE)
 
   const knownIgnored = new Set([...record.ignoredAtHandoff, ...(record.ignoredByVerify ?? [])])
 

@@ -15,13 +15,29 @@ export const touchesLockfileOnly = (conflictPaths: string[] | undefined): boolea
   return conflictPaths?.length === 1 && conflictPaths[0] === LOCKFILE
 }
 
-export const toResolution = (record: ResolutionRecord, state: ResolutionState): Resolution => {
+/** git merged it with no conflict, and it was handed off because verify failed. */
+const wasCleanMerge = (record: ResolutionRecord): boolean => {
+  return record.conflictPaths.length === 0
+}
+
+/** The index a resolver's conflict markers are looked for against. */
+// A clean merge's own content may carry a `=======` line, so only the resolver's lines count there.
+// For a conflict, AUTO_MERGE holds git's own markers: against it, leftover ones would be invisible.
+export const markerBase = (record: ResolutionRecord): string => {
+  return wasCleanMerge(record) ? record.autoMergeTree : 'HEAD'
+}
+
+/** `statePath` is the record's file: a conflict's scope can be hundreds of paths, so it is read there. */
+export const toResolution = (record: ResolutionRecord, state: ResolutionState, statePath: string): Resolution => {
   return {
     worktreePath: record.worktreePath,
     baseSha: record.baseSha,
     devSha: record.devSha,
     conflictPaths: record.conflictPaths,
-    ...(record.editablePaths ? { editablePaths: record.editablePaths } : {}),
+    ...(record.editablePaths ? { editableCount: record.editablePaths.length } : {}),
+    // Listed for a clean merge only: a skill older than `statePath` reads the scope of one here.
+    ...(record.editablePaths && wasCleanMerge(record) ? { editablePaths: record.editablePaths } : {}),
+    statePath,
     lockfileOnly: record.lockfileOnly,
     rererePreResolved: record.rererePreResolved,
     state,
