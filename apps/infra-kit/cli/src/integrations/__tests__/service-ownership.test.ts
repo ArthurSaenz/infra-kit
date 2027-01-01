@@ -276,7 +276,13 @@ describe('the scanner reports each forbidden form', () => {
     expect(foreignTaggedCalls(at('commands/x/x.ts', text))).toEqual(['commands/x/x.ts git'])
   })
 
-  it.each(["spawn('gh', ['pr'])", "capture('gh', ['pr'])", "execFileSync('gh')"])('literal argv: %s', (text) => {
+  it.each([
+    "spawn('gh', ['pr'])",
+    "capture('gh', ['pr'])",
+    "execFileSync('gh')",
+    "execSync('gh pr list')",
+    'execSync(`gh pr list`)',
+  ])('literal argv: %s', (text) => {
     expect(foreignLiteralArgv(at('commands/x/x.ts', text))).toEqual(['commands/x/x.ts gh'])
   })
 
@@ -313,6 +319,10 @@ describe('the scanner reports each forbidden form', () => {
     expect(unlistedAdapterBinaries(at('integrations/new/run.ts', '$`newtool list`'))).toEqual([
       'integrations/new/run.ts newtool',
     ])
+
+    expect(unlistedAdapterBinaries(at('integrations/new/run.ts', "spawn('newtool', ['list'])"))).toEqual([
+      'integrations/new/run.ts newtool',
+    ])
   })
 
   it.each(RAW_DOORS)('a new importer of $name', ({ name, home }) => {
@@ -324,9 +334,25 @@ describe('the scanner reports each forbidden form', () => {
   })
 
   it.each([
+    "import * as git from 'src/integrations/git'\nawait git.runGit('/r', [])",
+    "const { runGit } = await import('src/integrations/git')",
+    "const { runGit } = await import('../../integrations/git')",
+    "import {\n  // plumbing: see x.y\n  runGit,\n  /* and this */ showFile,\n} from 'src/integrations/git'",
+  ])('another way to import a raw door: %j', (text) => {
+    expect(importersOf('runGit', 'integrations/git/', at('commands/x/x.ts', text))).toEqual(['commands/x/x.ts'])
+  })
+
+  it('a namespace or lazy import that does not use the door', () => {
+    const files = at('commands/x/x.ts', "const { showFile } = await import('src/integrations/git')")
+
+    expect(importersOf('runGit', 'integrations/git/', files)).toEqual([])
+  })
+
+  it.each([
     "import type { JiraConfig } from 'src/integrations/jira'",
     "import { findVersionById } from 'src/integrations/jira/api'",
     "import { findVersionById } from '../jira/api'",
+    "const jira = await import('src/integrations/jira')",
   ])('a new importer of Jira: %s', (text) => {
     expect(importersOfPath(JIRA_PATH, 'integrations/jira/', at('integrations/gh/x.ts', text))).toEqual([
       'integrations/gh/x.ts',

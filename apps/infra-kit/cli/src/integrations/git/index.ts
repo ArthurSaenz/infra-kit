@@ -14,7 +14,6 @@ export {
   tryPushWithUpstream,
   trySwitchBranch,
 } from './branches'
-export type { FastForwardRefusal } from './branches'
 export {
   commitTree,
   createEmptyCommit,

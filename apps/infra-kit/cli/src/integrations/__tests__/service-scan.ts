@@ -31,7 +31,8 @@ export const SHELL_TOOLS = ['mkdir', 'sleep']
 
 // `$`, an identifier or a closing paren, then a backtick and the binary. A space or a backtick ends the name.
 const TAGGED_CALL = /(?:\$|\b[a-z_]\w*|\))`([a-z][\w-]*)(?=[ `])/gi
-const LITERAL_ARGV = /\b(?:spawn|exec|nodeSpawn|run|capture)\w*\(\s*['"]([\w-]+)['"]/g
+// The name alone, or the start of a whole command line: `spawn('git', …)` and `execSync('git status')`.
+const LITERAL_ARGV = /\b(?:spawn|exec|nodeSpawn|run|capture)\w*\(\s*['"`]([\w-]+)(?=['"`\s])/g
 const DYNAMIC_IMPORT = /import\(\s*['"]([^'"]+)['"]/g
 const STATIC_IMPORT = /^(?:import|export) ([\w\s{},*$]*)\bfrom ['"]([^'"]+)['"]/gm
 
@@ -45,6 +46,20 @@ const captures = (text: string, pattern: RegExp): string[] => {
   })
 }
 
+/** Without comments, so that one inside an import's braces does not hide the import. */
+const withoutComments = (text: string): string => {
+  return text
+    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((line) => {
+      const start = line.lastIndexOf('//')
+
+      // A quote after the slashes means that they are part of a string, such as a URL.
+      return start === -1 || /['"`]/.test(line.slice(start)) ? line : line.slice(0, start)
+    })
+    .join('\n')
+}
+
 interface StaticImport {
   isTypeOnly: boolean
   /** Runtime names only: `type X` inside the braces is left out. */
@@ -53,7 +68,7 @@ interface StaticImport {
 }
 
 export const staticImports = (text: string): StaticImport[] => {
-  return [...text.matchAll(STATIC_IMPORT)].map((match) => {
+  return [...withoutComments(text).matchAll(STATIC_IMPORT)].map((match) => {
     const clause = match[1] as string
 
     const names = clause
@@ -117,7 +132,7 @@ export const unlistedAdapterBinaries = (files: SourceFile[]): string[] => {
         return path.startsWith('integrations/')
       })
       .flatMap(({ path, text }) => {
-        return captures(text, TAGGED_CALL)
+        return [...captures(text, TAGGED_CALL), ...captures(text, LITERAL_ARGV)]
           .filter((binary) => {
             return !(binary in BINARY_OWNERS) && !SHELL_TOOLS.includes(binary)
           })
@@ -128,13 +143,18 @@ export const unlistedAdapterBinaries = (files: SourceFile[]): string[] => {
   )
 }
 
-/** Files outside `home` that import from a path `pattern` matches, types included. */
+/** Files outside `home` that import from a path `pattern` matches, types and lazy imports included. */
 export const importersOfPath = (pattern: RegExp, home: string, files: SourceFile[]): string[] => {
   return files
     .filter(({ path, text }) => {
       return (
         !path.startsWith(home) &&
-        staticImports(text).some(({ from }) => {
+        [
+          ...staticImports(text).map(({ from }) => {
+            return from
+          }),
+          ...captures(text, DYNAMIC_IMPORT),
+        ].some((from) => {
           return pattern.test(from)
         })
       )
@@ -165,15 +185,36 @@ export const exportedNames = (text: string): string[] => {
   return [...declared, ...listed].sort()
 }
 
-/** Files outside `home` that import `name` at runtime. */
+/** Whether `from`, as written in the file at `path`, leads into `home`. */
+const leadsInto = (home: string, path: string, from: string): boolean => {
+  const target = from.startsWith('src/') ? from.slice('src/'.length) : posix.join(posix.dirname(path), from)
+  const folder = home.replace(/(?:\/|\.ts)$/, '')
+
+  return target.replace(/\.[jt]s$/, '') === folder || target.startsWith(`${folder}/`)
+}
+
+/**
+ * Files outside `home` that import `name` at runtime. A namespace or a lazy import of its module counts when
+ * the file mentions the name.
+ */
 export const importersOf = (name: string, home: string, files: SourceFile[]): string[] => {
   return files
     .filter(({ path, text }) => {
       if (path.startsWith(home)) return false
 
-      return staticImports(text).some((entry) => {
-        return !entry.isTypeOnly && entry.names.includes(name)
+      const isMentioned = new RegExp(String.raw`\b${name}\b`).test(text)
+
+      const isNamed = staticImports(text).some(({ isTypeOnly, names, from }) => {
+        return !isTypeOnly && (names.includes(name) || (isMentioned && names[0] === '*' && leadsInto(home, path, from)))
       })
+
+      return (
+        isNamed ||
+        (isMentioned &&
+          captures(text, DYNAMIC_IMPORT).some((from) => {
+            return leadsInto(home, path, from)
+          }))
+      )
     })
     .map(({ path }) => {
       return path
