@@ -63,7 +63,7 @@ one infra-kit manages. A recipe the risk predicate refuses is **printed, not run
 ### Step 3 — show the report
 
 The call ends with one report on stderr, in every mode and `--json` included, and the `Bash` result
-carries it: a section per part (Local setup, Tools, Portless service) with its rollup, the closing
+carries it: a section per part (Local setup, Tools, Portless service, Machine) with its rollup, the closing
 totals, then the `source ~/.zshrc` reminder as the last line. A tool recipe's `running` lines stream above it while that recipe runs.
 **Show the report to the human as Markdown tables, built from the JSON `report` array.** That array
 holds the exact rows printed on stderr, already sectioned. The stderr copy is wrapped to a fixed
@@ -95,6 +95,8 @@ stdout is one JSON document:
 - `portlessService` — the portless step: the `link` and `node` outcomes, the `service` verdict, and
   `command`, the service install line a human runs when the service is absent or out of date (`null`
   otherwise).
+- `machineDaemon` — the background service step (macOS): its `outcome`, and a `message` with an optional
+  `detail` when it did not start. `infra-kit daemon-remove` removes the service for good.
 - `report` — the exact rows printed on stderr, each with a `status` of `ok`, `changed`, `skipped`,
   `manual`, `warn` or `fail`, and `notes` on the rows a human has to read.
 - `converged` — whether the dependency step could act at all. `false` under `--skip-tools`.

@@ -8,11 +8,13 @@ import type {
   PortlessNodeResult,
   ServiceTargetState,
 } from 'src/integrations/portless'
+import type { DaemonOutcome } from 'src/lib/machine'
 import type { RunRow, RunSection, RunStatus } from 'src/lib/render/run-report'
 
 import type { ToolResult } from '../converge'
 import {
   INIT_STEPS,
+  daemonStatus,
   initEntryStatus,
   portlessLinkStatus,
   portlessNodeStatus,
@@ -65,6 +67,21 @@ const NODE_OUTCOMES: Record<PortlessNodeOutcome, RunStatus> = {
   failed: 'fail',
 }
 
+const DAEMON_OUTCOMES: Record<DaemonOutcome, RunStatus> = {
+  installed: 'changed',
+  updated: 'changed',
+  restarted: 'changed',
+  unchanged: 'ok',
+  'skipped-platform': 'skipped',
+  'skipped-local': 'skipped',
+  removed: 'skipped',
+  'no-session': 'manual',
+  disabled: 'manual',
+  'path-unresolved': 'manual',
+  'held-back': 'manual',
+  failed: 'fail',
+}
+
 const SERVICE_STATES: Record<ServiceTargetState | 'skipped', RunStatus> = {
   converged: 'ok',
   absent: 'manual',
@@ -98,6 +115,7 @@ const input = (over: Partial<SetupReportInput> = {}): SetupReportInput => {
     init: [],
     tools: [],
     portless: { link: 'unchanged', node: nodeResult('unchanged'), service: 'converged', command: null },
+    daemon: { outcome: 'unchanged', message: 'already runs' },
     ...over,
   }
 }
@@ -125,6 +143,10 @@ describe('every source vocabulary maps onto exactly one row status', () => {
 
   it.each(Object.entries(LINK_OUTCOMES))('portless link %s → %s', (outcome, status) => {
     expect(portlessLinkStatus(outcome as PortlessLinkOutcome)).toBe(status)
+  })
+
+  it.each(Object.entries(DAEMON_OUTCOMES))('machine daemon %s → %s', (outcome, status) => {
+    expect(daemonStatus(outcome as DaemonOutcome)).toBe(status)
   })
 
   it.each(Object.entries(NODE_OUTCOMES))('portless node %s → %s', (outcome, status) => {

@@ -21,6 +21,7 @@ const payload = (overrides: Partial<Payload> = {}): Payload => {
     init: [{ step: 'zshrc', outcome: 'unchanged', message: 'ok' }],
     tools: [{ id: 'gh', action: 'skipped', before: { present: true }, detail: 'would update' }],
     portlessService: { link: 'unchanged', node: 'unchanged', command: null },
+    machineDaemon: { outcome: 'unchanged', message: 'already runs' },
     ...overrides,
   }
 }

@@ -4,6 +4,7 @@ import { commandCatalog } from 'src/entry/command-catalog'
 import type { ProbeDeps } from 'src/lib/dependency-probe'
 import { DEPENDENCY_IDS } from 'src/lib/dependency-registry'
 import type { DependencyId } from 'src/lib/dependency-registry'
+import { realDaemonDeps } from 'src/lib/machine'
 
 import { doctor } from '../doctor'
 
@@ -131,7 +132,8 @@ vi.mock('zx', async () => {
 })
 
 const rows = async () => {
-  return (await doctor({ probeDeps: mixedInstall() })).structuredContent.checks
+  return (await doctor({ probeDeps: mixedInstall(), machineDeps: realDaemonDeps({ home: '/nowhere' }) }))
+    .structuredContent.checks
 }
 
 const rowNamed = async (name: string) => {

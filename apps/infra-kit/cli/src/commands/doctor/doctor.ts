@@ -23,6 +23,7 @@ import type { DependencyId } from 'src/lib/dependency-registry'
 // the writer's reach cannot drift apart (see the gate comment beside the plugin rows below).
 import { resolveGitRoot } from 'src/lib/git-root'
 import { getInfraKitConfigPaths } from 'src/lib/infra-kit-config'
+import type { DaemonDeps } from 'src/lib/machine'
 import { defineMcpTool, textContent } from 'src/types'
 
 import packageJson from '../../../package.json' with { type: 'json' }
@@ -37,6 +38,7 @@ import { checkCommand } from './checks/command'
 import { checkEnvTokensConfigured, checkTokenStorePerms, checkTokenStorePresent } from './checks/env-tokens'
 import { checkAgentFiles } from './checks/guidance'
 import { checkHeavySlots } from './checks/heavy'
+import { checkMachineDaemon } from './checks/machine'
 import { checkPortless, pruneStalePortlessRoutes } from './checks/portless'
 import type { PortlessCheckDeps } from './checks/portless'
 import { checkInfraKitConfigValid, checkLegacyUserGlobalConfig, checkUserOverridePath } from './checks/project-config'
@@ -66,6 +68,8 @@ export const doctor = async (
     fix?: boolean
     probeDeps?: ProbeDeps
     portlessDeps?: PortlessCheckDeps
+    /** Machine-daemon seams for tests; production omits it. */
+    machineDeps?: DaemonDeps
     /** The command catalog the `Agent allowlist` row matches against; without it the row is a `skip`. */
     catalog?: readonly AllowlistCatalogEntry[]
   } = {},
@@ -206,6 +210,7 @@ export const doctor = async (
     await checkMergeDevResolutions(gitRoot),
     ...portlessChecks,
     await checkHeavySlots(),
+    await checkMachineDaemon(packageJson.version, options.machineDeps),
     ...(await checkAgentFiles()),
     ...pluginChecks,
     checkAutoSetup(readAutoSetupRecord(), packageJson.version),

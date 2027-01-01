@@ -27,11 +27,13 @@ import {
   writeAutoSetupRecord,
 } from 'src/lib/auto-setup/record'
 import type { AutoSetupRecord, AutoSetupRun } from 'src/lib/auto-setup/record'
+import type { DaemonResult } from 'src/lib/machine'
 import { acquireUpdateLock } from 'src/lib/update-check/lock'
 import { textContent } from 'src/types'
 
 import packageJson from '../../../package.json' with { type: 'json' }
 import { rerunSetupCommand } from './init'
+import { daemonStatus } from './report'
 
 /** One setup run measured at a few seconds; three minutes is a wedged child, not a slow one. */
 export const AUTO_SETUP_RUN_TIMEOUT_MS = 3 * 60 * 1000
@@ -174,15 +176,15 @@ interface SetupPayload {
   init: { step: string; outcome: string; message: string }[]
   tools: { id: string; action: string; before: { present: boolean }; detail: string }[]
   portlessService: { link: string; node: string; command: string | null }
+  machineDaemon: DaemonResult
 }
 
 const parsePayload = (stdout: string): SetupPayload | null => {
   try {
     const parsed = JSON.parse(stdout) as Partial<SetupPayload> | null
 
-    if (!Array.isArray(parsed?.init) || !Array.isArray(parsed.tools) || typeof parsed.portlessService !== 'object') {
-      return null
-    }
+    if (!Array.isArray(parsed?.init) || !Array.isArray(parsed.tools)) return null
+    if (typeof parsed.portlessService !== 'object' || typeof parsed.machineDaemon !== 'object') return null
 
     return parsed as SetupPayload
   } catch {
@@ -223,6 +225,18 @@ export const failureReason = (result: RunSetupChildResult): string => {
 }
 
 /**
+ * The message goes in as it is, without a run-specific word: the machine run and every project run judge the
+ * same daemon, and {@link dropMachineNotes} drops a project's line only when it equals the machine's.
+ */
+const judgeDaemon = ({ outcome, message, detail }: DaemonResult, failures: string[], attention: string[]): void => {
+  const status = daemonStatus(outcome)
+  const note = `${message} — run: infra-kit setup`
+
+  if (status === 'fail') failures.push(note, ...(detail === undefined ? [] : [detail]))
+  else if (status === 'manual') attention.push(note)
+}
+
+/**
  * One run's verdict from its payload. A present tool's pending update is NOT attention: under the probe
  * every installed tool reports the upgrade it would run, and a notice for each would fire on every
  * update. Only a missing tool is something infra-kit cannot work without.
@@ -246,6 +260,8 @@ export const verdictFromPayload = (payload: SetupPayload, exitStatus: number | n
 
   if (link === 'failed' || node === 'failed') failures.push(`portless: link ${link}, node ${node}`)
   if (command !== null) attention.push(command)
+
+  judgeDaemon(payload.machineDaemon, failures, attention)
 
   if (failures.length === 0 && exitStatus !== 0) failures.push(`setup exited ${String(exitStatus)}`)
 

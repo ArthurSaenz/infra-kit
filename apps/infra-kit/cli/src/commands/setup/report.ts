@@ -1,12 +1,13 @@
 /**
- * `setup`'s end-of-run table: the three vocabularies its steps speak (init outcomes, tool actions, the
- * portless step's outcomes) mapped onto the one `RunStatus` vocabulary the shared renderer draws.
+ * `setup`'s end-of-run table: the vocabularies its steps speak (init outcomes, tool actions, the
+ * portless step's outcomes, the machine daemon's) mapped onto the one `RunStatus` vocabulary the shared renderer draws.
  *
  * Pure: it takes what the run returned and produces rows. It prints nothing and decides nothing about
  * the exit code, beyond giving `setup` the rows that rule reads.
  */
 import type { PortlessLinkOutcome, PortlessNodeResult, ServiceTargetState } from 'src/integrations/portless'
 import { assertNever } from 'src/lib/assert-never/assert-never'
+import type { DaemonOutcome, DaemonResult } from 'src/lib/machine'
 import type { RunRow, RunSection, RunStatus } from 'src/lib/render/run-report'
 
 import type { ToolResult } from './converge'
@@ -22,6 +23,7 @@ export interface SetupReportInput {
     service: ServiceTargetState | 'skipped'
     command: string | null
   }
+  daemon: DaemonResult
 }
 
 export interface SetupReportMode {
@@ -360,13 +362,55 @@ const portlessSection = (portless: SetupReportInput['portless']): RunSection => 
   }
 }
 
+export const daemonStatus = (outcome: DaemonOutcome): RunStatus => {
+  switch (outcome) {
+    case 'installed':
+    case 'updated':
+    case 'restarted': {
+      return 'changed'
+    }
+    case 'unchanged': {
+      return 'ok'
+    }
+    case 'skipped-platform':
+    case 'skipped-local':
+    case 'removed': {
+      return 'skipped'
+    }
+    case 'no-session':
+    case 'disabled':
+    case 'path-unresolved':
+    case 'held-back': {
+      return 'manual'
+    }
+    case 'failed': {
+      return 'fail'
+    }
+    default: {
+      return assertNever(outcome)
+    }
+  }
+}
+
+const machineSection = ({ outcome, message, detail }: DaemonResult): RunSection => {
+  const row: RunRow = { name: 'daemon', status: daemonStatus(outcome), message }
+  const notes = [...(detail === undefined ? [] : [detail]), ...(row.status === 'manual' ? ['infra-kit setup'] : [])]
+
+  return { label: 'Machine', rows: [notes.length > 0 ? { ...row, notes } : row] }
+}
+
 /**
  * @example
- * toSetupReport({ init, tools, portless }, { skipTools: false })
- * // => [{ label: 'Local setup', rows: [...] }, { label: 'Tools', rows: [...] }, { label: 'Portless service', rows: [...] }]
+ * toSetupReport({ init, tools, portless, daemon }, { skipTools: false })
+ * // => [{ label: 'Local setup', rows: [...] }, { label: 'Tools', rows: [...] }, { label: 'Portless service', rows: [...] }, { label: 'Machine', rows: [...] }]
  */
 export const toSetupReport = (input: SetupReportInput, mode: SetupReportMode): RunSection[] => {
-  return [initSection(input.init), toolsSection(input.tools, mode), portlessSection(input.portless)]
+  return [
+    initSection(input.init),
+    toolsSection(input.tools, mode),
+    portlessSection(input.portless),
+    machineSection(input.daemon),
+  ]
 }
 
 /** The exit rule reads the rows, so the table and the exit code can never disagree. */

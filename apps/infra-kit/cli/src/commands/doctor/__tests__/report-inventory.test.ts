@@ -7,6 +7,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { commandCatalog } from 'src/entry/command-catalog'
 import { fakeNodeFs } from 'src/integrations/portless/__tests__/portless-link-fixtures'
 import { logger } from 'src/lib/logger'
+import { realDaemonDeps } from 'src/lib/machine'
 
 import packageJson from '../../../../package.json' with { type: 'json' }
 import { doctor } from '../doctor'
@@ -233,6 +234,8 @@ afterAll(() => {
 const runDoctorOptions = () => {
   return {
     catalog: commandCatalog,
+    // A home that does not exist, so the row never depends on this machine's own daemon.
+    machineDeps: realDaemonDeps({ home: '/nowhere' }),
     portlessDeps: {
       hasGlobalBinary: () => {
         return false

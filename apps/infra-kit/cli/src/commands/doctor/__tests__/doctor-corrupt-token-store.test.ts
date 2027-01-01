@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { realDaemonDeps } from 'src/lib/machine'
+
 import { doctor } from '../doctor'
 
 /**
@@ -108,7 +110,7 @@ vi.mock('src/lib/logger', () => {
 
 describe('doctor with a corrupt tokens.json', () => {
   it('does not throw — it still runs every other check and reports the store error as a FAIL', async () => {
-    const result = await doctor()
+    const result = await doctor({ machineDeps: realDaemonDeps({ home: '/nowhere' }) })
     const checks = result.structuredContent.checks
 
     const tokens = checks.find((check) => {
@@ -128,9 +130,11 @@ describe('doctor with a corrupt tokens.json', () => {
   })
 
   it('has dropped the account-auth checks that token-only auth made unanswerable', async () => {
-    const names = (await doctor()).structuredContent.checks.map((check) => {
-      return check.name
-    })
+    const names = (await doctor({ machineDeps: realDaemonDeps({ home: '/nowhere' }) })).structuredContent.checks.map(
+      (check) => {
+        return check.name
+      },
+    )
 
     expect(names).not.toContain('doppler authenticated')
     expect(names).not.toContain('doppler project exists')

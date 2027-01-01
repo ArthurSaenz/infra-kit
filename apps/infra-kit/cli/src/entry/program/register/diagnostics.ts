@@ -4,6 +4,7 @@ import process from 'node:process'
 
 import { audit, auditMcpTool } from 'src/commands/audit'
 import { DEFAULT_SINCE_DAYS, changeStats, changeStatsMcpTool } from 'src/commands/change-stats'
+import { daemonRemove } from 'src/commands/daemon-remove'
 import { doctor, doctorMcpTool, printDoctorReport } from 'src/commands/doctor'
 import { autoSetupCommand, setup, setupMcpTool } from 'src/commands/setup'
 import { version, versionMcpTool } from 'src/commands/version'
@@ -155,6 +156,15 @@ export const registerSetupCommand = (program: Command): void => {
     )
 }
 
+export const registerDaemonCommands = (program: Command): void => {
+  program
+    .command('daemon-remove')
+    .description('Remove the infra-kit machine daemon and its launchd service; updates then leave it removed')
+    .action(async () => {
+      emit(await daemonRemove())
+    })
+}
+
 /** `version` and `change-stats`. */
 export const registerInfoCommands = (program: Command): void => {
   program
@@ -247,6 +257,16 @@ export const diagnosticsCatalog: CommandCatalogEntry[] = [
     mcpExposed: true,
     mutating: false,
     groupPath: ['version'],
+  },
+
+  // Out of the palette: a row there would remove the daemon on one keystroke.
+  {
+    cliName: 'daemon-remove',
+    menuGroup: null,
+    mcpTool: null,
+    mcpExposed: false,
+    mutating: true,
+    groupPath: ['daemon-remove'],
   },
 
   // Read-only git-history report (roadmap P2 baseline). Off the palette: a periodic measurement, not a

@@ -17,6 +17,7 @@ import { bootPortlessLink } from 'src/integrations/portless'
 import { matchesPromptCancellation } from 'src/lib/errors/is-prompt-cancellation'
 import { safeRealpath, shouldWarnLocalInstall } from 'src/lib/install-manager'
 import { logger } from 'src/lib/logger'
+import { daemonDownLine } from 'src/lib/machine'
 import { suppressTypelessPackageJsonWarning } from 'src/lib/node-warnings'
 import { setParsedArgv } from 'src/lib/parsed-argv'
 import { withEscape } from 'src/lib/prompts/escapable-context'
@@ -117,6 +118,12 @@ bootPortlessLink((result, message) => {
 // `dist/update-check.js` that fetches, and silently installs, AFTER this process exits. Adds no
 // startup latency, never throws, never changes the exit code. Opt out with INFRA_KIT_NO_AUTO_UPDATE.
 maybeAutoUpdate(packageJson.version)
+
+// Awaited, so the line is out before a command draws its screen. Nothing else tells the user that the
+// daemon is down: the part that would notify them is the part that is broken.
+const downLine = await daemonDownLine()
+
+if (downLine !== null) logger.warn(downLine)
 
 /**
  * Flat {name, description, group} palette list shared by the Ink palette, the Inquirer fallback, and

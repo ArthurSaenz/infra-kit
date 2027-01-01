@@ -16,13 +16,16 @@ const ENTRY_DIR = resolve(PKG_DIR, 'src/entry')
 /** Built by {@link eventChildBuildOptions}, not with the entries that share chunks. */
 const EVENT_CHILD_ENTRY = 'event-child.ts'
 
+/** Built by {@link daemonBuildOptions}, for the same reason. */
+const DAEMON_ENTRY = 'daemon.ts'
+
 // 1. Bundle the JavaScript with esbuild (fast, but cannot emit .d.ts files).
 //    Only the `.ts` files are entries — `src/entry/__tests__/` is a directory and
 //    esbuild cannot resolve one as an entry point.
 const entryPoints = fs
   .readdirSync(ENTRY_DIR)
   .filter((file) => {
-    return file.endsWith('.ts') && file !== EVENT_CHILD_ENTRY
+    return file.endsWith('.ts') && file !== EVENT_CHILD_ENTRY && file !== DAEMON_ENTRY
   })
   .map((file) => {
     return resolve(ENTRY_DIR, file)
@@ -94,6 +97,21 @@ export const eventChildBuildOptions = {
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 }
 
+/**
+ * `dist/daemon.js`, the machine daemon. One file with nothing beside it: `setup` copies it to
+ * `~/.infra-kit/daemon/daemon.mjs`, where it outlives the `dist` an update deletes.
+ *
+ * @type {import('esbuild').BuildOptions}
+ */
+export const daemonBuildOptions = {
+  entryPoints: [resolve(ENTRY_DIR, DAEMON_ENTRY)],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outdir: OUT_DIR,
+  define: buildOptions.define,
+}
+
 const ATLAS_PAGE_DIR = resolve(PKG_DIR, 'atlas-page')
 const ATLAS_OUT_DIR = resolve(OUT_DIR, 'atlas')
 
@@ -127,8 +145,9 @@ const isMain = process.argv[1] != null && import.meta.url === pathToFileURL(proc
 if (isMain) {
   await esbuild.build(buildOptions)
   await esbuild.build(eventChildBuildOptions)
+  await esbuild.build(daemonBuildOptions)
 
-  for (const entryPoint of [...entryPoints, ...eventChildBuildOptions.entryPoints]) {
+  for (const entryPoint of [...entryPoints, ...eventChildBuildOptions.entryPoints, ...daemonBuildOptions.entryPoints]) {
     const bundlePath = `${OUT_DIR}${entryPoint.replace(ENTRY_DIR, '').replace('.ts', '.js')}`
 
     const stat = fs.statSync(bundlePath)

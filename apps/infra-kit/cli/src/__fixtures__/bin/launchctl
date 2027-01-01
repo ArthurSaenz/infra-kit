@@ -1,0 +1,19 @@
+#!/bin/sh
+# A fake `launchctl`, prepended to PATH for every test file by `vitest.setup.ts`.
+#
+# No test may load, stop or remove a launchd service on the developer's Mac. Tests of the machine daemon
+# inject their own; this one answers a test that runs a whole `doctor` or `setup` and injected nothing. It
+# knows no service and refuses every verb that changes one.
+case "$1" in
+  print)
+    echo "Could not find service \"${2##*/}\" in domain" >&2
+    exit 113
+    ;;
+  print-disabled)
+    echo 'disabled services = {}'
+    exit 0
+    ;;
+esac
+
+echo "infra-kit test shim: refused: launchctl $*" >&2
+exit 127

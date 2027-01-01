@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { realDaemonDeps } from 'src/lib/machine'
 import { resetZxFactoryArgs, zxFactoryArgs, zxTagCalls } from 'src/lib/quiet-shell/__tests__/zx-shell-mock'
 
 import type { CheckResult } from '../check-result'
@@ -132,9 +133,11 @@ vi.mock('src/integrations/portless/portless-driver', () => {
 })
 
 const runCheck = async (name: string): Promise<CheckResult> => {
-  const check = (await doctor()).structuredContent.checks.find((candidate) => {
-    return candidate.name === name
-  })
+  const check = (await doctor({ machineDeps: realDaemonDeps({ home: '/nowhere' }) })).structuredContent.checks.find(
+    (candidate) => {
+      return candidate.name === name
+    },
+  )
 
   if (!check) throw new Error(`doctor() emitted no check named "${name}"`)
 
@@ -165,7 +168,7 @@ describe('the binary probes capture their output instead of relaying it', () => 
   // the others still configure theirs. Every command actually run has to have come from a configured
   // shell, which is why the mock records the tag calls and not just the configuration.
   it('leaves no probe anywhere in the report on an unconfigured shell', async () => {
-    await doctor()
+    await doctor({ machineDeps: realDaemonDeps({ home: '/nowhere' }) })
 
     expect(zxTagCalls.length).toBeGreaterThan(0)
 

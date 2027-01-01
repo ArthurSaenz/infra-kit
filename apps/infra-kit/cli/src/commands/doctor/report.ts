@@ -42,6 +42,7 @@ const SECTION_CONFIG = 'Project config'
 const SECTION_TOKENS = 'Doppler env tokens'
 const SECTION_PROXY = 'Dev proxy (portless)'
 const SECTION_HEAVY = 'Heavy job slots'
+const SECTION_MACHINE = 'Machine'
 const SECTION_PLUGIN = 'Claude Code plugin'
 
 /**
@@ -101,6 +102,7 @@ const SECTION_MEMBERS: ReadonlyArray<readonly [string, readonly string[]]> = [
     ],
   ],
   [SECTION_HEAVY, ['heavy slots']],
+  [SECTION_MACHINE, ['machine daemon']],
   [
     SECTION_PLUGIN,
     [

@@ -8,6 +8,7 @@ import { registerDeployCommands, registerDeprecatedLocalCommands } from './regis
 import { registerDevCommands } from './register/dev'
 import {
   registerAuditCommand,
+  registerDaemonCommands,
   registerDoctorCommand,
   registerInfoCommands,
   registerSetupCommand,
@@ -60,6 +61,7 @@ export const buildProgram = (): Command => {
   registerDoctorCommand(program, commandCatalog)
   registerDevCommands(program)
   registerSetupCommand(program)
+  registerDaemonCommands(program)
   registerInfoCommands(program)
   registerEnvCommands(program)
 

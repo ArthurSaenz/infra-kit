@@ -145,6 +145,8 @@ const STALE_FLOOR_MS = 1_000
 
 export interface AcquireOptions {
   name?: string
+  /** The whole path, for a lock that belongs to no package; replaces `<dir>/node_modules/.cache/<name>`. */
+  lockPath?: string
   waitMs?: number
   staleMs: number
   /** Overridable so a test can pin the waitMs contract in ms rather than seconds. */
@@ -225,7 +227,7 @@ export const acquireLock = (dir: string, options: AcquireOptions): LockHandle | 
   }
 
   const timings = resolveLockTimings(options)
-  const lockPath = join(dir, 'node_modules', '.cache', name)
+  const lockPath = options.lockPath ?? join(dir, 'node_modules', '.cache', name)
 
   // Before the first open, because `.cache` does not exist at the repo root and `wx` would throw
   // ENOENT rather than EEXIST.

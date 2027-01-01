@@ -869,6 +869,34 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
       ],
       "type": "object",
     },
+    "daemon-remove": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The grouped command path that ran, e.g. \`release create\`",
+          "type": "string",
+        },
+        "outcome": {
+          "enum": [
+            "removed",
+            "not-installed",
+            "skipped-platform",
+          ],
+          "type": "string",
+        },
+        "schemaVersion": {
+          "const": 1,
+          "type": "number",
+        },
+      },
+      "required": [
+        "schemaVersion",
+        "command",
+        "outcome",
+      ],
+      "type": "object",
+    },
     "deploy-run": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "additionalProperties": false,
@@ -3498,6 +3526,43 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
               },
               "type": "array",
             },
+            "machineDaemon": {
+              "additionalProperties": false,
+              "description": "The machine-daemon step: install, update or restart — run on every setup, never gated on the tool options",
+              "properties": {
+                "detail": {
+                  "description": "What went wrong, when the message does not say it",
+                  "type": "string",
+                },
+                "message": {
+                  "description": "The row message, as printed",
+                  "type": "string",
+                },
+                "outcome": {
+                  "description": "What the machine-daemon step did; only \`failed\` fails the run",
+                  "enum": [
+                    "installed",
+                    "updated",
+                    "restarted",
+                    "unchanged",
+                    "skipped-platform",
+                    "skipped-local",
+                    "removed",
+                    "no-session",
+                    "disabled",
+                    "path-unresolved",
+                    "held-back",
+                    "failed",
+                  ],
+                  "type": "string",
+                },
+              },
+              "required": [
+                "outcome",
+                "message",
+              ],
+              "type": "object",
+            },
             "portlessService": {
               "additionalProperties": false,
               "description": "The portless link, node, and system-service step — run on every setup, never gated on the tool options",
@@ -3570,7 +3635,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
                           "type": "string",
                         },
                         "name": {
-                          "description": "Init step, tool id, or portless part",
+                          "description": "Init step, tool id, portless part, or the machine daemon",
                           "type": "string",
                         },
                         "notes": {
@@ -3693,6 +3758,7 @@ exports[`--json contract > matches the committed contract snapshot 1`] = `
             "init",
             "tools",
             "portlessService",
+            "machineDaemon",
             "converged",
             "changed",
             "report",

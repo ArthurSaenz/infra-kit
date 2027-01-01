@@ -1,6 +1,7 @@
 // Vitest setup file for node environment
 import path from 'node:path'
 import process from 'node:process'
+import { vi } from 'vitest'
 
 // Tripwire — applies to EVERY test file (wired at vitest.config.ts `setupFiles`).
 //
@@ -32,3 +33,38 @@ process.env.INFRA_KIT_NO_SEED = '1'
 // file, so `initCore` correctly reports `unverified` and warns. Forging the record would hollow out the
 // one check that exists to catch a silent install failure.
 process.env.PATH = `${path.join(import.meta.dirname, 'src', '__fixtures__', 'bin')}${path.delimiter}${process.env.PATH ?? ''}`
+// The same directory shims `launchctl`, so no test can change a launchd service of this machine.
+
+// Third tripwire: `setup`, `doctor` and the startup notice build the machine daemon's seams themselves when a
+// test injects none, and those would read the developer's own key and contact their running daemon. Under
+// vitest the defaults name no home and refuse; whatever a test passes still wins.
+vi.mock('src/lib/machine/daemon-deps', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('src/lib/machine/daemon-deps')>()
+
+  const refuse = async (): Promise<never> => {
+    throw new Error('a test reached the real machine daemon: inject `machineDeps`')
+  }
+
+  return {
+    ...actual,
+    realDaemonDeps: (overrides: Parameters<typeof actual.realDaemonDeps>[0] = {}) => {
+      return actual.realDaemonDeps({
+        home: '/nowhere',
+        hasGlobalBinary: () => {
+          return false
+        },
+        run: refuse,
+        readHealth: refuse,
+        launchctl: {
+          print: refuse,
+          readDisabled: refuse,
+          enable: refuse,
+          bootstrap: refuse,
+          kickstart: refuse,
+          bootout: refuse,
+        },
+        ...overrides,
+      })
+    },
+  }
+})

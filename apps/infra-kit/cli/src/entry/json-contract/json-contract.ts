@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { configEditOutputSchema, configPathOutputSchema } from 'src/commands/config'
 import { configSetOutputSchema } from 'src/commands/config-set'
 import { configUnsetOutputSchema } from 'src/commands/config-unset'
+import { daemonRemoveOutputSchema } from 'src/commands/daemon-remove'
 import { deployRunOutputSchema } from 'src/commands/deploy-run'
 import { deployShadowReportOutputSchema } from 'src/commands/deploy-shadow-report'
 import { deployWorkflowsGenerateOutputSchema } from 'src/commands/deploy-workflows-generate'
@@ -52,6 +53,7 @@ const EXPLICIT: Record<string, z.ZodType> = {
   'config edit': enveloped(configEditOutputSchema),
   'config-set': enveloped(configSetOutputSchema),
   'config-unset': enveloped(configUnsetOutputSchema),
+  'daemon-remove': enveloped(daemonRemoveOutputSchema),
   'heavy-status': enveloped(heavyStatusOutputSchema),
   'deploy-run': enveloped(deployRunOutputSchema),
   'deploy-workflows-generate': enveloped(deployWorkflowsGenerateOutputSchema),

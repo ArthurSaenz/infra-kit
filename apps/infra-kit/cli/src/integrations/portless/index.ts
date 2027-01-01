@@ -27,7 +27,7 @@ export {
   serviceInstallCommand,
 } from './portless-link'
 export type { EnsurePortlessLinkDeps, PortlessLinkOutcome, ServiceInstallSeams } from './portless-link'
-export { ensurePortlessNode } from './portless-node'
+export { ensurePortlessNode, portlessNodePath } from './portless-node'
 export type {
   EnsurePortlessNodeDeps,
   PortlessNodeOutcome,

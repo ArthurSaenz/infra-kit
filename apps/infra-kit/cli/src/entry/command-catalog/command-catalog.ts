@@ -61,6 +61,8 @@ export const LOW_RISK_MUTATING_ALLOWLIST: readonly string[] = [
   // loader accepts the result; never the committed infra-kit.json; agents may not touch protectedEnvs.
   'config-set',
   'config-unset',
+  // Stops a local background service and deletes its files; `setup` installs it again; no remote/git effect.
+  'daemon-remove',
   // Opens $EDITOR on the per-machine config override under ~/.infra-kit — a human is in the editor;
   // no remote/git effect.
   'config-edit',

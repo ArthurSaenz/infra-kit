@@ -1,6 +1,6 @@
 /**
  * One command that sets a machine up: the local, offline `initCore` half first, then the dependency
- * converge, then the portless-service step, then one report table on stderr.
+ * converge, then the portless-service step, then the machine daemon, then one report table on stderr.
  *
  * The order is not arbitrary. The init half is local, cheap, and one of its steps (the plugin install,
  * which brings the `/infra-kit:*` skills) is what makes the agent surface usable at all, so it must not
@@ -35,6 +35,8 @@ import type { ProbeDeps } from 'src/lib/dependency-probe'
 import { DEPENDENCY_IDS } from 'src/lib/dependency-registry'
 import type { DependencyId } from 'src/lib/dependency-registry'
 import { logger } from 'src/lib/logger'
+import { convergeDaemon, realDaemonDeps } from 'src/lib/machine'
+import type { DaemonDeps, DaemonResult } from 'src/lib/machine'
 import { printRunReport } from 'src/lib/render/run-report'
 import { trackedWrites } from 'src/lib/tracked-writes'
 import { defineMcpTool, textContent } from 'src/types'
@@ -59,6 +61,8 @@ export interface SetupOptions {
   run?: typeof runRecipe
   /** Portless-service seams for tests; production omits it and builds the real ones. */
   portlessDeps?: PortlessServiceDeps
+  /** Machine-daemon seams for tests; production omits it and builds the real ones. */
+  machineDeps?: DaemonDeps
   /** `--ascii`: render the report with ASCII markers instead of unicode glyphs. */
   ascii?: boolean
   /**
@@ -270,7 +274,13 @@ export const setup = async (options: SetupOptions = {}) => {
   const init = await runInitHalf()
   const tools = await runDependencyHalf(request, options)
   const portless = await convergePortlessService(options.portlessDeps ?? realPortlessServiceDeps())
-  const report = toSetupReport({ init, tools, portless }, { skipTools: request.skipTools })
+
+  // After the portless step: the daemon runs through the `~/.infra-kit/node` that step keeps current.
+  const daemon = await convergeDaemon(options.machineDeps ?? realDaemonDeps(), {
+    unattended: options.unattended === true,
+  })
+
+  const report = toSetupReport({ init, tools, portless, daemon }, { skipTools: request.skipTools })
 
   // Printed in EVERY mode, `--json` included: the setup skill always passes `--json` and its human reads
   // this table from the Bash result. stdout still carries only the JSON document.
@@ -293,6 +303,7 @@ export const setup = async (options: SetupOptions = {}) => {
       service: portless.service,
       command: portless.command,
     } satisfies PortlessServiceResult,
+    machineDaemon: daemon satisfies DaemonResult,
     report,
     converged: !request.skipTools,
     changed: tools.some((tool) => {
@@ -368,11 +379,35 @@ const portlessServiceSchema = z.object({
     ),
 })
 
+const machineDaemonSchema = z.object({
+  outcome: z
+    .enum([
+      'installed',
+      'updated',
+      'restarted',
+      'unchanged',
+      'skipped-platform',
+      'skipped-local',
+      'removed',
+      'no-session',
+      'disabled',
+      'path-unresolved',
+      'held-back',
+      'failed',
+    ])
+    .describe('What the machine-daemon step did; only `failed` fails the run'),
+  message: z.string().describe('The row message, as printed'),
+  detail: z.string().optional().describe('What went wrong, when the message does not say it'),
+})
+
 const outputSchema = {
   init: z.array(initStepSchema).describe('One entry per init step, in the order they ran'),
   tools: z.array(resultSchema).describe('One result per requested dependency'),
   portlessService: portlessServiceSchema.describe(
     'The portless link, node, and system-service step — run on every setup, never gated on the tool options',
+  ),
+  machineDaemon: machineDaemonSchema.describe(
+    'The machine-daemon step: install, update or restart — run on every setup, never gated on the tool options',
   ),
   converged: z.boolean().describe('Whether the dependency step could act at all (false under skipTools)'),
   changed: z.boolean().describe('Whether anything was installed or updated'),
@@ -382,7 +417,7 @@ const outputSchema = {
         label: z.string().describe('Section heading'),
         rows: z.array(
           z.object({
-            name: z.string().describe('Init step, tool id, or portless part'),
+            name: z.string().describe('Init step, tool id, portless part, or the machine daemon'),
             status: z
               .enum(['ok', 'changed', 'skipped', 'manual', 'warn', 'fail'])
               .describe(
@@ -423,7 +458,7 @@ const inputSchema = {
 export const setupMcpTool = defineMcpTool({
   name: 'setup',
   description:
-    'Set this machine up in one call: inject the shell integration into .zshrc and the session-env block into .zshenv, run the config migrations, seed the user-global config, check the agent-instruction files (never rewritten here: drift is reported with the `audit --fix` command that refreshes them), register the Claude Code plugin pointer and install or update the skills plugin (the `/infra-kit:*` skills drive the infra-kit CLI on PATH; a leftover .mcp.json entry is reported, never written), then bring brew, git, aws, gh, doppler and portless to a working state — installing what is missing and updating what is present. Pass mode:"update" to update only and never install, or skipTools:true to do the local setup and then REPORT what each tool needs without installing anything. Recipes that need sudo or pipe a script fetched over the network — the Homebrew bootstrap and the first AWS CLI install — are never run; they are reported with the exact commands for you to run yourself. Use `doctor` first to see the state of this machine without changing it.',
+    'Set this machine up in one call: inject the shell integration into .zshrc and the session-env block into .zshenv, run the config migrations, seed the user-global config, check the agent-instruction files (never rewritten here: drift is reported with the `audit --fix` command that refreshes them), register the Claude Code plugin pointer and install or update the skills plugin (the `/infra-kit:*` skills drive the infra-kit CLI on PATH; a leftover .mcp.json entry is reported, never written), then bring brew, git, aws, gh, doppler and portless to a working state — installing what is missing and updating what is present — and install or update the machine daemon (macOS only; `daemon-remove` removes it). Pass mode:"update" to update only and never install, or skipTools:true to do the local setup and then REPORT what each tool needs without installing anything. Recipes that need sudo or pipe a script fetched over the network — the Homebrew bootstrap and the first AWS CLI install — are never run; they are reported with the exact commands for you to run yourself. Use `doctor` first to see the state of this machine without changing it.',
   inputSchema,
   outputSchema,
   requiresHumanConfirm: true,

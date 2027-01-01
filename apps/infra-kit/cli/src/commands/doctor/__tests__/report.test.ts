@@ -92,7 +92,7 @@ describe('section coverage', () => {
     expect(unmapped).toEqual([])
   })
 
-  it('covers exactly 41 checks', () => {
+  it('covers exactly 42 checks', () => {
     // 36, up from 34: the two agent rows (`Agent mode`, `Agent allowlist`) joined the plugin section.
     // 37: `portless node` joined the proxy section.
     // 36: `warm cache` and `env token valid` left with the retired env auto-load; `git installed` joined.
@@ -104,8 +104,9 @@ describe('section coverage', () => {
     // 39: `enabled plugins` joined the plugin section after `CLI version`.
     // 40: `claude hooks` closes the plugin section.
     // 41: `heavy slots` opened the heavy job slots section.
-    expect(DOCTOR_CHECK_NAMES).toHaveLength(41)
-    expect(new Set(DOCTOR_CHECK_NAMES).size).toBe(41)
+    // 42: `machine daemon` opened the machine section.
+    expect(DOCTOR_CHECK_NAMES).toHaveLength(42)
+    expect(new Set(DOCTOR_CHECK_NAMES).size).toBe(42)
   })
 
   it('keeps the Claude Code plugin rows adjacent, in order, followed by the agent rows and the hooks row (O3)', () => {
