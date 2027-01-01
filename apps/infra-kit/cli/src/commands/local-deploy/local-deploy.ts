@@ -4,10 +4,9 @@ import select from '@inquirer/select'
 import { spawn } from 'node:child_process'
 import process from 'node:process'
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { listRunningDeployEnvs } from 'src/integrations/gh'
-import { getCurrentBranch, getProjectRoot, hasCleanWorkingTree } from 'src/integrations/git'
+import { getCurrentBranch, getProjectRoot, hasCleanWorkingTree, readHeadSha } from 'src/integrations/git'
 import { runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, refuseUnconfirmed } from 'src/lib/command-echo'
 import { createDeployFormProvider } from 'src/lib/deploy-form'
@@ -391,7 +390,7 @@ const runLocalDeploy = async (args: LocalDeployArgs, selection: Selection) => {
 
   const isShared = matchesSharedEnv(selectedEnv)
   const branch = await getCurrentBranch()
-  const sha = (await $`git rev-parse HEAD`.quiet()).stdout.trim()
+  const sha = await readHeadSha()
   // Resolved once and used twice — the contract label and the preflight gate must agree about the
   // tree, or a deploy could be refused as dirty while shipping a bundle labelled clean.
   const isClean = await hasCleanWorkingTree()

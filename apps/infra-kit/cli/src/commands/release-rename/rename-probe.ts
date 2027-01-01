@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { $ } from 'zx'
 
 import {
   fetchCompareStatus,
@@ -9,7 +8,7 @@ import {
   fetchPRsByHeadAllStates,
   listOpenPRsByBase,
 } from 'src/integrations/gh'
-import { listWorktrees, lsRemoteHead, revParseVerify } from 'src/integrations/git'
+import { listWorktrees, lsRemoteHead, readUpstreamRef, revParseVerify } from 'src/integrations/git'
 import type { WorktreeEntry } from 'src/integrations/git'
 import { getReleaseTracker } from 'src/integrations/release-tracker'
 import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
@@ -133,12 +132,8 @@ const probeWorktree = async (
 }
 
 const tracksOwnOriginBranch = async (cwd: string, branch: string): Promise<boolean> => {
-  const upstream = `${branch}@{upstream}`
-
   try {
-    const result = await $({ cwd, quiet: true })`git rev-parse --symbolic-full-name ${upstream}`
-
-    return result.stdout.trim() === `refs/remotes/origin/${branch}`
+    return (await readUpstreamRef(cwd, branch)) === `refs/remotes/origin/${branch}`
   } catch {
     // No upstream configured, or it names a tracking ref that no longer exists.
     return false

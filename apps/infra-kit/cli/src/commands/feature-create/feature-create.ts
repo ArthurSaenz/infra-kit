@@ -1,8 +1,13 @@
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { getMainRepoRoot, getProjectRoot, readUpstream } from 'src/integrations/git'
+import {
+  createBranchFromOrigin,
+  getMainRepoRoot,
+  getProjectRoot,
+  readUpstream,
+  tryPushWithUpstream,
+} from 'src/integrations/git'
 import { agentMode, runsHeadless } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
@@ -213,15 +218,6 @@ const followUpArgv = async (branch: string): Promise<string[]> => {
   return root === main ? worktreesAddArgv(branch) : ['-C', main, ...worktreesAddArgv(branch)]
 }
 
-/** The stderr of a failed push, or undefined when it went through. */
-const pushBranch = async (branch: string): Promise<string | undefined> => {
-  const pushed = await $({ nothrow: true, quiet: true })`git push -u origin ${branch}`
-
-  if (pushed.exitCode === 0) return undefined
-
-  return pushed.stderr.trim() || `git push exited ${pushed.exitCode}`
-}
-
 /**
  * `feature create`: cut `feature/<name>` from `origin/<base>` and push it, or push a local branch an
  * earlier run left unpushed. Never switches branches and never creates a worktree: the follow-up
@@ -252,15 +248,15 @@ export const featureCreate = async (args: FeatureCreateArgs) => {
   if (!confirmedCommand) commandEcho.addOption('--yes', true)
 
   if (state === 'new') {
-    await $({ quiet: true })`git branch --no-track ${branch} origin/${base}`
+    await createBranchFromOrigin(branch, base)
     logger.info(`🌱 Created ${branch} from origin/${base}`)
   }
 
-  const pushError = push ? await pushBranch(branch) : undefined
+  const pushError = push ? await tryPushWithUpstream(branch) : null
 
   if (!push) {
     logger.info('ℹ️ Not pushed (--no-push)')
-  } else if (pushError === undefined) {
+  } else if (pushError === null) {
     logger.info(`⬆️ Pushed to origin/${branch}`)
   } else {
     logger.error(
@@ -277,9 +273,9 @@ export const featureCreate = async (args: FeatureCreateArgs) => {
     branch,
     base,
     state,
-    pushed: push && pushError === undefined,
+    pushed: push && pushError === null,
     next,
-    ...(pushError === undefined ? {} : { pushError }),
+    ...(pushError === null ? {} : { pushError }),
   }
 
   return {

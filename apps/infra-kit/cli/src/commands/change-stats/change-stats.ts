@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import { $ } from 'zx'
 
-import { getProjectRoot, revParseVerify } from 'src/integrations/git'
+import { getProjectRoot, readCommitLog, revParseVerify } from 'src/integrations/git'
 import { logger } from 'src/lib/logger'
 import { defineMcpTool, textContent } from 'src/types'
 
@@ -30,11 +29,10 @@ const readCommits = async (cwd: string, sinceIso: string): Promise<ParsedCommit[
   // `git log` on an unborn HEAD is a fatal, not an empty list.
   if ((await revParseVerify(cwd, 'HEAD')) === null) return []
 
-  const sinceArg = `--since=${sinceIso}`
-  const result = await $({ cwd, quiet: true })`git log --no-merges --name-only ${sinceArg} ${GIT_LOG_FORMAT}`
+  const log = await readCommitLog({ cwd, since: sinceIso, format: GIT_LOG_FORMAT })
 
   // git prints newest first; reversing before the stable sort keeps same-second commits in commit order.
-  return parseGitLog(result.stdout)
+  return parseGitLog(log)
     .toReversed()
     .sort((a, b) => {
       return a.committedAt - b.committedAt

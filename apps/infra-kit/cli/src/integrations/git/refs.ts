@@ -122,3 +122,24 @@ export const showFile = async (cwd: string, ref: string, file: string): Promise<
 
   return shown.exitCode === 0 ? shown.stdout : null
 }
+
+/** Fetches every branch and rejects when origin could not be reached. */
+export const fetchOriginOrThrow = async (): Promise<void> => {
+  await $({ quiet: true })`git fetch origin`
+}
+
+/** Fetches one refspec in `cwd`. Without a destination no ref is written, only the objects arrive. */
+export const fetchRefspec = async (cwd: string, refspec: string): Promise<void> => {
+  await $({ cwd, quiet: true })`git fetch origin ${refspec}`
+}
+
+export const deleteRef = async (cwd: string, ref: string): Promise<void> => {
+  await $({ cwd, quiet: true })`git update-ref -d ${ref}`
+}
+
+/** Whether origin lists a branch whose name ends in `branch`; `null` when it could not be asked. */
+export const hasOriginBranchEndingIn = async (branch: string): Promise<boolean | null> => {
+  const refs = await $({ quiet: true, nothrow: true })`git ls-remote --heads origin ${branch}`
+
+  return refs.exitCode === 0 ? refs.stdout.trim().length > 0 : null
+}

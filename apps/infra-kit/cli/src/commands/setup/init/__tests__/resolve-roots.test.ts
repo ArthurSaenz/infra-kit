@@ -8,8 +8,9 @@ import { logger } from 'src/lib/logger'
 
 import { resolveGitRootForWrites, resolveInfraKitRoot } from '../agent-files'
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),
     // Mirror the real signature: with a linked-worktree-free test repo the main

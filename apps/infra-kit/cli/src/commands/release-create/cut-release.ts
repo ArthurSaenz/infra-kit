@@ -1,8 +1,15 @@
 import process from 'node:process'
-import { $ } from 'zx'
 
 import { createReleaseBranch, fetchOpenPRsByHead } from 'src/integrations/gh'
-import { lsRemoteHead } from 'src/integrations/git'
+import {
+  countDivergence,
+  fetchOriginOrThrow,
+  lsRemoteHead,
+  pullFastForward,
+  readHeadSha,
+  switchBranch,
+  trySwitchBranch,
+} from 'src/integrations/git'
 import type { ReleaseTracker, TrackedRelease } from 'src/integrations/release-tracker'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { integrationBranchOf, resolveGitFlow } from 'src/lib/git-flow'
@@ -32,29 +39,18 @@ export interface ReleaseCreationResult {
  * that trade — the cost of a false refusal is one `git pull --rebase`, the cost of a false
  * proceed is a release branch rooted in an accidental merge.
  */
-// Quiet is scoped per invocation rather than set on the global `$`. The old form assigned
-// `$.quiet = true` and cleared it only after the last successful statement, so any throw in
-// between left every later `$` call in the process silent — including the ones whose stderr the
-// failure report is built from.
 export const prepareGitForRelease = async (type: ReleaseType = 'regular'): Promise<string> => {
   const baseBranch = getBaseBranch(type, await resolveGitFlow())
-  const git = $({ quiet: true })
 
-  await git`git fetch origin`
-  await git`git switch ${baseBranch}`
+  await fetchOriginOrThrow()
+  await switchBranch(baseBranch, { quiet: true })
 
   try {
-    await git`git pull --ff-only origin ${baseBranch}`
+    await pullFastForward(baseBranch)
   } catch (error) {
-    // `nothrow`, because this probe exists only to enrich the refusal. If it fails in turn —
-    // `origin/<base>` missing, a broken remote — throwing from here would replace an accurate
-    // "your base branch has diverged" with an unrelated error about counting commits.
-    const counts = await $({
-      quiet: true,
-      nothrow: true,
-    })`git rev-list --left-right --count origin/${baseBranch}...${baseBranch}`
-
-    const [behind = '?', ahead = '?'] = counts.exitCode === 0 ? counts.stdout.trim().split(/\s+/) : []
+    // This probe only enriches the refusal. When it cannot answer, the refusal still says "diverged"
+    // instead of turning into an unrelated error about counting commits.
+    const { ahead, behind } = (await countDivergence(baseBranch)) ?? { ahead: '?', behind: '?' }
     const diverged = ahead !== '0' || behind !== '0'
 
     // The excerpt is attached ONLY when the branches really have diverged. `buildMessage` gives an
@@ -73,7 +69,7 @@ export const prepareGitForRelease = async (type: ReleaseType = 'regular'): Promi
     })
   }
 
-  return (await git`git rev-parse HEAD`).stdout.trim()
+  return readHeadSha()
 }
 
 /**
@@ -95,10 +91,10 @@ export const returnToIntegrationBranch = async (): Promise<void> => {
     return
   }
 
-  const switched = await $({ quiet: true, nothrow: true })`git switch ${branch}`
+  const refusal = await trySwitchBranch(branch)
 
-  if (switched.exitCode !== 0) {
-    logger.warn(`Could not switch back to ${branch} after the release: ${switched.stderr.trim()}`)
+  if (refusal !== null) {
+    logger.warn(`Could not switch back to ${branch} after the release: ${refusal}`)
   }
 }
 

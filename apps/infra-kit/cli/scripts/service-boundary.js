@@ -58,8 +58,6 @@ export const LOCAL_PROCESS_FILES = {
 
 /** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
 export const PENDING_ADAPTER_FILES = [
-  'src/commands/change-stats/change-stats.ts',
-  'src/commands/feature-create/feature-create.ts',
   'src/commands/gh-merge-dev/gh-merge-dev.ts',
   'src/commands/gh-merge-dev/lockfile-merge.ts',
   'src/commands/gh-merge-dev/merge-run.ts',
@@ -75,16 +73,9 @@ export const PENDING_ADAPTER_FILES = [
   'src/commands/gh-release-deliver/sync-main-into-dev.ts',
   'src/commands/local-deploy/local-deploy.ts',
   'src/commands/local-deploy/preflight.ts',
-  'src/commands/release-create/cut-release.ts',
-  'src/commands/release-remove/release-remove.ts',
   'src/commands/release-rename/release-rename.ts',
   'src/commands/release-rename/rename-preflight.ts',
-  'src/commands/release-rename/rename-probe.ts',
-  'src/commands/release-rename/rename-steps.ts',
-  'src/commands/setup/init/rename-prod-observability.ts',
-  'src/commands/worktrees-add/feature-worktrees.ts',
   'src/commands/worktrees-add/worktrees-add.ts',
-  'src/commands/worktrees-remove/remove-self.ts',
   'src/lib/merge-dev-records/merge-dev-records.ts',
   'src/lib/plugin-pointer/claude-cli.ts',
   'src/lib/update-check/update-plugin.ts',

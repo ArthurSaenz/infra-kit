@@ -1,4 +1,17 @@
 export {
+  checkoutNewBranch,
+  countDivergence,
+  createBranchFromOrigin,
+  pullFastForward,
+  pushWithUpstream,
+  readUpstreamRef,
+  switchBranch,
+  tryDeleteLocalBranch,
+  tryPushWithUpstream,
+  trySwitchBranch,
+} from './branches'
+export { createEmptyCommit, grepTrackedFiles, readCommitLog, readHeadSha } from './commits'
+export {
   branchExists,
   deleteLocalBranch,
   deleteRemoteBranch,
@@ -27,9 +40,13 @@ export {
 } from './merge-refs'
 export type { AtomicPushRef, AtomicPushResult, MergeTreeResult } from './merge-refs'
 export {
+  deleteRef,
   fetchOrigin,
   fetchOriginBranch,
+  fetchOriginOrThrow,
+  fetchRefspec,
   hasLocalBranch,
+  hasOriginBranchEndingIn,
   hasValidBranchName,
   listDatedRefs,
   listOriginBranchLines,
@@ -54,4 +71,11 @@ export {
   withScratchWorktree,
 } from './scratch-worktree'
 export type { ScratchWorktree } from './scratch-worktree'
-export { pruneWorktrees, readWorktreeStatus, removeWorktree } from './worktree-ops'
+export {
+  addTrackingWorktree,
+  addWorktree,
+  createWorktreesRoot,
+  pruneWorktrees,
+  readWorktreeStatus,
+  removeWorktree,
+} from './worktree-ops'

@@ -4,7 +4,13 @@ import { z } from 'zod'
 import { $ } from 'zx'
 
 import { getReleasePRsWithInfo } from 'src/integrations/gh'
-import { getCurrentWorktrees, getMainRepoRoot, getProjectRoot } from 'src/integrations/git'
+import {
+  addWorktree,
+  createWorktreesRoot,
+  getCurrentWorktrees,
+  getMainRepoRoot,
+  getProjectRoot,
+} from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
 import { WORKTREES_DIR_SUFFIX, WORKTREE_SUBDIRS } from 'src/lib/constants'
@@ -320,7 +326,7 @@ const selectReleaseTargets = async (options: WorktreeManagementArgs): Promise<Wo
     return {
       branch,
       add: (worktreePath: string) => {
-        return $`git worktree add ${worktreePath} ${branch}`
+        return addWorktree(worktreePath, branch)
       },
     }
   })
@@ -460,7 +466,7 @@ const buildConfirmMessage = (preflight: OrcaPreflight | null, repoName: string, 
  * Ensure the worktree directory exists
  */
 const ensureWorktreeDirectory = async (worktreeDir: string): Promise<void> => {
-  await $`mkdir -p ${worktreeDir}`
+  await createWorktreesRoot(worktreeDir)
 }
 
 interface CategorizeWorktreesArgs {

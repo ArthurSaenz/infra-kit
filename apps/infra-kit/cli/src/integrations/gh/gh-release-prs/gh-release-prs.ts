@@ -1,5 +1,14 @@
 import { $ } from 'zx'
 
+import {
+  checkoutNewBranch,
+  createEmptyCommit,
+  hasOriginBranchEndingIn,
+  pushWithUpstream,
+  readHeadSha,
+  tryDeleteLocalBranch,
+  trySwitchBranch,
+} from 'src/integrations/git'
 import { OperationError } from 'src/lib/errors/operation-error'
 import { PRODUCTION_BRANCH, resolveGitFlow } from 'src/lib/git-flow'
 import type { GitFlow } from 'src/lib/git-flow'
@@ -348,19 +357,15 @@ interface CreateReleaseBranchArgs {
 // `deleteLocalBranch` silently no-ops on the current branch, so a rollback that skipped it
 // would report success while leaving the branch in place.
 const cleanupUnpushedBranch = async (branchName: string, baseBranch: string): Promise<void> => {
-  const git = $({ quiet: true, nothrow: true })
+  const onRemote = await hasOriginBranchEndingIn(branchName)
 
-  const refs = await git`git ls-remote --heads origin ${branchName}`
-  const probeFailed = refs.exitCode !== 0
-  const onRemote = refs.stdout.trim().length > 0
-
-  if (probeFailed || onRemote) {
+  if (onRemote !== false) {
     // Two different states, reported as two different sentences. Telling an operator a branch
     // "may" exist when we just listed it wastes their time re-checking; telling them it does
     // exist when the probe never answered would be a claim we cannot support.
     logger.error(
       { branchName },
-      probeFailed
+      onRemote === null
         ? `could not reach origin to check whether ${branchName} was pushed — the branch is left in place; check with \`git ls-remote --heads origin ${branchName}\` before deleting anything`
         : `release branch ${branchName} exists on origin without a PR — left in place; delete it with \`git push origin --delete ${branchName}\` once you are sure`,
     )
@@ -369,14 +374,12 @@ const cleanupUnpushedBranch = async (branchName: string, baseBranch: string): Pr
   }
 
   // The switch has to land before the delete: git refuses to delete the branch you are standing
-  // on, and under `nothrow` that refusal is silent. So the delete is checked rather than assumed —
+  // on, and that refusal does not reject. So the delete is checked rather than assumed —
   // a cleanup that quietly did nothing is worse than one that says so, because the operator would
   // otherwise discover it only when the retry fails with "branch already exists".
-  await git`git switch ${baseBranch}`
+  await trySwitchBranch(baseBranch)
 
-  const deleted = await git`git branch -D ${branchName}`
-
-  if (deleted.exitCode !== 0) {
+  if (!(await tryDeleteLocalBranch(branchName))) {
     logger.error(
       { branchName },
       `could not remove the local branch ${branchName} after a failed release — delete it with \`git branch -D ${branchName}\` before retrying`,
@@ -391,7 +394,6 @@ export const createReleaseBranch = async (
   const { id, jiraVersionUrl, type, description, baseSha } = args
   const prTitle = formatPrTitle(id, type)
   const baseBranch = getBaseBranch(type, await resolveGitFlow())
-  const git = $({ quiet: true })
 
   const branchName = formatBranchName(id)
 
@@ -405,7 +407,7 @@ export const createReleaseBranch = async (
     // caller's own checks are separated from this point by a Jira round trip.
     await assertCleanCheckout({ operation: `create release branch ${branchName}` })
 
-    const head = (await git`git rev-parse HEAD`).stdout.trim()
+    const head = await readHeadSha()
 
     if (head !== baseSha) {
       throw new OperationError(undefined, {
@@ -415,7 +417,7 @@ export const createReleaseBranch = async (
       })
     }
 
-    await git`git checkout -b ${branchName}`
+    await checkoutNewBranch(branchName)
 
     // Everything from here on can leave a branch behind, so it runs under cleanup. The commit
     // precedes the push deliberately: pushing first published a branch with zero commits, so
@@ -423,11 +425,12 @@ export const createReleaseBranch = async (
     // rejects "no commits between base and head"). One push, of a branch that is already
     // complete, makes the local-only window cover the ordinary failures instead of one command.
     try {
-      await git`git commit --allow-empty-message --allow-empty --message ''`
-      await git`git push -u origin ${branchName}`
+      await createEmptyCommit()
+      await pushWithUpstream(branchName)
 
-      const prResult =
-        await git`gh pr create --title ${prTitle} --body ${body} --base ${baseBranch} --head ${branchName}`
+      const prResult = await $({
+        quiet: true,
+      })`gh pr create --title ${prTitle} --body ${body} --base ${baseBranch} --head ${branchName}`
 
       return {
         branchName,
@@ -447,6 +450,6 @@ export const createReleaseBranch = async (
     // so a failure left the operator standing on a half-made release branch — the one place
     // the "you end on the base branch" contract mattered most. Swallowing is required for the
     // same reason the cleanup swallows: a throw here would replace the original error.
-    await $({ quiet: true, nothrow: true })`git switch ${baseBranch}`
+    await trySwitchBranch(baseBranch)
   }
 }

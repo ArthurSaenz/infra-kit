@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { $ } from 'zx'
 
 import { createReleaseRemoveFormProvider } from 'src/commands/release-remove/release-remove-form'
 import { closePrWithComment, fetchPRByHead, getReleasePRsWithInfo } from 'src/integrations/gh'
@@ -12,7 +11,9 @@ import {
   getCurrentWorktrees,
   getProjectRoot,
   lsRemoteHead,
+  readWorktreeStatus,
   revParseVerify,
+  switchBranch,
 } from 'src/integrations/git'
 import { listOrcaTerminals, orcaCallerInsideTargets } from 'src/integrations/orca'
 import { getReleaseTracker } from 'src/integrations/release-tracker'
@@ -295,16 +296,11 @@ const assertWorktreeClean = (plan: ReleaseRemovePlan): void => {
 }
 
 const probeWorktreeDirty = async (worktreePath: string): Promise<string[]> => {
-  const result = await $`git -C ${worktreePath} status --porcelain`
+  const status = await readWorktreeStatus(worktreePath)
 
-  return result.stdout
-    .split('\n')
-    .map((line) => {
-      return line.trimEnd()
-    })
-    .filter((line) => {
-      return line.length > 0
-    })
+  return status.map((line) => {
+    return line.trimEnd()
+  })
 }
 
 /** Best-effort, and only informational: it exists so the confirm text can warn that terminals will close. */
@@ -649,7 +645,7 @@ const deleteLocalBranchStep = async (plan: ReleaseRemovePlan): Promise<'deleted'
   // `deleteLocalBranch` silently no-ops on the current branch, so the switch has to come first or the
   // command reports a deletion it never performed.
   if ((await getCurrentBranch()) === plan.branch) {
-    await $`git switch ${plan.baseBranch}`
+    await switchBranch(plan.baseBranch, { quiet: false })
   }
 
   await deleteLocalBranch(plan.branch)

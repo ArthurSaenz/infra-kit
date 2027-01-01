@@ -136,8 +136,7 @@ describe('each service binary runs in its adapter only', () => {
   })
 
   it('has no tagged call outside the owner', () => {
-    // The PR adapter still cuts branches itself; those git calls move to `integrations/git`.
-    expect(settled(foreignTaggedCalls(files))).toEqual(['integrations/gh/gh-release-prs/gh-release-prs.ts git'])
+    expect(settled(foreignTaggedCalls(files))).toEqual([])
   })
 
   it('has no literal argv outside the owner, except the hook bin and the deploy toolchain', () => {

@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { $ } from 'zx'
 
+import { grepTrackedFiles } from 'src/integrations/git'
 import { atomicWriteFileSync } from 'src/lib/constants'
 import { PROD_ENV, RETIRED_PROD_NAME, foldRetiredProdName } from 'src/lib/doppler-token-config'
 
@@ -65,9 +65,7 @@ export const renameProdInTokenStores = (): string[] => {
  * await renameProdInRepoCommands('/r', { write: true }) // => ['devops/grafana/README.md']
  */
 export const renameProdInRepoCommands = async (root: string, { write }: { write: boolean }): Promise<string[]> => {
-  const found = await $({ cwd: root, quiet: true, nothrow: true })`git grep -lIzE ${RETIRED_COMMAND_GREP}`
-
-  const files = found.stdout.split('\0').filter(Boolean)
+  const files = await grepTrackedFiles(root, RETIRED_COMMAND_GREP)
 
   if (write) {
     for (const file of files) {

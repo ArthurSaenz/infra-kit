@@ -1,9 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  addTrackingWorktree,
+  addWorktree,
+  checkoutNewBranch,
+  countDivergence,
+  createBranchFromOrigin,
+  createEmptyCommit,
+  createWorktreesRoot,
+  deleteRef,
   fetchOrigin,
   fetchOriginBranch,
+  fetchOriginOrThrow,
+  fetchRefspec,
+  grepTrackedFiles,
   hasLocalBranch,
+  hasOriginBranchEndingIn,
   hasValidBranchName,
   listDatedRefs,
   listOriginBranchLines,
@@ -11,13 +23,22 @@ import {
   probeIgnored,
   probeOriginBranch,
   pruneWorktrees,
+  pullFastForward,
+  pushWithUpstream,
+  readCommitLog,
+  readHeadSha,
   readOriginDefaultBranch,
   readOriginHeads,
   readUpstream,
+  readUpstreamRef,
   readWorktreeStatus,
   removeWorktree,
   runGit,
   showFile,
+  switchBranch,
+  tryDeleteLocalBranch,
+  tryPushWithUpstream,
+  trySwitchBranch,
   verifyInsideRepo,
   verifyOriginExists,
 } from '..'
@@ -54,6 +75,182 @@ const QUIET = { quiet: true }
 
 /** One row per function: the exact command line, and the options that decide relay, rejection and directory. */
 const COMMANDS: [name: string, run: () => Promise<unknown>, command: string, options: Record<string, unknown>][] = [
+  [
+    'addTrackingWorktree',
+    () => {
+      return addTrackingWorktree('/wt', 'feature/x')
+    },
+    'git worktree add --track -b feature/x /wt origin/feature/x',
+    {},
+  ],
+  [
+    'addWorktree',
+    () => {
+      return addWorktree('/wt', 'dev')
+    },
+    'git worktree add /wt dev',
+    {},
+  ],
+  [
+    'checkoutNewBranch',
+    () => {
+      return checkoutNewBranch('release/v1')
+    },
+    'git checkout -b release/v1',
+    QUIET,
+  ],
+  [
+    'countDivergence',
+    () => {
+      return countDivergence('dev')
+    },
+    'git rev-list --left-right --count origin/dev...dev',
+    PROBE,
+  ],
+  [
+    'createBranchFromOrigin',
+    () => {
+      return createBranchFromOrigin('feature/x', 'dev')
+    },
+    'git branch --no-track feature/x origin/dev',
+    QUIET,
+  ],
+  [
+    'createEmptyCommit',
+    () => {
+      return createEmptyCommit()
+    },
+    "git commit --allow-empty-message --allow-empty --message ''",
+    QUIET,
+  ],
+  [
+    'createWorktreesRoot',
+    () => {
+      return createWorktreesRoot('/wts')
+    },
+    'mkdir -p /wts',
+    {},
+  ],
+  [
+    'deleteRef',
+    () => {
+      return deleteRef('/repo', 'refs/x')
+    },
+    'git update-ref -d refs/x',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'fetchOriginOrThrow',
+    () => {
+      return fetchOriginOrThrow()
+    },
+    'git fetch origin',
+    QUIET,
+  ],
+  [
+    'fetchRefspec',
+    () => {
+      return fetchRefspec('/repo', 'refs/heads/x')
+    },
+    'git fetch origin refs/heads/x',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'grepTrackedFiles',
+    () => {
+      return grepTrackedFiles('/repo', 'a|b')
+    },
+    'git grep -lIzE a|b',
+    { ...PROBE, cwd: '/repo' },
+  ],
+  [
+    'hasOriginBranchEndingIn',
+    () => {
+      return hasOriginBranchEndingIn('x')
+    },
+    'git ls-remote --heads origin x',
+    PROBE,
+  ],
+  [
+    'pullFastForward',
+    () => {
+      return pullFastForward('dev')
+    },
+    'git pull --ff-only origin dev',
+    QUIET,
+  ],
+  [
+    'pushWithUpstream',
+    () => {
+      return pushWithUpstream('x')
+    },
+    'git push -u origin x',
+    QUIET,
+  ],
+  [
+    'readCommitLog',
+    () => {
+      return readCommitLog({ cwd: '/repo', since: '2027-01-01', format: '--format=%H' })
+    },
+    'git log --no-merges --name-only --since=2027-01-01 --format=%H',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'readHeadSha',
+    () => {
+      return readHeadSha()
+    },
+    'git rev-parse HEAD',
+    QUIET,
+  ],
+  [
+    'readUpstreamRef',
+    () => {
+      return readUpstreamRef('/repo', 'x')
+    },
+    'git rev-parse --symbolic-full-name x@{upstream}',
+    { ...QUIET, cwd: '/repo' },
+  ],
+  [
+    'readWorktreeStatus, quiet',
+    () => {
+      return readWorktreeStatus('/wt', { quiet: true })
+    },
+    'git -C /wt status --porcelain',
+    QUIET,
+  ],
+  [
+    'switchBranch',
+    () => {
+      return switchBranch('dev', { quiet: false })
+    },
+    'git switch dev',
+    { quiet: false },
+  ],
+  [
+    'tryDeleteLocalBranch',
+    () => {
+      return tryDeleteLocalBranch('x')
+    },
+    'git branch -D x',
+    PROBE,
+  ],
+  [
+    'tryPushWithUpstream',
+    () => {
+      return tryPushWithUpstream('x')
+    },
+    'git push -u origin x',
+    PROBE,
+  ],
+  [
+    'trySwitchBranch',
+    () => {
+      return trySwitchBranch('dev')
+    },
+    'git switch dev',
+    PROBE,
+  ],
   ['fetchOrigin', fetchOrigin, 'git fetch origin', PROBE],
   [
     'fetchOriginBranch',
@@ -180,6 +377,36 @@ describe('git command lines', () => {
 })
 
 describe('answers read from git', () => {
+  it('reads how far a branch and its origin copy are apart', async () => {
+    answer({ stdout: '2\t3\n' })
+    expect(await countDivergence('dev')).toEqual({ behind: '2', ahead: '3' })
+
+    answer({ exitCode: 128 })
+    expect(await countDivergence('dev')).toBeNull()
+  })
+
+  it('answers why a switch or a push was refused', async () => {
+    expect(await trySwitchBranch('dev')).toBeNull()
+    expect(await tryPushWithUpstream('dev')).toBeNull()
+
+    answer({ exitCode: 1, stderr: 'denied\n' })
+    expect(await trySwitchBranch('dev')).toBe('denied')
+    expect(await tryPushWithUpstream('dev')).toBe('denied')
+
+    answer({ exitCode: 1 })
+    expect(await tryPushWithUpstream('dev')).toBe('git push exited 1')
+  })
+
+  it('tells an unpublished branch from an origin that cannot be asked', async () => {
+    expect(await hasOriginBranchEndingIn('x')).toBe(false)
+
+    answer({ stdout: 'a1\trefs/heads/x\n' })
+    expect(await hasOriginBranchEndingIn('x')).toBe(true)
+
+    answer({ exitCode: 128 })
+    expect(await hasOriginBranchEndingIn('x')).toBeNull()
+  })
+
   it('tells an absent origin branch from an origin that cannot be asked', async () => {
     expect(await probeOriginBranch('dev')).toEqual({ state: 'present' })
 

@@ -1,5 +1,4 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { $ } from 'zx'
 
 import {
   closePrWithComment,
@@ -10,7 +9,9 @@ import {
 } from 'src/integrations/gh'
 import type { PRMetadata } from 'src/integrations/gh'
 import {
+  deleteRef,
   deleteRemoteBranchWithLease,
+  fetchRefspec,
   lsRemoteHead,
   moveWorktree,
   pushAtomic,
@@ -99,7 +100,7 @@ const pushNewBranch = async (ctx: StepContext): Promise<string> => {
   const sourceRef = `refs/heads/${oldBranch}`
 
   // No destination refspec: the sha only has to exist locally for the push, no ref is written.
-  await $({ cwd: projectRoot, quiet: true })`git fetch origin ${sourceRef}`
+  await fetchRefspec(projectRoot, sourceRef)
 
   const oldSha = await lsRemoteHead(projectRoot, oldBranch)
 
@@ -223,11 +224,11 @@ const renameBranchLocally = async (ctx: StepContext): Promise<string> => {
 
   // Absent on a re-run whose previous attempt renamed the branch and then failed before the upstream.
   if (ctx.probe.localOldSha !== null) await renameLocalBranch(projectRoot, oldBranch, newBranch)
-  await $({ cwd: projectRoot, quiet: true })`git fetch origin ${trackingRefspec}`
+  await fetchRefspec(projectRoot, trackingRefspec)
   await setUpstream(projectRoot, newBranch, `origin/${newBranch}`)
 
   if ((await revParseVerify(projectRoot, staleTracking)) !== null) {
-    await $({ cwd: projectRoot, quiet: true })`git update-ref -d ${staleTracking}`
+    await deleteRef(projectRoot, staleTracking)
   }
 
   return `${oldBranch} → ${newBranch}, tracking origin/${newBranch}`

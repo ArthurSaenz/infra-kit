@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises'
-import { $ } from 'zx'
 
-import { getMainRepoRoot, getProjectRoot, listWorktrees } from 'src/integrations/git'
+import { getMainRepoRoot, getProjectRoot, listWorktrees, readWorktreeStatus } from 'src/integrations/git'
 import { OrcaError, probeOrca, runOrca } from 'src/integrations/orca'
 import type { OrcaTerminalCreateResult } from 'src/integrations/orca'
 import { commandEcho, confirmOrExit } from 'src/lib/command-echo'
@@ -98,21 +97,16 @@ const resolveSelfTarget = async (): Promise<SelfTarget> => {
   return { worktreePath, mainRoot, branch, targetArgs: targetArgsFor(branch) }
 }
 
-const porcelainStatus = async (dir: string): Promise<string[]> => {
-  const result = await $({ quiet: true })`git -C ${dir} status --porcelain`
-
-  return result.stdout.split('\n').filter((line) => {
-    return line.trim().length > 0
-  })
-}
-
 /**
  * Every refusal the hand-off would hit is asked here, while nothing is closed yet: this worktree
  * must be clean for `git worktree remove`, and the main checkout for the guard of the command that
  * runs there.
  */
 const assertHandoffWouldSucceed = async (target: SelfTarget): Promise<void> => {
-  const [own, main] = await Promise.all([porcelainStatus(target.worktreePath), porcelainStatus(target.mainRoot)])
+  const [own, main] = await Promise.all([
+    readWorktreeStatus(target.worktreePath, { quiet: true }),
+    readWorktreeStatus(target.mainRoot, { quiet: true }),
+  ])
 
   if (own.length > 0) {
     refuse('commit or stash your changes (`git stash -u`), then retry', `uncommitted changes: ${own.join(', ')}`)

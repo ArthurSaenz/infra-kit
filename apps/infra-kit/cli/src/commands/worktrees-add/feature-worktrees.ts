@@ -1,8 +1,7 @@
 import select from '@inquirer/select'
 import { z } from 'zod'
-import { $ } from 'zx'
 
-import { getCurrentWorktrees, readUpstream } from 'src/integrations/git'
+import { addTrackingWorktree, addWorktree, getCurrentWorktrees, readUpstream } from 'src/integrations/git'
 import { agentMode } from 'src/lib/agent-mode'
 import { StructuredRefusalError } from 'src/lib/errors/structured-refusal-error'
 import { withEscape } from 'src/lib/prompts/escapable-context'
@@ -189,9 +188,9 @@ export const addFeatureWorktree = async (plan: FeatureWorktreePlan, worktreePath
   const { branch, source } = plan
 
   if (source === 'local') {
-    await $`git worktree add ${worktreePath} ${branch}`
+    await addWorktree(worktreePath, branch)
   } else {
-    await $`git worktree add --track -b ${branch} ${worktreePath} origin/${branch}`
+    await addTrackingWorktree(worktreePath, branch)
   }
 }
 

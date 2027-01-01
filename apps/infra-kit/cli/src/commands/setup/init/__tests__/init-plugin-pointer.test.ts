@@ -44,8 +44,9 @@ vi.mock('../migrate-config', () => {
   }
 })
 
-vi.mock('src/integrations/git', () => {
+vi.mock('src/integrations/git', async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import('src/integrations/git')>()),
     getProjectRoot: vi.fn(),
     getRepoName: vi.fn(),
     getMainRepoRoot: vi.fn(async (cwd?: string) => {
