@@ -197,8 +197,8 @@ describe('eslint service boundary', () => {
     COLD_CONFIG_LOAD_BUDGET_MS,
   )
 
-  // `launch-script.ts` may spawn, and `cut-release.ts` still waits for its adapter: neither may name Jira.
-  it.each([COMMAND, 'src/dev/launch-script.ts', 'src/commands/release-create/cut-release.ts'])(
+  // `launch-script.ts` may spawn, but it may not name Jira either.
+  it.each([COMMAND, 'src/dev/launch-script.ts'])(
     'bans Jira in %s, types and leaves included, and allows the release tracker',
     async (file) => {
       expect(await findings(file, "import { a } from 'src/integrations/jira'\n\nvoid a\n")).toBe(1)

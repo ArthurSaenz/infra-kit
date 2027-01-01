@@ -1,7 +1,7 @@
 /**
  * The files outside `src/integrations` that may import a spawn primitive (`$` from zx, or
  * `node:child_process`). `eslint.config.js` exempts them, and `service-ownership.test.ts` checks that the
- * lists match the source, so a stale entry fails too.
+ * list matches the source, so a stale entry fails too.
  */
 
 /** @typedef {'$' | 'node:child_process'} SpawnPrimitive */
@@ -56,6 +56,3 @@ export const LOCAL_PROCESS_FILES = {
   'src/commands/e2e/playwright-browsers.ts': 'node:child_process',
   'src/commands/local-deploy/local-deploy.ts': 'node:child_process',
 }
-
-/** Files that still call a service themselves. This list only shrinks; a new call goes into an adapter. */
-export const PENDING_ADAPTER_FILES = []

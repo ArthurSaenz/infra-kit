@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { LOCAL_PROCESS_FILES, PENDING_ADAPTER_FILES } from '../../../scripts/service-boundary.js'
+import { LOCAL_PROCESS_FILES } from '../../../scripts/service-boundary.js'
 import {
   BINARY_OWNERS,
   exportedNames,
@@ -38,19 +38,6 @@ const files: SourceFile[] = readdirSync(SRC, { recursive: true, encoding: 'utf8'
   .map((path) => {
     return { path, text: readFileSync(join(SRC, path), 'utf8') }
   })
-
-const pending = new Set(
-  PENDING_ADAPTER_FILES.map((path) => {
-    return path.replace(/^src\//, '')
-  }),
-)
-
-/** Findings of the form `<path> <what>` or `<path>`, without the files that still wait for their adapter. */
-const settled = (findings: string[]): string[] => {
-  return findings.filter((finding) => {
-    return !pending.has(finding.split(' ')[0] as string)
-  })
-}
 
 const spawnPrimitivesOf = ({ text }: SourceFile): string[] => {
   return staticImports(text).flatMap(({ isTypeOnly, names, from }) => {
@@ -157,11 +144,11 @@ describe('each service binary runs in its adapter only', () => {
   })
 
   it('has no tagged call outside the owner', () => {
-    expect(settled(foreignTaggedCalls(files))).toEqual([])
+    expect(foreignTaggedCalls(files)).toEqual([])
   })
 
   it('has no literal argv outside the owner, except the hook bin and the deploy toolchain', () => {
-    expect(settled(foreignLiteralArgv(files))).toEqual([
+    expect(foreignLiteralArgv(files)).toEqual([
       'lib/claude-hooks/lanes/subagent-qa/gate.ts git',
       'lib/deploy-toolkit/deploy-toolkit.ts aws',
       'lib/deploy-toolkit/web-function-deploy.ts aws',
@@ -239,7 +226,7 @@ describe('only the release tracker knows Jira', () => {
 
 describe('other ways around an adapter', () => {
   it('has no dynamic import of a spawn primitive or of an adapter leaf', () => {
-    expect(settled(forbiddenDynamicImports(files))).toEqual([])
+    expect(forbiddenDynamicImports(files)).toEqual([])
   })
 
   it('has no relative import from one adapter into another', () => {
@@ -266,22 +253,13 @@ describe('other ways around an adapter', () => {
   })
 })
 
-describe('the exempt lists match the source', () => {
+describe('the exempt list matches the source', () => {
   it.each(Object.entries(LOCAL_PROCESS_FILES))('%s imports exactly %s', (path, primitive) => {
     const file = files.find((entry) => {
       return `src/${entry.path}` === path
     })
 
     expect(file && spawnPrimitivesOf(file)).toEqual([primitive])
-  })
-
-  it.each(PENDING_ADAPTER_FILES)('%s still waits for its adapter', (path) => {
-    const file = files.find((entry) => {
-      return `src/${entry.path}` === path
-    })
-
-    expect(file && spawnPrimitivesOf(file)).not.toEqual([])
-    expect(file).toBeDefined()
   })
 })
 

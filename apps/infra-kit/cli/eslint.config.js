@@ -2,7 +2,7 @@ import ikPlugin from '@slip-stream-kit/eslint-plugin'
 
 import config from '@wl/eslint-config'
 
-import { LOCAL_PROCESS_FILES, PENDING_ADAPTER_FILES } from './scripts/service-boundary.js'
+import { LOCAL_PROCESS_FILES } from './scripts/service-boundary.js'
 
 /**
  * No-React boundary: the entry/command code must never STATICALLY import the
@@ -32,14 +32,14 @@ const MACHINE_PATH_GLOBS = [
  * with the question still on screen. That was a live bug in `release create`: two wrapped `select`s
  * followed by a raw `question`, and the process died at the third prompt.
  *
- * Only the `question` binding is restricted. `import { $ } from 'zx'` is used by ~30 modules and is
- * unaffected: it never touches stdin.
+ * Only the `question` binding is restricted here. `$` never touches stdin; who may import it is
+ * `serviceBoundary`'s concern.
  */
 const zxQuestionRestriction = {
   name: 'zx',
   importNames: ['question'],
   message:
-    "zx's `question` reads stdin without acquiring the ref in src/lib/prompts/stdin-ref.ts, so the event loop drains mid-prompt and node exits. Use `input` from '@inquirer/input' wrapped in `withEscape` (src/lib/prompts/escapable-context) instead. Importing `$` from 'zx' is fine.",
+    "zx's `question` reads stdin without acquiring the ref in src/lib/prompts/stdin-ref.ts, so the event loop drains mid-prompt and node exits. Use `input` from '@inquirer/input' wrapped in `withEscape` (src/lib/prompts/escapable-context) instead.",
 }
 
 /**
@@ -219,7 +219,7 @@ const DEEP_IMPORT_PATTERN = {
   message: "Import an adapter through its index: 'src/integrations/<service>'.",
 }
 
-const EXEMPT_FROM_SPAWN_BAN = [...Object.keys(LOCAL_PROCESS_FILES), ...PENDING_ADAPTER_FILES]
+const EXEMPT_FROM_SPAWN_BAN = Object.keys(LOCAL_PROCESS_FILES)
 
 /**
  * Only `src/integrations` runs external services, so nothing else imports a spawn primitive. And only the
